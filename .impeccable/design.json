@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-10T00:00:00Z",
+  "title": "Design System: Restaurant Bot",
+  "extensions": {
+    "colorMeta": {
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "oklch(0.141 0.005 285.823)", "tonalRamp": ["oklch(0.141 0.005 286)", "oklch(0.21 0.006 286)", "oklch(0.274 0.006 286)", "oklch(0.37 0.013 286)", "oklch(0.442 0.017 286)", "oklch(0.552 0.016 286)", "oklch(0.705 0.015 286)", "oklch(0.92 0.004 286)"] },
+      "charcoal-action": { "role": "primary", "displayName": "Charcoal Action", "canonical": "oklch(0.21 0.006 285.885)", "tonalRamp": ["oklch(0.15 0.005 286)", "oklch(0.21 0.006 286)", "oklch(0.274 0.006 286)", "oklch(0.37 0.013 286)", "oklch(0.552 0.016 286)", "oklch(0.705 0.015 286)", "oklch(0.871 0.006 286)", "oklch(0.967 0.001 286)"] },
+      "paper": { "role": "neutral", "displayName": "Paper", "canonical": "oklch(1 0 0)" },
+      "zinc-wash": { "role": "neutral", "displayName": "Zinc Wash", "canonical": "oklch(0.967 0.001 286.375)" },
+      "zinc-rule": { "role": "neutral", "displayName": "Zinc Rule", "canonical": "oklch(0.92 0.004 286.32)" },
+      "zinc-quiet": { "role": "neutral", "displayName": "Zinc Quiet", "canonical": "oklch(0.552 0.016 285.938)" },
+      "zinc-ring": { "role": "neutral", "displayName": "Zinc Ring", "canonical": "oklch(0.705 0.015 286.067)" },
+      "alarm-red": { "role": "signal", "displayName": "Alarm Red", "canonical": "oklch(0.577 0.245 27.325)" },
+      "table-free-blue": { "role": "signal", "displayName": "Table Free Blue", "canonical": "Tailwind blue-600", "tonalRamp": ["#172554", "#1e3a8a", "#1d4ed8", "#2563eb", "#3b82f6", "#60a5fa", "#bfdbfe", "#eff6ff"] },
+      "table-seated-yellow": { "role": "signal", "displayName": "Table Seated Yellow", "canonical": "Tailwind yellow-400", "tonalRamp": ["#422006", "#713f12", "#a16207", "#ca8a04", "#eab308", "#facc15", "#fef08a", "#fefce8"] },
+      "table-ordered-red": { "role": "signal", "displayName": "Table Ordered Red", "canonical": "Tailwind red-600", "tonalRamp": ["#450a0a", "#7f1d1d", "#b91c1c", "#dc2626", "#ef4444", "#f87171", "#fecaca", "#fef2f2"] },
+      "table-dirty-brown": { "role": "signal", "displayName": "Table Dirty Brown", "canonical": "Tailwind amber-800" },
+      "warning-amber": { "role": "signal", "displayName": "Warning Amber", "canonical": "Tailwind amber-500", "tonalRamp": ["#451a03", "#78350f", "#92400e", "#b45309", "#d97706", "#f59e0b", "#fde68a", "#fffbeb"] },
+      "ready-green": { "role": "signal", "displayName": "Ready Green", "canonical": "Tailwind emerald-600", "tonalRamp": ["#022c22", "#064e3b", "#047857", "#059669", "#10b981", "#34d399", "#a7f3d0", "#ecfdf5"] },
+      "assistant-violet": { "role": "signal", "displayName": "Assistant Violet", "canonical": "Tailwind violet-600", "tonalRamp": ["#2e1065", "#4c1d95", "#6d28d9", "#7c3aed", "#8b5cf6", "#a78bfa", "#ddd6fe", "#f5f3ff"] }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Admin page titles (Settings)." },
+      "title": { "displayName": "Title", "purpose": "Bill total, table name in the till header, key amounts. Largest size on till and kitchen screens." },
+      "body-lg": { "displayName": "Body Large", "purpose": "Phone inputs and phone order flow." },
+      "body": { "displayName": "Body", "purpose": "Default: bill lines, tiles, buttons, lists, nav." },
+      "label": { "displayName": "Label", "purpose": "Secondary info, uppercase send-time dividers, badges." },
+      "micro": { "displayName": "Micro", "purpose": "Phone tab-bar labels and dense map captions only." }
+    },
+    "shadows": [
+      { "name": "hairline", "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)", "purpose": "Outline buttons, inputs." },
+      { "name": "resting", "value": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)", "purpose": "Primary buttons, cards." },
+      { "name": "floating", "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)", "purpose": "Dialogs, sheets, floating alert pills." }
+    ],
+    "motion": [
+      { "name": "colors", "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)", "purpose": "Hover and state colour transitions (Tailwind transition-colors)." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary-touch",
+      "description": "The one charcoal action per view, e.g. Paga · total in the till footer.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\"/><line x1=\"2\" y1=\"10\" x2=\"22\" y2=\"10\"/></svg>Paga · $75.15</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 24px; min-width: 320px; border: none; border-radius: 6px; background: var(--primary, oklch(0.21 0.006 285.885)); color: var(--primary-foreground, oklch(0.985 0 0)); font: 500 14px/1 ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1); cursor: pointer; transition: background-color 150ms; } .ds-btn-primary:hover { background: color-mix(in oklch, var(--primary, oklch(0.21 0.006 285.885)) 90%, transparent); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--ring, oklch(0.705 0.015 286.067)); }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Default secondary action (Pre-conto, Dividi).",
+      "html": "<button class=\"ds-btn-outline\">Pre-conto</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid var(--input, oklch(0.92 0.004 286.32)); border-radius: 6px; background: var(--background, #fff); color: var(--foreground, oklch(0.141 0.005 285.823)); font: 500 14px/1 ui-sans-serif, system-ui, sans-serif; box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); cursor: pointer; transition: background-color 150ms; } .ds-btn-outline:hover { background: var(--accent, oklch(0.967 0.001 286.375)); } .ds-btn-outline:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--ring, oklch(0.705 0.015 286.067)); }"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Menu search with leading icon.",
+      "html": "<label class=\"ds-search\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><line x1=\"21\" y1=\"21\" x2=\"16.5\" y2=\"16.5\"/></svg><input placeholder=\"Piatto, ingrediente, categoria\"></label>",
+      "css": ".ds-search { display: flex; align-items: center; gap: 8px; height: 36px; width: 280px; padding: 0 12px; border: 1px solid var(--input, oklch(0.92 0.004 286.32)); border-radius: 6px; color: var(--muted-foreground, oklch(0.552 0.016 285.938)); box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); } .ds-search:focus-within { box-shadow: 0 0 0 1px var(--ring, oklch(0.705 0.015 286.067)); } .ds-search input { flex: 1; border: none; outline: none; background: transparent; font: 400 14px/1.4 ui-sans-serif, system-ui, sans-serif; color: var(--foreground, oklch(0.141 0.005 285.823)); }"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "chip-filter",
+      "description": "Sala filters and room switcher; active turns charcoal.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip ds-chip-active\">Sala</button><button class=\"ds-chip\">Giardino</button><button class=\"ds-chip\">Libero</button></div>",
+      "css": ".ds-chips { display: flex; gap: 8px; } .ds-chip { height: 32px; padding: 0 12px; border: 1px solid var(--border, oklch(0.92 0.004 286.32)); border-radius: 9999px; background: var(--background, #fff); color: var(--foreground, oklch(0.141 0.005 285.823)); font: 500 13px/1 ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms; } .ds-chip:hover { background: var(--accent, oklch(0.967 0.001 286.375)); } .ds-chip-active, .ds-chip-active:hover { background: var(--primary, oklch(0.21 0.006 285.885)); color: var(--primary-foreground, oklch(0.985 0 0)); border-color: transparent; } .ds-chip:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--ring, oklch(0.705 0.015 286.067)); }"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Desktop rail; active item is a charcoal block.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item\">Sala</a><a class=\"ds-nav-item\">Prenotazioni</a><a class=\"ds-nav-item ds-nav-active\">Cassa</a><a class=\"ds-nav-item\">Asporti<span class=\"ds-nav-badge\">3</span></a></nav>",
+      "css": ".ds-nav { display: flex; flex-direction: column; gap: 8px; width: 200px; padding: 12px; border-right: 1px solid var(--border, oklch(0.92 0.004 286.32)); background: var(--card, #fff); } .ds-nav-item { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border-radius: 8px; color: var(--foreground, oklch(0.141 0.005 285.823)); font: 400 14px/1 ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms; } .ds-nav-item:hover { background: var(--accent, oklch(0.967 0.001 286.375)); } .ds-nav-active, .ds-nav-active:hover { background: var(--primary, oklch(0.21 0.006 285.885)); color: var(--primary-foreground, oklch(0.985 0 0)); } .ds-nav-badge { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9999px; background: var(--destructive, oklch(0.577 0.245 27.325)); color: #fff; font: 600 11px/18px ui-sans-serif, system-ui, sans-serif; text-align: center; }"
+    },
+    {
+      "name": "Menu Tile",
+      "kind": "card",
+      "refersTo": "menu-tile",
+      "description": "Dish tile in the till's menu grid; tap adds to the bill.",
+      "html": "<button class=\"ds-tile\"><span class=\"ds-tile-name\">Hoegaarden Blanche — cl 0,25</span><span class=\"ds-tile-note\">belga</span><span class=\"ds-tile-price\">$3.50</span></button>",
+      "css": ".ds-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 180px; min-height: 76px; padding: 12px; border: 1px solid var(--border, oklch(0.92 0.004 286.32)); border-radius: 8px; background: var(--card, #fff); text-align: left; cursor: pointer; transition: background-color 150ms; } .ds-tile:hover { background: var(--accent, oklch(0.967 0.001 286.375)); } .ds-tile:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--ring, oklch(0.705 0.015 286.067)); } .ds-tile-name { font: 500 14px/1.3 ui-sans-serif, system-ui, sans-serif; color: var(--foreground, oklch(0.141 0.005 285.823)); } .ds-tile-note, .ds-tile-price { font: 400 12px/1.3 ui-sans-serif, system-ui, sans-serif; color: var(--muted-foreground, oklch(0.552 0.016 285.938)); font-variant-numeric: tabular-nums; } .ds-tile-price { margin-top: auto; }"
+    },
+    {
+      "name": "Floor Table States",
+      "kind": "custom",
+      "refersTo": "table-free-blue",
+      "description": "The four table states as drawn on the Sala map.",
+      "html": "<div class=\"ds-tables\"><div class=\"ds-table ds-free\">24</div><div class=\"ds-table ds-seated\">36</div><div class=\"ds-table ds-ordered\">12</div><div class=\"ds-table ds-dirty\">48</div></div>",
+      "css": ".ds-tables { display: flex; gap: 12px; } .ds-table { display: grid; place-items: center; width: 56px; height: 40px; border: 2px solid; border-radius: 2px; font: 700 16px/1 ui-sans-serif, system-ui, sans-serif; color: oklch(0.141 0.005 285.823); } .ds-free { border-color: #2563eb; background: rgb(59 130 246 / 0.15); } .ds-seated { border-color: #eab308; background: rgb(250 204 21 / 0.4); border-radius: 9999px; width: 44px; height: 44px; } .ds-ordered { border-color: #dc2626; background: rgb(239 68 68 / 0.25); } .ds-dirty { border-color: #92400e; background: rgb(146 64 14 / 0.3); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Back-of-House Tool",
+    "overview": "Restaurant Bot looks like the equipment behind the kitchen door: plain, sturdy, undecorated, and judged only by how well it works in the middle of a rush. The surface is white paper and near-black ink in cool zinc greys. Nothing on screen is there to be admired. The bill, the table numbers, the menu and the clock carry the screen; chrome stays thin and grey so they can.\n\nDensity is calm and compact. The till shows the whole bill on the left and a grid of menu tiles on the right at once; the floor map fills the screen with tables. Controls are quiet and close together, but every control a finger reaches mid-service keeps a real touch size (40–48px). Compactness comes from tight spacing and small type, never from shrinking hit areas.\n\nColour is reserved for meaning. The four table states, the kitchen's ageing tickets, warnings, \"ready\" and the AI assistant each own one hue; everything else is grey. One near-black fill marks the single most important action on a screen (Paga, Invia, the active nav item). The current styling began as the stock shadcn zinc theme, and that neutrality is now deliberate: it is the backdrop the state colours need.",
+    "keyCharacteristics": [
+      "White paper, near-black ink, cool zinc greys for all chrome.",
+      "Hue means state; never decoration.",
+      "One charcoal-filled primary action per view.",
+      "Compact layouts, touch-sized targets on service surfaces.",
+      "System sans-serif throughout, tabular numbers for money.",
+      "Flat surfaces separated by 1px rules; shadows only on things that float."
+    ],
+    "rules": [
+      { "name": "The Hue-Is-State Rule", "body": "A hue appears only when it means one of the states above. Grey is the default; if a colour can't be named as a state, it doesn't ship.", "section": "colors" },
+      { "name": "The One Charcoal Rule", "body": "Each view has at most one charcoal-filled button. Everything else is outline, ghost or wash.", "section": "colors" },
+      { "name": "The Floor Legend Rule", "body": "Blue / yellow / red / brown mean table states everywhere — floor map, grid, phone, badges, legend. Never reuse those four for anything else on a screen that shows tables.", "section": "colors" },
+      { "name": "The Tabular Money Rule", "body": "Prices, totals, covers and counts use `tabular-nums` so columns line up down the bill.", "section": "typography" },
+      { "name": "The Weight-Not-Size Rule", "body": "Emphasise with 500/600 before going up a size. 20px is the largest size on the till and kitchen; the phone allows 24px bold only for table numbers and the amount to pay.", "section": "typography" },
+      { "name": "The Float-Only Rule", "body": "A strong shadow means \"this sits above the work and wants attention\". Anything that lives in the layout uses a border, not a shadow.", "section": "elevation" }
+    ],
+    "dos": [
+      "**Do** keep chrome in zinc greys and let hue mean only state (The Hue-Is-State Rule).",
+      "**Do** give each view one Charcoal Action button and make the rest outline or ghost.",
+      "**Do** keep finger-reached service controls at 40–48px tall even when the layout is compact.",
+      "**Do** use `tabular-nums` for every price, total and count.",
+      "**Do** separate sections with 1px Zinc Rule borders before reaching for whitespace or shadow.",
+      "**Do** mark AI and smart-floor suggestions with Assistant Violet so staff can tell a suggestion from a fact.",
+      "**Do** use the theme tokens (`bg-primary`, `text-muted-foreground`, `border`) instead of raw Tailwind greys."
+    ],
+    "donts": [
+      "**Don't** add decorative colour, gradients, illustrations or imagery to service screens.",
+      "**Don't** reuse table-state blue/yellow/red/brown for anything else on a screen with tables.",
+      "**Don't** put strong shadows on things that live in the layout.",
+      "**Don't** go above 20px type on the till or kitchen, or above 24px on the phone (where 24px bold is kept for table numbers and the amount to pay).",
+      "**Don't** shrink hit areas to gain density; tighten spacing instead.",
+      "**Don't** introduce a second font family.",
+      "**Don't** build a dark theme by accident: dark tokens exist in `globals.css` but nothing turns them on, and the app is light only."
+    ]
+  }
+}
