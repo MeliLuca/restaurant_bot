@@ -1,3 +1,84 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Guest palette — "trattoria pop". Light only for now: guests sit in a lit
+   dining room and read a menu, the same way they'd read paper. Every text
+   pairing is checked ≥ 4.5:1 (ink-soft on paper ≈ 6.9:1, white on tomato ≈ 4.9:1,
+   white on basil ≈ 5.3:1, saffron-ink on saffron-soft ≈ 7:1). */
+:root {
+  --paper: 255 248 238;
+  --paper-2: 252 238 222;
+  --card: 255 255 255;
+  --ink: 42 26 20;
+  --ink-soft: 107 82 73;
+  --line: 236 222 206;
+
+  --tomato: 215 48 26;
+  --tomato-deep: 176 36 18;
+  --tomato-soft: 255 228 219;
+  --saffron: 255 182 39;
+  --saffron-soft: 255 240 201;
+  --saffron-ink: 122 74 0;
+  --basil: 24 121 74;
+  --basil-soft: 221 243 228;
+  --plum: 122 59 143;
+  --plum-soft: 243 228 247;
+  --sky: 31 104 168;
+  --sky-soft: 222 236 250;
+
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+    font-feature-settings: "ss01";
+  }
+  ::selection {
+    background: rgb(var(--saffron) / 0.55);
+    color: rgb(var(--ink));
+  }
+  input,
+  textarea {
+    caret-color: rgb(var(--tomato));
+  }
+  :focus-visible {
+    outline: 3px solid rgb(var(--sky));
+    outline-offset: 2px;
+    border-radius: 10px;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--ink) / 0.18) transparent;
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .pb-safe {
+    padding-bottom: max(env(safe-area-inset-bottom), 0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
