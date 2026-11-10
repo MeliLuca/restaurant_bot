@@ -8,6 +8,8 @@ export type ReservationStatus = "booked" | "seated" | "cancelled" | "no_show";
 export type WaitlistStatus = "waiting" | "seated" | "left";
 export type PrinterType = "CASSA" | "CUCINA" | "BAR";
 export type PaymentKind = "even" | "items";
+export type PaymentMethod = "till" | "online";
+export type OrderItemSource = "staff" | "qr";
 export type PaperSize = "80mm" | "58mm";
 export type PrintJobStatus = "queued" | "sent" | "failed" | "held" | "discarded";
 export type PrintJobKind = "comanda" | "cambio_tavolo" | "conto" | "test" | "other";
@@ -87,6 +89,8 @@ export interface Database {
           occupied_at: string | null;
           /** Zone inside its room (Gestione Sala Smart): zones never join */
           zone_id: string | null;
+          /** Static per-table QR token for guest ordering (random, not the name) */
+          qr_token: string;
         };
         Insert: {
           id?: string;
@@ -104,6 +108,7 @@ export interface Database {
           path?: string | null;
           occupied_at?: string | null;
           zone_id?: string | null;
+          qr_token?: string;
         };
         Update: {
           id?: string;
@@ -121,6 +126,7 @@ export interface Database {
           path?: string | null;
           occupied_at?: string | null;
           zone_id?: string | null;
+          qr_token?: string;
         };
         Relationships: [];
       };
@@ -398,6 +404,84 @@ export interface Database {
           },
         ];
       };
+      qr_ordering_settings: {
+        // Singleton (Ordina dal tavolo): exactly one row, primary key is the constant `true`.
+        Row: {
+          id: boolean;
+          enabled: boolean;
+          allow_variations: boolean;
+          pay_full: boolean;
+          pay_items: boolean;
+          pay_even: boolean;
+          public_url: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: boolean;
+          enabled?: boolean;
+          allow_variations?: boolean;
+          pay_full?: boolean;
+          pay_items?: boolean;
+          pay_even?: boolean;
+          public_url?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: boolean;
+          enabled?: boolean;
+          allow_variations?: boolean;
+          pay_full?: boolean;
+          pay_items?: boolean;
+          pay_even?: boolean;
+          public_url?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      qr_bridge_status: {
+        // Singleton: the bridge's last contact with the guest app.
+        Row: {
+          id: boolean;
+          last_contact_at: string | null;
+          last_error: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: boolean;
+          last_contact_at?: string | null;
+          last_error?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: boolean;
+          last_contact_at?: string | null;
+          last_error?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      qr_applied_rounds: {
+        // Guest rounds already sent to the kitchen (bridge idempotency).
+        Row: {
+          round_id: string;
+          order_id: string | null;
+          result: unknown;
+          applied_at: string;
+        };
+        Insert: {
+          round_id: string;
+          order_id?: string | null;
+          result: unknown;
+          applied_at?: string;
+        };
+        Update: {
+          round_id?: string;
+          order_id?: string | null;
+          result?: unknown;
+          applied_at?: string;
+        };
+        Relationships: [];
+      };
       ai_settings: {
         // Singleton (Assistente AI prototype): exactly one row, primary key is the constant `true`.
         Row: {
@@ -483,16 +567,20 @@ export interface Database {
           id: string;
           name: string;
           sort_order: number;
+          /** Shown on the guest ordering menu */
+          visible_online: boolean;
         };
         Insert: {
           id?: string;
           name: string;
           sort_order?: number;
+          visible_online?: boolean;
         };
         Update: {
           id?: string;
           name?: string;
           sort_order?: number;
+          visible_online?: boolean;
         };
         Relationships: [];
       };
@@ -514,6 +602,12 @@ export interface Database {
           is_custom: boolean;
           /** Optional food cost of one portion (margin analytics) */
           cost: number | null;
+          /** Guest-menu description */
+          description: string | null;
+          /** Planned dish photo; stored, not shown yet */
+          photo_url: string | null;
+          /** Shown on the guest ordering menu */
+          visible_online: boolean;
         };
         Insert: {
           id?: string;
@@ -528,6 +622,9 @@ export interface Database {
           allows_variations?: boolean;
           is_custom?: boolean;
           cost?: number | null;
+          description?: string | null;
+          photo_url?: string | null;
+          visible_online?: boolean;
         };
         Update: {
           id?: string;
@@ -542,6 +639,9 @@ export interface Database {
           allows_variations?: boolean;
           is_custom?: boolean;
           cost?: number | null;
+          description?: string | null;
+          photo_url?: string | null;
+          visible_online?: boolean;
         };
         Relationships: [
           {
@@ -669,6 +769,8 @@ export interface Database {
           created_at: string;
           /** Free name of a "Fuori menù" line; prints instead of menu_items.name */
           custom_name: string | null;
+          /** Who put the line on the bill: staff or a guest via QR */
+          source: OrderItemSource;
         };
         Insert: {
           id?: string;
@@ -682,6 +784,7 @@ export interface Database {
           ready_at?: string | null;
           created_at?: string;
           custom_name?: string | null;
+          source?: OrderItemSource;
         };
         Update: {
           id?: string;
@@ -695,6 +798,7 @@ export interface Database {
           ready_at?: string | null;
           created_at?: string;
           custom_name?: string | null;
+          source?: OrderItemSource;
         };
         Relationships: [
           {
@@ -725,6 +829,12 @@ export interface Database {
           amount: number;
           created_by: string | null;
           created_at: string;
+          /** Taken at the till or online (guest phone) */
+          method: PaymentMethod;
+          provider: string | null;
+          provider_ref: string | null;
+          /** Guest app payment id (online only), unique: one record per payment */
+          external_id: string | null;
         };
         Insert: {
           id?: string;
@@ -733,6 +843,10 @@ export interface Database {
           amount: number;
           created_by?: string | null;
           created_at?: string;
+          method?: PaymentMethod;
+          provider?: string | null;
+          provider_ref?: string | null;
+          external_id?: string | null;
         };
         Update: {
           id?: string;
@@ -741,6 +855,10 @@ export interface Database {
           amount?: number;
           created_by?: string | null;
           created_at?: string;
+          method?: PaymentMethod;
+          provider?: string | null;
+          provider_ref?: string | null;
+          external_id?: string | null;
         };
         Relationships: [
           {
@@ -1419,6 +1537,8 @@ export type WaitlistEntry = Database["public"]["Tables"]["waitlist"]["Row"];
 export type TableJoinRule = Database["public"]["Tables"]["table_join_rules"]["Row"];
 export type FloorZone = Database["public"]["Tables"]["floor_zones"]["Row"];
 export type AiSettings = Database["public"]["Tables"]["ai_settings"]["Row"];
+export type QrOrderingSettings = Database["public"]["Tables"]["qr_ordering_settings"]["Row"];
+export type QrBridgeStatus = Database["public"]["Tables"]["qr_bridge_status"]["Row"];
 export type AiConversation = Database["public"]["Tables"]["ai_conversations"]["Row"];
 export type AiMessage = Database["public"]["Tables"]["ai_messages"]["Row"];
 export type SmartFloorSettings =

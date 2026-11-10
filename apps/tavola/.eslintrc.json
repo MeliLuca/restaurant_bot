@@ -1,0 +1,14 @@
+{
+  "root": true,
+  "extends": ["next/core-web-vitals", "next/typescript"],
+  "rules": {
+    "no-restricted-imports": ["error", {
+      "patterns": [
+        {
+          "group": ["@/lib/supabase/*", "@/lib/api", "@/lib/orders/*", "@supabase/*"],
+          "message": "The guest app never touches the restaurant database. Only pure modules from @/lib (money, pos/bill-preview, pos/variation-selection, pos/coperto) may be imported."
+        }
+      ]
+    }]
+  }
+}

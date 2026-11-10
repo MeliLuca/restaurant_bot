@@ -2,12 +2,18 @@
   "name": "order_system",
   "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "serve": "next build && next start -H 0.0.0.0 -p 3000",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "vitest run",
+    "bridge": "node scripts/bridge/run.cjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -32,7 +38,9 @@
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.6.0",
     "tailwindcss-animate": "^1.0.7",
-    "zustand": "^5.0.14"
+    "zustand": "^5.0.14",
+    "@rms/qr-contracts": "*",
+    "zod": "3.23.8"
   },
   "devDependencies": {
     "@types/node": "^20",
@@ -43,6 +51,7 @@
     "postcss": "^8",
     "supabase": "2.122.0",
     "tailwindcss": "^3.4.1",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "1.6.1"
   }
 }

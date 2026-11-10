@@ -1,0 +1,12 @@
+{
+  "enabled": true,
+  "allowVariations": true,
+  "payModes": {
+    "full": true,
+    "items": true,
+    "even": true
+  },
+  "currency": "EUR",
+  "taxRate": 0.08,
+  "updatedAt": "2026-11-10T19:30:00.000+01:00"
+}

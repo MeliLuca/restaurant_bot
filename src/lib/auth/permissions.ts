@@ -81,6 +81,12 @@ export const PERMISSIONS = [
     description: "See the night's sales totals, items ordered, and past bills",
   },
   {
+    key: "manage_qr_ordering",
+    label: "QR table ordering",
+    description:
+      "Switch guest ordering from the table on or off, choose the payment modes and whether guests may change ingredients",
+  },
+  {
     key: "use_ai",
     label: "AI assistant (prototype)",
     description:

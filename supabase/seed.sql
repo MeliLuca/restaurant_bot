@@ -1335,7 +1335,7 @@ insert into roles (id, name, permissions) values
   ('70000000-0000-0000-0000-000000000001', 'Admin',
    array['manage_tables','manage_reservations','take_orders','checkout_orders','manage_staff',
          'manage_menu','manage_floor','manage_availability','view_stats','manage_printers',
-         'override_price','plan_floor','floor_alerts','use_ai']),
+         'override_price','plan_floor','floor_alerts','use_ai','manage_qr_ordering']),
   ('70000000-0000-0000-0000-000000000002', 'Host',
    array['manage_tables','manage_reservations']),
   ('70000000-0000-0000-0000-000000000003', 'Server',

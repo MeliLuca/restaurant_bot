@@ -1,0 +1,189 @@
+{
+  "etag": "W/\"s-1\"",
+  "session": {
+    "sessionId": "2dbe844a-d7c8-51c1-9f42-4582a46815c0",
+    "tableLabel": "12",
+    "status": "active",
+    "covers": 3
+  },
+  "settings": {
+    "enabled": true,
+    "allowVariations": true,
+    "payModes": {
+      "full": true,
+      "items": true,
+      "even": true
+    },
+    "currency": "EUR",
+    "taxRate": 0.08,
+    "updatedAt": "2026-11-10T19:30:00.000+01:00"
+  },
+  "menuVersion": "menu-fixture-1",
+  "me": {
+    "deviceId": "85bc35b0-2f85-5698-a82b-8fbccf7aefa8",
+    "label": "Telefono 1"
+  },
+  "cart": [
+    {
+      "lineId": "74eea68d-2008-5248-b95a-e6529f063fdf",
+      "menuItemId": "480da9ef-c710-59fd-bf74-dd63464c2dbf",
+      "name": "Margherita",
+      "quantity": 1,
+      "removed": [],
+      "added": [
+        {
+          "id": "15590967-ec9c-5433-86ef-d0fb1ad47518",
+          "name": "mozzarella di bufala"
+        }
+      ],
+      "notes": [],
+      "unitPrice": 10.0,
+      "addedBy": {
+        "deviceId": "85bc35b0-2f85-5698-a82b-8fbccf7aefa8",
+        "label": "Telefono 1"
+      },
+      "mine": true
+    },
+    {
+      "lineId": "86537ec6-d218-5417-8c5b-87ab3f54197d",
+      "menuItemId": "bf02cf88-e4a8-57e4-8235-bd7e1f35e624",
+      "name": "Birra media",
+      "quantity": 2,
+      "removed": [],
+      "added": [],
+      "notes": [],
+      "unitPrice": 6.0,
+      "addedBy": {
+        "deviceId": "9cc16110-6bc9-5647-910d-c79855aba2a2",
+        "label": "Giulia"
+      },
+      "mine": false
+    }
+  ],
+  "rounds": [
+    {
+      "roundId": "7598c1a9-7bdf-5fb9-9454-e4cef8875df7",
+      "status": "accepted",
+      "createdAt": "2026-11-10T19:30:00.000+01:00",
+      "lines": [
+        {
+          "lineId": "5c2165f1-5f66-539c-a380-18c3671c9720",
+          "name": "Bufalina",
+          "quantity": 2,
+          "status": "accepted"
+        },
+        {
+          "lineId": "c19140b6-5670-56e1-b4ef-ffa673f58754",
+          "name": "Boscaiola",
+          "quantity": 1,
+          "status": "rejected",
+          "reason": "unavailable"
+        },
+        {
+          "lineId": "b2ac6ec0-7b1b-5034-8e34-7e53a0ec87d0",
+          "name": "Birra media",
+          "quantity": 3,
+          "status": "accepted"
+        }
+      ]
+    }
+  ],
+  "bill": {
+    "orderId": "7999b0d1-970f-5b34-91a5-c9e85b828770",
+    "version": "bill-fixture-1",
+    "order": {
+      "subtotal": 47.0,
+      "tax": 3.76,
+      "total": 50.76,
+      "tax_rate": 0.08,
+      "covers": 3
+    },
+    "lines": [
+      {
+        "id": "c70cc5da-9003-541a-b81b-1ea85f9b6e57",
+        "name": "Coperto",
+        "quantity": 3,
+        "unit_price": 2.0,
+        "paid_by_payment_id": null,
+        "fraction_of": null,
+        "modifiers": [],
+        "notes": null,
+        "source": "staff",
+        "isCoperto": true,
+        "createdAt": "2026-11-10T19:30:00.000+01:00"
+      },
+      {
+        "id": "4da85a6f-d7d9-54df-8845-82987d230d52",
+        "name": "Acqua naturale 0,75 l",
+        "quantity": 2,
+        "unit_price": 2.5,
+        "paid_by_payment_id": null,
+        "fraction_of": null,
+        "modifiers": [],
+        "notes": null,
+        "source": "staff",
+        "isCoperto": false,
+        "createdAt": "2026-11-10T19:30:00.000+01:00"
+      },
+      {
+        "id": "545335db-6a14-5ce1-9e25-652b288acc52",
+        "name": "Margherita",
+        "quantity": 1,
+        "unit_price": 10.0,
+        "paid_by_payment_id": "391ffc69-2508-5191-a146-7a625ce85eba",
+        "fraction_of": null,
+        "modifiers": [
+          {
+            "name": "mozzarella di bufala",
+            "isRemoval": false
+          },
+          {
+            "name": "basilico",
+            "isRemoval": true
+          }
+        ],
+        "notes": "Ben cotta",
+        "source": "qr",
+        "isCoperto": false,
+        "createdAt": "2026-11-10T19:30:00.000+01:00"
+      },
+      {
+        "id": "e45863d8-9cfe-57d7-9ee9-f500c02761e7",
+        "name": "Spaghetti alla carbonara",
+        "quantity": 2,
+        "unit_price": 13.0,
+        "paid_by_payment_id": null,
+        "fraction_of": null,
+        "modifiers": [],
+        "notes": null,
+        "source": "qr",
+        "isCoperto": false,
+        "createdAt": "2026-11-10T19:30:00.000+01:00"
+      }
+    ],
+    "payments": [
+      {
+        "id": "391ffc69-2508-5191-a146-7a625ce85eba",
+        "kind": "items",
+        "amount": 10.8,
+        "method": "online",
+        "createdAt": "2026-11-10T19:30:00.000+01:00"
+      }
+    ]
+  },
+  "lockedItemIds": [],
+  "payments": [
+    {
+      "paymentId": "cfe0020c-855e-50a3-afc5-bef4e643b5b7",
+      "mode": "items",
+      "status": "recorded",
+      "amountCents": 1080,
+      "itemIds": [
+        "545335db-6a14-5ce1-9e25-652b288acc52"
+      ],
+      "deviceId": "85bc35b0-2f85-5698-a82b-8fbccf7aefa8",
+      "createdAt": "2026-11-10T19:30:00.000+01:00"
+    }
+  ],
+  "restaurantOnline": true
+}

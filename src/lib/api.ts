@@ -4,7 +4,6 @@ import {
   remainingBalanceCents,
   splitCents,
   toCents,
-  unitPriceWithModifiers,
 } from "@/lib/money";
 // re-exported so existing callers keep importing it from the data layer
 export { remainingBalanceCents } from "@/lib/money";
@@ -16,6 +15,17 @@ import type { VariationOption } from "@/lib/pos/variation-selection";
 import { compareTableNames } from "@/lib/floor/maps";
 import { linkTables } from "@/lib/floor/links";
 import { getSupabase } from "@/lib/supabase/client";
+import {
+  checkoutOrderWith,
+  fetchOrderPaymentsWith,
+  insertOrderItems as insertOrderItemsWith,
+  recomputeOrderTotals as recomputeOrderTotalsWith,
+  recordPaymentWith,
+  type PaymentResult,
+  type TicketLineInput,
+} from "@/lib/orders/server-ops";
+// moved to the shared order writes; re-exported for existing callers
+export type { PaymentResult, TicketLineInput } from "@/lib/orders/server-ops";
 import type {
   Category,
   MenuItem,
@@ -273,7 +283,7 @@ export async function fetchMenuItems(): Promise<MenuItemView[]> {
     ingredients: { name: string; is_available: boolean }[];
   })[])
     .filter((item) => item.ingredients.every((i) => i.is_available))
-    .map(({ id, category_id, name, price, is_available, sort_order, target_printer_id, codice, is_coperto, allows_variations, is_custom, cost, ingredients }) => ({
+    .map(({ id, category_id, name, price, is_available, sort_order, target_printer_id, codice, is_coperto, allows_variations, is_custom, cost, description, photo_url, visible_online, ingredients }) => ({
       id,
       category_id,
       name,
@@ -286,6 +296,9 @@ export async function fetchMenuItems(): Promise<MenuItemView[]> {
       allows_variations,
       is_custom,
       cost,
+      description,
+      photo_url,
+      visible_online,
       // the listino's ingredienti column, for the caption under the dish name
       ingredients: ingredients.map((i) => i.name),
     }));
@@ -385,13 +398,7 @@ async function fetchOrderItems(orderId: string): Promise<OrderItemWithName[]> {
 export async function fetchOrderPayments(
   orderId: string,
 ): Promise<OrderPayment[]> {
-  const { data, error } = await getSupabase()
-    .from("order_payments")
-    .select("*")
-    .eq("order_id", orderId)
-    .order("created_at");
-  if (error) throw new Error(error.message);
-  return data;
+  return fetchOrderPaymentsWith(getSupabase(), orderId);
 }
 
 /**
@@ -491,21 +498,7 @@ export async function fetchOpenTakeaways(): Promise<Order[]> {
 }
 
 async function recomputeOrderTotals(orderId: string): Promise<void> {
-  const sb = getSupabase();
-  const { data: items, error } = await sb
-    .from("order_items")
-    .select("quantity, unit_price")
-    .eq("order_id", orderId);
-  if (error) throw new Error(error.message);
-
-  const { subtotal, tax, total } = calcTotals(
-    items.map((i) => ({ unitPrice: i.unit_price, quantity: i.quantity })),
-  );
-  const { error: updateError } = await sb
-    .from("orders")
-    .update({ subtotal, tax, total })
-    .eq("id", orderId);
-  if (updateError) throw new Error(updateError.message);
+  await recomputeOrderTotalsWith(getSupabase(), orderId);
 }
 
 // ---------------------------------------------------------------------------
@@ -638,25 +631,6 @@ export async function updateOrderCovers(
   await recomputeOrderTotals(orderId);
 }
 
-export interface TicketLineInput {
-  menuItemId: string;
-  /** BASE menu price; modifier adjustments are added on insert */
-  unitPrice: number;
-  quantity: number;
-  /** Note rapide picked for this line; stored comma-joined in order_items.notes */
-  notes?: string[];
-  /** "Fuori menù" line's own name (order_items.custom_name) */
-  customName?: string;
-  /** Ingredients added to / removed from this line */
-  modifiers?: Array<{
-    ingredientId: string;
-    name: string;
-    priceAdjustment: number;
-    isRemoval: boolean;
-    /** swap credit of a removal — feeds unit_price, not stored */
-    creditPrice?: number;
-  }>;
-}
 
 /** A persisted round: the order plus the ids of the lines just inserted
  * (the print API receives exactly these so reorders don't reprint). */
@@ -669,42 +643,7 @@ async function insertOrderItems(
   orderId: string,
   lines: TicketLineInput[],
 ): Promise<string[]> {
-  const sb = getSupabase();
-  const { data, error } = await sb
-    .from("order_items")
-    .insert(
-      lines.map((l) => ({
-        order_id: orderId,
-        menu_item_id: l.menuItemId,
-        quantity: l.quantity,
-        // snapshot the price actually charged per unit, modifiers included
-        unit_price: unitPriceWithModifiers(l.unitPrice, l.modifiers ?? []),
-        notes: l.notes?.length ? l.notes.join(", ") : null,
-        custom_name: l.customName?.trim() || null,
-      })),
-    )
-    .select("id");
-  if (error) throw new Error(error.message);
-  const itemIds = data.map((d) => d.id);
-
-  // Per-line variation detail (name + adjustment frozen at order time) for the
-  // ticket UI and the print engine; rows return in insert order, so ids align.
-  const modifierRows = lines.flatMap((l, idx) =>
-    (l.modifiers ?? []).map((m) => ({
-      order_item_id: itemIds[idx],
-      ingredient_id: m.ingredientId,
-      name: m.name,
-      price_adjustment: m.priceAdjustment,
-      is_removal: m.isRemoval,
-    })),
-  );
-  if (modifierRows.length > 0) {
-    const { error: modError } = await sb
-      .from("order_item_modifiers")
-      .insert(modifierRows);
-    if (modError) throw new Error(modError.message);
-  }
-  return itemIds;
+  return insertOrderItemsWith(getSupabase(), orderId, lines);
 }
 
 /**
@@ -1022,15 +961,7 @@ export async function checkoutOrder(
   orderId: string,
   tableId: string | null,
 ): Promise<boolean> {
-  const { error } = await getSupabase()
-    .from("orders")
-    .update({ status: "paid", closed_at: new Date().toISOString() })
-    .eq("id", orderId);
-  if (error) throw new Error(error.message);
-  if (!tableId) return false;
-
-  const remaining = await fetchOpenOrdersForTable(tableId);
-  return remaining.length === 0;
+  return checkoutOrderWith(getSupabase(), orderId, tableId);
 }
 
 /**
@@ -1106,17 +1037,6 @@ export async function setSentItemPrice(
 // Split bill (partial payments)
 // ---------------------------------------------------------------------------
 
-export interface PaymentResult {
-  /** Euro amount just charged */
-  paidAmount: number;
-  /** Cents still owed after this payment */
-  remainingCents: number;
-  /** True when this payment settled the order (now closed as paid) */
-  orderClosed: boolean;
-  /** True when this was the table's last open split — the table is now free
-   * and the UI should ask whether to flag it dirty or available */
-  tableClosed: boolean;
-}
 
 /**
  * Record one partial payment, optionally marking the lines it covers as
@@ -1129,40 +1049,7 @@ async function recordPayment(
   paidItemIds: string[],
   userId: string | null,
 ): Promise<PaymentResult> {
-  const sb = getSupabase();
-  const { data: payment, error } = await sb
-    .from("order_payments")
-    .insert({
-      order_id: order.id,
-      kind,
-      amount: amountCents / 100,
-      created_by: userId,
-    })
-    .select("id")
-    .single();
-  if (error) throw new Error(error.message);
-
-  if (paidItemIds.length > 0) {
-    const { error: markError } = await sb
-      .from("order_items")
-      .update({ paid_by_payment_id: payment.id })
-      .in("id", paidItemIds)
-      .eq("order_id", order.id)
-      .is("paid_by_payment_id", null);
-    if (markError) throw new Error(markError.message);
-  }
-
-  // Re-read payments so concurrent splits from another till still converge
-  const payments = await fetchOrderPayments(order.id);
-  const remainingCents = remainingBalanceCents(order, payments);
-
-  let orderClosed = false;
-  let tableClosed = false;
-  if (remainingCents <= 0) {
-    orderClosed = true;
-    tableClosed = await checkoutOrder(order.id, order.table_id);
-  }
-  return { paidAmount: amountCents / 100, remainingCents, orderClosed, tableClosed };
+  return recordPaymentWith(getSupabase(), order, kind, amountCents, paidItemIds, userId);
 }
 
 async function requireOpenOrder(orderId: string): Promise<OpenOrder> {

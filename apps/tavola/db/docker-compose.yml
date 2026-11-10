@@ -1,0 +1,15 @@
+# Dev-only Postgres for the guest app. Production uses any managed Postgres.
+services:
+  tavola-db:
+    image: postgres:16-alpine
+    container_name: tavola-db
+    environment:
+      POSTGRES_USER: tavola
+      POSTGRES_PASSWORD: tavola
+      POSTGRES_DB: tavola
+    ports:
+      - "127.0.0.1:54400:5432"
+    volumes:
+      - tavola-db:/var/lib/postgresql/data
+volumes:
+  tavola-db:

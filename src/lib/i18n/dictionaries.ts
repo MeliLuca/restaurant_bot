@@ -1729,6 +1729,11 @@ export const it = {
       description:
         "Apri la pagina Assistente AI: scrivere ordini, trovare tavoli, ritardi in cucina, analisi di tavoli e prodotti",
     },
+    manage_qr_ordering: {
+      label: "Ordini dal tavolo (QR)",
+      description:
+        "Attiva o disattiva gli ordini dei clienti dal tavolo, scegli i modi di pagamento e se possono cambiare gli ingredienti",
+    },
   },
   printQueue: {
     stopped: "{printer} ferma · {count} in attesa",
@@ -3455,6 +3460,11 @@ export const en: typeof it = {
       label: "AI assistant (prototype)",
       description:
         "Open the AI assistant page: write orders, find tables, kitchen delays, table and product analysis",
+    },
+    manage_qr_ordering: {
+      label: "QR table ordering",
+      description:
+        "Switch guest ordering from the table on or off, choose the payment modes and whether guests may change ingredients",
     },
   },
   printQueue: {

@@ -37,3 +37,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# guest app (apps/tavola) and other workspaces
+/apps/*/.next/
+/apps/*/node_modules/
+/packages/*/node_modules/

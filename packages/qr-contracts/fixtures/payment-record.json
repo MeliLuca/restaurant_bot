@@ -1,0 +1,12 @@
+{
+  "paymentId": "cfe0020c-855e-50a3-afc5-bef4e643b5b7",
+  "orderId": "7999b0d1-970f-5b34-91a5-c9e85b828770",
+  "mode": "items",
+  "itemIds": [
+    "545335db-6a14-5ce1-9e25-652b288acc52"
+  ],
+  "amountCents": 1080,
+  "provider": "mock",
+  "providerRef": "mock_8c1f",
+  "succeededAt": "2026-11-10T19:30:00.000+01:00"
+}

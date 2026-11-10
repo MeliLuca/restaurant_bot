@@ -1,0 +1,23 @@
+{
+  "roundId": "7598c1a9-7bdf-5fb9-9454-e4cef8875df7",
+  "status": "accepted",
+  "lines": [
+    {
+      "lineId": "5c2165f1-5f66-539c-a380-18c3671c9720",
+      "status": "accepted",
+      "orderItemId": "8ce9ce9e-4a0b-5f63-a46e-b5fac16472fc"
+    },
+    {
+      "lineId": "c19140b6-5670-56e1-b4ef-ffa673f58754",
+      "status": "rejected",
+      "reason": "unavailable"
+    },
+    {
+      "lineId": "b2ac6ec0-7b1b-5034-8e34-7e53a0ec87d0",
+      "status": "accepted",
+      "orderItemId": "cf3694b9-18de-5b08-b97d-e513adf2ae7f"
+    }
+  ],
+  "printed": true,
+  "appliedAt": "2026-11-10T19:30:00.000+01:00"
+}

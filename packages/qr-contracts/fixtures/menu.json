@@ -1,0 +1,363 @@
+{
+  "version": "menu-fixture-1",
+  "generatedAt": "2026-11-10T19:30:00.000+01:00",
+  "categories": [
+    {
+      "id": "9bdaa507-2b7c-5093-8f6c-b5966e04a2c4",
+      "name": "Antipasti",
+      "sortOrder": 10
+    },
+    {
+      "id": "42891161-1be2-5fbf-9fcb-d789f3073ac2",
+      "name": "Pizze",
+      "sortOrder": 20
+    },
+    {
+      "id": "a3dd199d-93cf-5a73-8de0-cf8e70e246ea",
+      "name": "Primi",
+      "sortOrder": 30
+    },
+    {
+      "id": "88fcbfd8-7ade-50ef-a401-aa44e6487774",
+      "name": "Bevande",
+      "sortOrder": 40
+    }
+  ],
+  "items": [
+    {
+      "id": "96a41ffc-7d0c-596e-b3c7-1201fc39a12e",
+      "categoryId": "9bdaa507-2b7c-5093-8f6c-b5966e04a2c4",
+      "name": "Bruschetta al pomodoro",
+      "description": "Pane casereccio, pomodoro fresco, basilico",
+      "photoUrl": null,
+      "price": 6.0,
+      "sortOrder": 1,
+      "available": true,
+      "allowsVariations": true,
+      "ingredients": [
+        {
+          "id": "9a723f58-91b4-5ea4-9d50-af4fd1daf673",
+          "name": "pomodoro",
+          "price": 0.0
+        },
+        {
+          "id": "a9731284-4e3f-5d37-940c-d84aeae33911",
+          "name": "basilico",
+          "price": 0.0
+        },
+        {
+          "id": "ffee0b5f-56d0-58e9-9d5a-f6b2954e6fd1",
+          "name": "aglio",
+          "price": 0.0
+        }
+      ]
+    },
+    {
+      "id": "00e9fe6c-a936-5dad-820c-a2e60e849fdd",
+      "categoryId": "9bdaa507-2b7c-5093-8f6c-b5966e04a2c4",
+      "name": "Tagliere di salumi",
+      "description": null,
+      "photoUrl": null,
+      "price": 14.0,
+      "sortOrder": 2,
+      "available": true,
+      "allowsVariations": true,
+      "ingredients": [
+        {
+          "id": "29c6f08a-642e-5740-aefb-9e8e54b79e8e",
+          "name": "prosciutto crudo",
+          "price": 2.5
+        }
+      ]
+    },
+    {
+      "id": "480da9ef-c710-59fd-bf74-dd63464c2dbf",
+      "categoryId": "42891161-1be2-5fbf-9fcb-d789f3073ac2",
+      "name": "Margherita",
+      "description": "Pomodoro, mozzarella, basilico",
+      "photoUrl": null,
+      "price": 8.0,
+      "sortOrder": 1,
+      "available": true,
+      "allowsVariations": true,
+      "ingredients": [
+        {
+          "id": "9a723f58-91b4-5ea4-9d50-af4fd1daf673",
+          "name": "pomodoro",
+          "price": 0.0
+        },
+        {
+          "id": "f7ead69c-4a15-587f-a32a-35b024bb3ed5",
+          "name": "mozzarella",
+          "price": 1.0
+        },
+        {
+          "id": "a9731284-4e3f-5d37-940c-d84aeae33911",
+          "name": "basilico",
+          "price": 0.0
+        }
+      ]
+    },
+    {
+      "id": "78ba3afd-81de-5953-a2d4-6e625ccafa92",
+      "categoryId": "42891161-1be2-5fbf-9fcb-d789f3073ac2",
+      "name": "Bufalina",
+      "description": "Pomodoro, mozzarella di bufala, basilico",
+      "photoUrl": null,
+      "price": 10.5,
+      "sortOrder": 2,
+      "available": true,
+      "allowsVariations": true,
+      "ingredients": [
+        {
+          "id": "9a723f58-91b4-5ea4-9d50-af4fd1daf673",
+          "name": "pomodoro",
+          "price": 0.0
+        },
+        {
+          "id": "15590967-ec9c-5433-86ef-d0fb1ad47518",
+          "name": "mozzarella di bufala",
+          "price": 2.0
+        },
+        {
+          "id": "a9731284-4e3f-5d37-940c-d84aeae33911",
+          "name": "basilico",
+          "price": 0.0
+        }
+      ]
+    },
+    {
+      "id": "1d3dc57c-bdf5-5058-9c09-2d4e6dcc63d7",
+      "categoryId": "42891161-1be2-5fbf-9fcb-d789f3073ac2",
+      "name": "Crudo e rucola",
+      "description": null,
+      "photoUrl": null,
+      "price": 12.0,
+      "sortOrder": 3,
+      "available": true,
+      "allowsVariations": true,
+      "ingredients": [
+        {
+          "id": "9a723f58-91b4-5ea4-9d50-af4fd1daf673",
+          "name": "pomodoro",
+          "price": 0.0
+        },
+        {
+          "id": "f7ead69c-4a15-587f-a32a-35b024bb3ed5",
+          "name": "mozzarella",
+          "price": 1.0
+        },
+        {
+          "id": "29c6f08a-642e-5740-aefb-9e8e54b79e8e",
+          "name": "prosciutto crudo",
+          "price": 2.5
+        },
+        {
+          "id": "9cee62d5-6095-552b-9e9b-44513fc5d278",
+          "name": "rucola",
+          "price": 1.0
+        }
+      ]
+    },
+    {
+      "id": "2c903730-c579-5c57-befc-9040ad5d9fe1",
+      "categoryId": "42891161-1be2-5fbf-9fcb-d789f3073ac2",
+      "name": "Boscaiola",
+      "description": "Mozzarella, funghi, salsiccia",
+      "photoUrl": null,
+      "price": 11.0,
+      "sortOrder": 4,
+      "available": false,
+      "allowsVariations": true,
+      "ingredients": [
+        {
+          "id": "f7ead69c-4a15-587f-a32a-35b024bb3ed5",
+          "name": "mozzarella",
+          "price": 1.0
+        },
+        {
+          "id": "2f7b97e6-e3cc-5be0-bb4f-5c54bf890581",
+          "name": "funghi",
+          "price": 1.5
+        },
+        {
+          "id": "1882806a-67ec-57c7-8736-1f29195c4d8a",
+          "name": "salsiccia",
+          "price": 2.0
+        }
+      ]
+    },
+    {
+      "id": "64ae0a39-e629-584a-af06-3c19562e684c",
+      "categoryId": "a3dd199d-93cf-5a73-8de0-cf8e70e246ea",
+      "name": "Spaghetti alla carbonara",
+      "description": "Guanciale, uovo, pecorino, pepe",
+      "photoUrl": null,
+      "price": 13.0,
+      "sortOrder": 1,
+      "available": true,
+      "allowsVariations": true,
+      "ingredients": [
+        {
+          "id": "8640e6e7-eca6-579d-8d90-96c2cfaa7c2d",
+          "name": "guanciale",
+          "price": 2.0
+        },
+        {
+          "id": "067d8918-22fa-5053-818a-d21fb9b7469c",
+          "name": "uovo",
+          "price": 1.0
+        },
+        {
+          "id": "9d2a89cb-b825-5923-b4b3-37dcbf766969",
+          "name": "pecorino",
+          "price": 1.0
+        }
+      ]
+    },
+    {
+      "id": "bff4a09a-c2ea-581a-a580-35d7850b1f04",
+      "categoryId": "a3dd199d-93cf-5a73-8de0-cf8e70e246ea",
+      "name": "Rigatoni all'amatriciana",
+      "description": null,
+      "photoUrl": null,
+      "price": 12.0,
+      "sortOrder": 2,
+      "available": true,
+      "allowsVariations": true,
+      "ingredients": [
+        {
+          "id": "8640e6e7-eca6-579d-8d90-96c2cfaa7c2d",
+          "name": "guanciale",
+          "price": 2.0
+        },
+        {
+          "id": "9a723f58-91b4-5ea4-9d50-af4fd1daf673",
+          "name": "pomodoro",
+          "price": 0.0
+        },
+        {
+          "id": "9d2a89cb-b825-5923-b4b3-37dcbf766969",
+          "name": "pecorino",
+          "price": 1.0
+        }
+      ]
+    },
+    {
+      "id": "5b086fa3-306a-564a-85f0-d8c1c1c9c29e",
+      "categoryId": "88fcbfd8-7ade-50ef-a401-aa44e6487774",
+      "name": "Acqua naturale 0,75 l",
+      "description": null,
+      "photoUrl": null,
+      "price": 2.5,
+      "sortOrder": 1,
+      "available": true,
+      "allowsVariations": false,
+      "ingredients": []
+    },
+    {
+      "id": "bf02cf88-e4a8-57e4-8235-bd7e1f35e624",
+      "categoryId": "88fcbfd8-7ade-50ef-a401-aa44e6487774",
+      "name": "Birra media",
+      "description": "Bionda alla spina, 0,4 l",
+      "photoUrl": null,
+      "price": 6.0,
+      "sortOrder": 2,
+      "available": true,
+      "allowsVariations": false,
+      "ingredients": []
+    },
+    {
+      "id": "4a094209-934d-5b05-8800-3c9f919c988a",
+      "categoryId": "88fcbfd8-7ade-50ef-a401-aa44e6487774",
+      "name": "Calice di vino rosso",
+      "description": null,
+      "photoUrl": null,
+      "price": 5.0,
+      "sortOrder": 3,
+      "available": true,
+      "allowsVariations": false,
+      "ingredients": []
+    }
+  ],
+  "pantry": [
+    {
+      "id": "9a723f58-91b4-5ea4-9d50-af4fd1daf673",
+      "name": "pomodoro",
+      "price": 0.0
+    },
+    {
+      "id": "f7ead69c-4a15-587f-a32a-35b024bb3ed5",
+      "name": "mozzarella",
+      "price": 1.0
+    },
+    {
+      "id": "15590967-ec9c-5433-86ef-d0fb1ad47518",
+      "name": "mozzarella di bufala",
+      "price": 2.0
+    },
+    {
+      "id": "a9731284-4e3f-5d37-940c-d84aeae33911",
+      "name": "basilico",
+      "price": 0.0
+    },
+    {
+      "id": "29c6f08a-642e-5740-aefb-9e8e54b79e8e",
+      "name": "prosciutto crudo",
+      "price": 2.5
+    },
+    {
+      "id": "2f7b97e6-e3cc-5be0-bb4f-5c54bf890581",
+      "name": "funghi",
+      "price": 1.5
+    },
+    {
+      "id": "1882806a-67ec-57c7-8736-1f29195c4d8a",
+      "name": "salsiccia",
+      "price": 2.0
+    },
+    {
+      "id": "9cee62d5-6095-552b-9e9b-44513fc5d278",
+      "name": "rucola",
+      "price": 1.0
+    },
+    {
+      "id": "8640e6e7-eca6-579d-8d90-96c2cfaa7c2d",
+      "name": "guanciale",
+      "price": 2.0
+    },
+    {
+      "id": "9d2a89cb-b825-5923-b4b3-37dcbf766969",
+      "name": "pecorino",
+      "price": 1.0
+    },
+    {
+      "id": "067d8918-22fa-5053-818a-d21fb9b7469c",
+      "name": "uovo",
+      "price": 1.0
+    },
+    {
+      "id": "ffee0b5f-56d0-58e9-9d5a-f6b2954e6fd1",
+      "name": "aglio",
+      "price": 0.0
+    }
+  ],
+  "notes": [
+    {
+      "id": "c96dfd42-ca6e-5966-9cb5-70bdaf3b73ef",
+      "text": "Ben cotta"
+    },
+    {
+      "id": "07c3be38-1d54-5918-85d7-768b5350efe7",
+      "text": "Poco sale"
+    },
+    {
+      "id": "681a8e0d-59fe-5c8b-b2fb-dca4be8a223c",
+      "text": "Senza glutine se possibile"
+    },
+    {
+      "id": "6ab8b178-0fd3-5ffe-afbe-d6d0f3b91b4a",
+      "text": "Prima"
+    }
+  ]
+}

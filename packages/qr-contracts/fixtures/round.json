@@ -1,0 +1,42 @@
+{
+  "roundId": "7598c1a9-7bdf-5fb9-9454-e4cef8875df7",
+  "sessionId": "2dbe844a-d7c8-51c1-9f42-4582a46815c0",
+  "qrToken": "3f9a0c1d2e4b5a6978c0d1e2f3a4b5c6",
+  "orderId": "7999b0d1-970f-5b34-91a5-c9e85b828770",
+  "createdAt": "2026-11-10T19:30:00.000+01:00",
+  "lines": [
+    {
+      "lineId": "5c2165f1-5f66-539c-a380-18c3671c9720",
+      "menuItemId": "78ba3afd-81de-5953-a2d4-6e625ccafa92",
+      "quantity": 2,
+      "removedIngredientIds": [
+        "a9731284-4e3f-5d37-940c-d84aeae33911"
+      ],
+      "addedIngredientIds": [
+        "29c6f08a-642e-5740-aefb-9e8e54b79e8e"
+      ],
+      "noteIds": [
+        "c96dfd42-ca6e-5966-9cb5-70bdaf3b73ef"
+      ],
+      "addedBy": "Telefono 1"
+    },
+    {
+      "lineId": "c19140b6-5670-56e1-b4ef-ffa673f58754",
+      "menuItemId": "2c903730-c579-5c57-befc-9040ad5d9fe1",
+      "quantity": 1,
+      "removedIngredientIds": [],
+      "addedIngredientIds": [],
+      "noteIds": [],
+      "addedBy": "Giulia"
+    },
+    {
+      "lineId": "b2ac6ec0-7b1b-5034-8e34-7e53a0ec87d0",
+      "menuItemId": "bf02cf88-e4a8-57e4-8235-bd7e1f35e624",
+      "quantity": 3,
+      "removedIngredientIds": [],
+      "addedIngredientIds": [],
+      "noteIds": [],
+      "addedBy": "Giulia"
+    }
+  ]
+}

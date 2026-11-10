@@ -1,0 +1,12 @@
+{
+  "tables": [
+    {
+      "qrToken": "3f9a0c1d2e4b5a6978c0d1e2f3a4b5c6",
+      "tableId": "d85d82ac-9341-5e8a-a20d-c01abe0d6649",
+      "tableLabel": "12",
+      "orderId": "7999b0d1-970f-5b34-91a5-c9e85b828770",
+      "openedAt": "2026-11-10T19:30:00.000+01:00",
+      "covers": 3
+    }
+  ]
+}
