@@ -24,6 +24,7 @@ const LINKS: {
     permission: "manage_availability",
   },
   { href: "/settings/takeaway", labelKey: "settings.navTakeaway", permission: "manage_menu" },
+  { href: "/settings/qr-ordering", labelKey: "qr.settings.nav", permission: "manage_qr_ordering" },
   { href: "/settings/printers", labelKey: "settings.navPrinters", permission: "manage_printers" },
   {
     href: "/settings/print-templates",

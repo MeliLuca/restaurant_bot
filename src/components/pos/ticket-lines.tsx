@@ -22,6 +22,7 @@ import { useT } from "@/lib/i18n/use-translation";
 import { TakeawayCapacityBanner } from "@/components/takeaway/capacity-banner";
 import type { PriceEditLine, PriceEditTarget } from "./price-edit-dialog";
 import { SelectionToolbar } from "./line-action-bar";
+import { QrLineIcon } from "@/lib/qr-ordering/badges";
 
 interface ModifierRow {
   key: string;
@@ -665,7 +666,13 @@ export function TicketLines({
                     key={row.key}
                     quantity={removing ? row.quantity : shownQty}
                     title={label.name}
-                    icon={row.isCoperto && <Users className="h-3.5 w-3.5 shrink-0" />}
+                    icon={
+                      row.isCoperto ? (
+                        <Users className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        row.rows.some((r) => r.source === "qr") && <QrLineIcon />
+                      )
+                    }
                     badge={
                       removing && (
                         <span className="inline-block text-xs font-medium">
@@ -722,6 +729,7 @@ export function TicketLines({
                   <BillRow
                     key={i.id}
                     quantity={i.quantity}
+                    icon={i.source === "qr" && <QrLineIcon />}
                     title={
                       label.title + (i.fraction_of ? ` (1/${i.fraction_of})` : "")
                     }

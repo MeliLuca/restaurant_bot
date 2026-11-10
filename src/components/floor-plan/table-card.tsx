@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import type { RestaurantTable } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
 import { STATUS_CONFIG, displayStatus } from "@/lib/floor/status";
+import { PaidOnlineBadge } from "@/lib/qr-ordering/badges";
 
 /** Gestione Sala Smart: the party booked on a table ("20:30 Rossi") */
 export interface TableCardBooking {
@@ -21,6 +22,8 @@ interface TableCardProps {
   linkedTo?: string[];
   onSelect: (table: RestaurantTable) => void;
   booking?: TableCardBooking;
+  /** Guests have (partly) paid this table's check online */
+  paidOnline?: boolean;
 }
 
 /** Max split chips shown before collapsing the rest into an "…" chip */
@@ -32,6 +35,7 @@ export function TableCard({
   linkedTo = [],
   onSelect,
   booking,
+  paidOnline = false,
 }: TableCardProps) {
   const t = useT();
   // An occupied table with an open order reads as "ordered" (red).
@@ -87,7 +91,8 @@ export function TableCard({
       >
         {t(status.labelKey)}
       </span>
-      {splits.length > 0 && (
+      {paidOnline && <PaidOnlineBadge className="px-1.5 py-px text-[10px]" />}
+      {splits.length > 0 && !paidOnline && (
         <span className="flex max-w-full items-center justify-center gap-1 overflow-hidden whitespace-nowrap">
           {visibleSplits.map((s, i) => (
             <span

@@ -31,6 +31,7 @@ export function FloorCanvas({
   timeControl,
   banner,
   bookingChip,
+  paidOnline,
 }: {
   view: FloorView;
   loading: boolean;
@@ -56,6 +57,8 @@ export function FloorCanvas({
   banner?: ReactNode;
   /** Grid only: the party booked on a table */
   bookingChip?: (tableId: string) => TableCardBooking | undefined;
+  /** Tables whose check guests have (partly) paid online */
+  paidOnline?: Set<string>;
 }) {
   const t = useT();
   // Tables no map places (new ones, or a map was deleted) stay reachable.
@@ -77,6 +80,7 @@ export function FloorCanvas({
             onSelect={onSelect}
             neutral={neutral}
             marks={marks}
+            paidOnline={paidOnline}
             underlay={underlay}
             toolbar={
               (maps.length > 1 || timeControl) && (
@@ -122,6 +126,7 @@ export function FloorCanvas({
                   splits={splitsByTable.get(tb.id) ?? []}
                   linkedTo={linkedByTable.get(tb.id)}
                   onSelect={onSelect}
+                  paidOnline={paidOnline?.has(tb.id)}
                 />
               ))}
             </div>
@@ -151,6 +156,7 @@ export function FloorCanvas({
               linkedTo={linkedByTable.get(tb.id)}
               onSelect={onSelect}
               booking={bookingChip?.(tb.id)}
+              paidOnline={paidOnline?.has(tb.id)}
             />
           ))}
         </div>

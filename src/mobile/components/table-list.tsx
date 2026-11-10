@@ -15,6 +15,8 @@ import {
 import { FloorMapView } from "@/components/floor-map/floor-map-view";
 import { useSmartFloorLayer } from "@/components/smart-floor/floor-layer";
 import { useFloorData } from "@/hooks/use-floor-data";
+import { useOnlinePaidTables } from "@/lib/qr-ordering/use-online-paid";
+import { PaidOnlineBadge } from "@/lib/qr-ordering/badges";
 import { useNow } from "@/hooks/use-now";
 import { useWaitlist } from "@/hooks/use-waitlist";
 import { useT } from "@/lib/i18n/use-translation";
@@ -51,6 +53,7 @@ export function TableList() {
   const canReserve = usePermission("manage_reservations");
   const showHostStand = canReserve || (smartFloor && canSeat);
   const waitlist = useWaitlist(smartFloor && showHostStand);
+  const paidOnline = useOnlinePaidTables(openOrders);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
   const [storedView, setStoredView] = useState<FloorView | null>(null);
@@ -181,6 +184,7 @@ export function TableList() {
           visibleIds={new Set(visible.map((tb) => tb.id))}
           splitsByTable={splitsByTable}
           linkedByTable={linkedByTable}
+          paidOnline={paidOnline}
           loading={loading}
           error={error}
           onOpen={(id) => router.push(mRoutes.table(id))}
@@ -243,6 +247,7 @@ export function TableList() {
                     )}
                   </span>
                 )}
+                {paidOnline.has(table.id) && <PaidOnlineBadge />}
               </Link>
               );
             })}
@@ -268,6 +273,7 @@ function MapPane({
   visibleIds,
   splitsByTable,
   linkedByTable,
+  paidOnline,
   loading,
   error,
   onOpen,
@@ -281,6 +287,7 @@ function MapPane({
   visibleIds: Set<string>;
   splitsByTable: Map<string, (string | null)[]>;
   linkedByTable: Map<string, string[]>;
+  paidOnline: Set<string>;
   loading: boolean;
   error: string | null;
   onOpen: (tableId: string) => void;
@@ -315,6 +322,7 @@ function MapPane({
         dimmed={new Set(onMap.filter((tb) => !visibleIds.has(tb.id)).map((tb) => tb.id))}
         onSelect={(tb) => onOpen(tb.id)}
         marks={layer.marks}
+        paidOnline={paidOnline}
         underlay={layer.underlay}
         toolbar={
           maps.length > 1 && (

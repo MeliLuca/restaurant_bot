@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import type { OpenOrder } from "@/lib/api";
 import { formatMoney } from "@/lib/constants";
 import { useT } from "@/lib/i18n/use-translation";
+import { onlinePaidTotal } from "@/lib/qr-ordering/helpers";
+import { PaidOnlineBadge } from "@/lib/qr-ordering/badges";
 
 /** Totals and the bill actions (send, pre-conto, split, pay). Every action is
  * a callback: the flows (linked-table guard, cleanup prompt, dialogs) stay in
@@ -46,6 +48,7 @@ export function TicketFooter({
   const t = useT();
 
   const hasPayments = paidCents > 0;
+  const paidOnline = onlinePaidTotal(payments);
   const payLabel = t("pos.checkoutBtn", {
     amount: formatMoney(balanceCents / 100),
   });
@@ -95,6 +98,9 @@ export function TicketFooter({
                 −{formatMoney(paidCents / 100)}
               </span>
             </div>
+            {paidOnline > 0 && (
+              <PaidOnlineBadge amount={formatMoney(paidOnline)} className="self-start" />
+            )}
             <div className="flex items-baseline justify-between text-xl font-semibold">
               <span>{t("pos.balanceDue")}</span>
               <span className="tabular-nums">

@@ -411,9 +411,11 @@ export function SplitBillDialog({
                   className="flex justify-between text-muted-foreground"
                 >
                   <span>
-                    {p.kind === "even"
-                      ? t("pos.allaRomanaShare")
-                      : t("pos.itemsPayment")}
+                    {p.method === "online"
+                      ? t("qr.pos.onlinePayment")
+                      : p.kind === "even"
+                        ? t("pos.allaRomanaShare")
+                        : t("pos.itemsPayment")}
                   </span>
                   <span className="tabular-nums">{formatMoney(p.amount)}</span>
                 </div>

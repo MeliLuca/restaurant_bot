@@ -96,6 +96,8 @@ interface FloorMapViewProps {
   neutral?: boolean;
   /** Tables to highlight, by id */
   marks?: Map<string, TableMark>;
+  /** Tables whose check guests have (partly) paid online */
+  paidOnline?: Set<string>;
   /** Drawn in map units under the tables (outlines around table groups) */
   underlay?: ReactNode;
   /** Drawn in map units over the tables */
@@ -113,6 +115,7 @@ export function FloorMapView({
   selectedId = null,
   neutral = false,
   marks,
+  paidOnline,
   underlay,
   overlay,
 }: FloorMapViewProps) {
@@ -275,6 +278,7 @@ export function FloorMapView({
                   onSelect={onSelect}
                   neutral={neutral}
                   mark={marks?.get(tb.id)}
+                  paidOnline={paidOnline?.has(tb.id) ?? false}
                 />
               ))}
               {overlay}
@@ -407,6 +411,7 @@ interface MapTableProps {
   onSelect: (table: RestaurantTable) => void;
   neutral?: boolean;
   mark?: TableMark;
+  paidOnline?: boolean;
 }
 
 function MapTable({
@@ -419,6 +424,7 @@ function MapTable({
   onSelect,
   neutral = false,
   mark,
+  paidOnline = false,
 }: MapTableProps) {
   const t = useT();
   const pathRef = useRef<SVGPathElement>(null);
@@ -480,7 +486,7 @@ function MapTable({
     <g
       role="button"
       tabIndex={dimmed ? -1 : 0}
-      aria-label={`${t("floorMap.tableAria", { name: table.name })}: ${t(status.labelKey)}${mark?.label ? ` · ${mark.label}` : ""}`}
+      aria-label={`${t("floorMap.tableAria", { name: table.name })}: ${t(status.labelKey)}${mark?.label ? ` · ${mark.label}` : ""}${paidOnline ? ` · ${t("qr.pos.paidOnline")}` : ""}`}
       aria-disabled={dimmed || undefined}
       transform={
         rotate ? `rotate(${rotate} ${x + w / 2} ${y + h / 2})` : undefined
@@ -582,6 +588,22 @@ function MapTable({
             className="fill-background font-bold"
           >
             {splits.length}
+          </text>
+        </g>
+      )}
+      {paidOnline && (
+        <g className="pointer-events-none">
+          <circle cx={x + w} cy={y + h} r={8} className="fill-emerald-600" />
+          <text
+            x={x + w}
+            y={y + h}
+            transform={upright(x + w, y + h)}
+            fontSize={10}
+            textAnchor="middle"
+            dominantBaseline="central"
+            className="fill-white font-bold"
+          >
+            €
           </text>
         </g>
       )}

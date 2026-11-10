@@ -9,6 +9,8 @@
 import { aiEn, aiIt } from "./ai";
 // The Cassa ticket's reworked parts keep their strings in their own files too
 import { cassaEn, cassaIt } from "./cassa";
+// Ordina dal tavolo (QR), staff side
+import { qrEn, qrIt } from "./qr";
 
 export const it = {
   common: {
@@ -1767,6 +1769,7 @@ export const it = {
   },
   ai: aiIt,
   cassa: cassaIt,
+  qr: qrIt,
 };
 
 type DeepStringRecord = { [key: string]: string | DeepStringRecord };
@@ -3499,6 +3502,7 @@ export const en: typeof it = {
   },
   ai: aiEn,
   cassa: cassaEn,
+  qr: qrEn,
 };
 
 // Dotted-path key union derived from the Italian shape, for autocomplete and

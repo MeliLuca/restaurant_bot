@@ -33,6 +33,7 @@ import { useWaitlist } from "@/hooks/use-waitlist";
 import { readStoredView, storeView, type FloorView } from "@/lib/floor/view-pref";
 import { linkedNamesByTable } from "@/lib/floor/links";
 import { useFloorData } from "@/hooks/use-floor-data";
+import { useOnlinePaidTables } from "@/lib/qr-ordering/use-online-paid";
 import type { Reservation, RestaurantTable } from "@/lib/database.types";
 import { minutesLate } from "@/lib/reservations/late";
 import { useT } from "@/lib/i18n/use-translation";
@@ -62,6 +63,7 @@ export default function FloorPlanPage() {
     splitsByTable.set(o.table_id, list);
   }
   const filters = useFloorFilters(tables, (id) => splitsByTable.has(id));
+  const paidOnline = useOnlinePaidTables(openOrders);
 
   const [selectedTable, setSelectedTable] = useState<RestaurantTable | null>(null);
   const [storedView, setStoredView] = useState<FloorView | null>(null);
@@ -316,6 +318,7 @@ export default function FloorPlanPage() {
               )
             }
             bookingChip={bookingChip}
+            paidOnline={paidOnline}
           />
         </div>
 
