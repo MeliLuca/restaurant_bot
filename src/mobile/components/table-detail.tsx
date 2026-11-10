@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, ReceiptText } from "lucide-react";
+import { toast } from "sonner";
+import { DoorOpen, Plus, ReceiptText } from "lucide-react";
+import { CoversPrompt } from "@/components/order/covers-prompt";
 import {
   fetchOpenOrdersWithItems,
   fetchTables,
@@ -14,6 +16,8 @@ import { cn } from "@/lib/utils";
 import type { RestaurantTable } from "@/lib/database.types";
 import { menuLabelText, orderItemLabel } from "@/lib/menu-display";
 import { mRoutes } from "@/mobile/lib/routes";
+import { openTable } from "@/lib/qr-ordering/staff-api";
+import { useAuthStore, usePermission } from "@/stores/auth-store";
 import { MHeader } from "./m-header";
 
 /**
@@ -29,6 +33,11 @@ export function TableDetail({ tableId }: { tableId: string }) {
   const [orders, setOrders] = useState<OrderWithItems[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** "Apri tavolo": asking for the covers */
+  const [askCovers, setAskCovers] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const canTakeOrders = usePermission("take_orders");
+  const userId = useAuthStore((s) => s.user?.id ?? null);
 
   const load = useCallback(async () => {
     try {
@@ -59,6 +68,33 @@ export function TableDetail({ tableId }: { tableId: string }) {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [load]);
+
+  // A free table (or one seated from Accoglienza) with no check yet: opening
+  // it with its covers is what lets the guests order from the QR.
+  const canOpen =
+    canTakeOrders &&
+    !loading &&
+    !error &&
+    table !== null &&
+    orders.length === 0 &&
+    (table.status === "available" || table.status === "occupied");
+
+  async function confirmOpen(covers: number) {
+    if (!table) return;
+    setBusy(true);
+    try {
+      await openTable(table.id, covers, userId);
+      toast.success(t("qr.open.done", { name: table.name, count: covers }));
+      setAskCovers(false);
+      await load();
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      toast.error(msg === "ALREADY_OPEN" ? t("qr.open.alreadyOpen") : msg || t("common.updateFailed"));
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const status = table
     ? STATUS_CONFIG[displayStatus(table.status, orders.length > 0)]
@@ -100,6 +136,17 @@ export function TableDetail({ tableId }: { tableId: string }) {
           {t("m.addOrder")}
         </Link>
 
+        {canOpen && (
+          <button
+            type="button"
+            onClick={() => setAskCovers(true)}
+            className="flex min-h-14 items-center justify-center gap-2 rounded-xl border-2 text-base font-semibold"
+          >
+            <DoorOpen className="h-5 w-5" />
+            {t("qr.open.button")}
+          </button>
+        )}
+
         {orders.map((o) => (
           <Link
             key={o.id}
@@ -129,6 +176,18 @@ export function TableDetail({ tableId }: { tableId: string }) {
           ))}
         </div>
       </div>
+
+      {askCovers && table && (
+        <div className="fixed inset-0 z-50 flex flex-col justify-center bg-black/50 p-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
+          <CoversPrompt
+            initial={table.capacity}
+            busy={busy}
+            confirmLabel={t("qr.open.confirm")}
+            onConfirm={(n) => void confirmOpen(n)}
+            onCancel={() => setAskCovers(false)}
+          />
+        </div>
+      )}
     </>
   );
 }

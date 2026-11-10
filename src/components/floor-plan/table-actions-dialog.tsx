@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import {
   Armchair,
   CalendarClock,
+  DoorOpen,
   Phone,
   ReceiptText,
   Sparkles,
@@ -23,6 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
+import { CoversPrompt } from "@/components/order/covers-prompt";
 import {
   fetchOpenOrdersWithItems,
   updateTableStatus,
@@ -36,7 +38,8 @@ import type {
 } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
 import { useTicketStore } from "@/stores/ticket-store";
-import { usePermission } from "@/stores/auth-store";
+import { useAuthStore, usePermission } from "@/stores/auth-store";
+import { openTable } from "@/lib/qr-ordering/staff-api";
 import { STATUS_CONFIG } from "@/lib/floor/status";
 import { menuLabelText, orderItemLabel } from "@/lib/menu-display";
 
@@ -81,13 +84,22 @@ export function TableActionsDialog({
   const canReserve = usePermission("manage_reservations");
   const [busy, setBusy] = useState(false);
   const [orders, setOrders] = useState<OrderWithItems[]>([]);
+  const [ordersLoaded, setOrdersLoaded] = useState(false);
+  /** "Apri tavolo": asking for the covers */
+  const [askCovers, setAskCovers] = useState(false);
+  const userId = useAuthStore((s) => s.user?.id ?? null);
 
   const tableDbId = table?.id ?? null;
   useEffect(() => {
     setOrders([]);
+    setOrdersLoaded(false);
+    setAskCovers(false);
     if (!tableDbId) return;
     fetchOpenOrdersWithItems(tableDbId)
-      .then(setOrders)
+      .then((o) => {
+        setOrders(o);
+        setOrdersLoaded(true);
+      })
       .catch(() => {
         // order list is supplementary; table actions still work without it
       });
@@ -95,6 +107,11 @@ export function TableActionsDialog({
 
   if (!table) return null;
   const status = STATUS_CONFIG[table.status];
+  const canOpen =
+    canTakeOrders &&
+    ordersLoaded &&
+    orders.length === 0 &&
+    (table.status === "available" || table.status === "occupied");
   const noActions =
     (!canManageTables && !canTakeOrders) ||
     (table.status === "dirty" && !canManageTables);
@@ -109,6 +126,23 @@ export function TableActionsDialog({
       onClose();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("common.updateFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Open the check with its covers, so guests can order from the QR */
+  async function confirmOpen(covers: number) {
+    if (!table) return;
+    setBusy(true);
+    try {
+      await openTable(table.id, covers, userId);
+      await onChanged();
+      toast.success(t("qr.open.done", { name: table.name, count: covers }));
+      onClose();
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      toast.error(msg === "ALREADY_OPEN" ? t("qr.open.alreadyOpen") : msg || t("common.updateFailed"));
     } finally {
       setBusy(false);
     }
@@ -151,6 +185,16 @@ export function TableActionsDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {askCovers ? (
+          <CoversPrompt
+            initial={table.capacity}
+            busy={busy}
+            confirmLabel={t("qr.open.confirm")}
+            onConfirm={(n) => void confirmOpen(n)}
+            onCancel={() => setAskCovers(false)}
+          />
+        ) : (
+        <>
         {orders.length > 0 && (
           <div className="flex flex-col gap-3">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -262,11 +306,23 @@ export function TableActionsDialog({
             </p>
           )}
 
+          {canOpen && (
+            <Button
+              size="lg"
+              className="h-14 text-base"
+              disabled={busy}
+              onClick={() => setAskCovers(true)}
+            >
+              <DoorOpen className="mr-2 h-5 w-5" /> {t("qr.open.button")}
+            </Button>
+          )}
+
           {table.status === "available" && (
             <>
               {canManageTables && (
                 <Button
                   size="lg"
+                  variant={canOpen ? "outline" : "default"}
                   className="h-14 text-base"
                   disabled={busy}
                   onClick={() =>
@@ -307,6 +363,7 @@ export function TableActionsDialog({
               {canTakeOrders && (
                 <Button
                   size="lg"
+                  variant={canOpen ? "secondary" : "default"}
                   className="h-14 text-base"
                   disabled={busy}
                   onClick={() => openInPos()}
@@ -349,6 +406,8 @@ export function TableActionsDialog({
             </Button>
           )}
         </div>
+        </>
+        )}
       </DialogContent>
     </Dialog>
   );

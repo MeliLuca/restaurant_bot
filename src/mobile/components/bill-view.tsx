@@ -17,6 +17,8 @@ import { useOrderActions } from "@/hooks/use-order-actions";
 import { type OrderItemWithName, updateOrderCovers } from "@/lib/api";
 import { formatMoney } from "@/lib/constants";
 import { orderItemLabel } from "@/lib/menu-display";
+import { PaidOnlineBadge, QrLineIcon } from "@/lib/qr-ordering/badges";
+import { onlinePaidTotal } from "@/lib/qr-ordering/helpers";
 import { useT } from "@/lib/i18n/use-translation";
 import { remainingBalanceCents } from "@/lib/money";
 import { collapseCoperto } from "@/lib/pos/coperto";
@@ -239,6 +241,7 @@ export function BillView({ orderId }: { orderId: string }) {
                       {isCoperto && (
                         <Users className="h-4 w-4 shrink-0 self-center text-muted-foreground" />
                       )}
+                      {i.source === "qr" && <QrLineIcon className="self-center" />}
                       {name}
                     </span>
                     {label.ingredients && (
@@ -297,13 +300,22 @@ export function BillView({ orderId }: { orderId: string }) {
               className="flex justify-between text-sm text-emerald-600"
             >
               <span>
-                {p.kind === "even"
-                  ? t("pos.allaRomanaShare")
-                  : t("pos.itemsPayment")}
+                {p.method === "online"
+                  ? t("qr.pos.onlinePayment")
+                  : p.kind === "even"
+                    ? t("pos.allaRomanaShare")
+                    : t("pos.itemsPayment")}
               </span>
               <span className="tabular-nums">−{formatMoney(p.amount)}</span>
             </div>
           ))}
+
+          {onlinePaidTotal(payments) > 0 && (
+            <PaidOnlineBadge
+              amount={formatMoney(onlinePaidTotal(payments))}
+              className="mt-1 self-start"
+            />
+          )}
 
           {payments.length > 0 && (
             <div className="mt-1 flex justify-between border-t pt-2 text-lg font-semibold">
