@@ -8,6 +8,11 @@
 #   ./rms restart    Ferma e riavvia tutto
 #   ./rms status      Mostra se il sistema è acceso e l'indirizzo da usare da mobile
 #   ./rms logs        Mostra i log live del server Next.js
+#   ./rms logs bridge Mostra i log live del ponte "Ordina dal tavolo"
+#   ./rms bridge {start|stop|restart}   Solo il ponte (es. dopo aver cambiato .env.local)
+#
+# Il ponte QR (scripts/bridge) parte con start solo se QR_GUEST_APP_URL è
+# impostato (nell'ambiente o in .env.local); altrimenti resta spento.
 #
 set -euo pipefail
 
@@ -17,6 +22,8 @@ RUN_DIR=".rms"
 PID_FILE="$RUN_DIR/next.pid"
 LOG_FILE="$RUN_DIR/next.log"
 PORT=3000
+BRIDGE_PID_FILE="$RUN_DIR/bridge.pid"
+BRIDGE_LOG_FILE="$RUN_DIR/bridge.log"
 
 mkdir -p "$RUN_DIR"
 
@@ -42,6 +49,52 @@ is_supabase_running() {
   npx supabase status >/dev/null 2>&1
 }
 
+is_bridge_running() {
+  [ -f "$BRIDGE_PID_FILE" ] && kill -0 "$(cat "$BRIDGE_PID_FILE")" 2>/dev/null
+}
+
+# Il ponte serve solo se c'è un'app clienti a cui collegarsi
+bridge_configured() {
+  [ -n "${QR_GUEST_APP_URL:-}" ] && return 0
+  [ -f .env.local ] && grep -Eq '^[[:space:]]*QR_GUEST_APP_URL=[^[:space:]]+' .env.local
+}
+
+bridge_start() {
+  if ! bridge_configured; then
+    echo "→ Ponte QR: non configurato (QR_GUEST_APP_URL assente), resta spento."
+    return 0
+  fi
+  if is_bridge_running; then
+    echo "→ Il ponte QR è già in esecuzione (PID $(cat "$BRIDGE_PID_FILE"))."
+    return 0
+  fi
+  echo "→ Avvio ponte QR (Ordina dal tavolo)..."
+  # node direttamente (niente npx): il PID salvato è quello del ponte stesso
+  nohup node scripts/bridge/run.cjs >> "$BRIDGE_LOG_FILE" 2>&1 &
+  echo $! > "$BRIDGE_PID_FILE"
+  sleep 1
+  if ! is_bridge_running; then
+    echo "✖ Il ponte QR si è fermato subito. Ultime righe del log:"
+    tail -5 "$BRIDGE_LOG_FILE" || true
+    rm -f "$BRIDGE_PID_FILE"
+  fi
+}
+
+bridge_stop() {
+  if is_bridge_running; then
+    echo "→ Arresto ponte QR..."
+    BPID="$(cat "$BRIDGE_PID_FILE")"
+    kill "$BPID" 2>/dev/null || true
+    for _ in 1 2 3 4 5; do
+      kill -0 "$BPID" 2>/dev/null || break
+      sleep 1
+    done
+    kill -9 "$BPID" 2>/dev/null || true
+    echo "  fermato."
+  fi
+  rm -f "$BRIDGE_PID_FILE"
+}
+
 cmd_start() {
   load_nvm
 
@@ -65,6 +118,8 @@ cmd_start() {
     sleep 2
   fi
 
+  bridge_start
+
   echo ""
   echo "✅ Sistema acceso."
   echo "   Desktop: http://localhost:$PORT"
@@ -74,6 +129,8 @@ cmd_start() {
 }
 
 cmd_stop() {
+  bridge_stop
+
   echo "→ Arresto server Next.js..."
   if is_next_running; then
     PID="$(cat "$PID_FILE")"
@@ -112,11 +169,31 @@ cmd_status() {
   else
     echo "Supabase: 🛑 spento"
   fi
+
+  if is_bridge_running; then
+    echo "Ponte QR: ✅ acceso (PID $(cat "$BRIDGE_PID_FILE")) — log: ./rms logs bridge"
+  elif bridge_configured; then
+    echo "Ponte QR: 🛑 spento (configurato: ./rms bridge start)"
+  else
+    echo "Ponte QR: — non configurato (QR_GUEST_APP_URL assente)"
+  fi
 }
 
 cmd_logs() {
-  touch "$LOG_FILE"
-  tail -f "$LOG_FILE"
+  local file="$LOG_FILE"
+  [ "${1:-}" = "bridge" ] && file="$BRIDGE_LOG_FILE"
+  touch "$file"
+  tail -f "$file"
+}
+
+cmd_bridge() {
+  load_nvm
+  case "${1:-}" in
+    start) bridge_start ;;
+    stop) bridge_stop ;;
+    restart) bridge_stop; bridge_start ;;
+    *) echo "Uso: ./rms bridge {start|stop|restart}"; exit 1 ;;
+  esac
 }
 
 case "${1:-}" in
@@ -134,10 +211,13 @@ case "${1:-}" in
     cmd_status
     ;;
   logs)
-    cmd_logs
+    cmd_logs "${2:-}"
+    ;;
+  bridge)
+    cmd_bridge "${2:-}"
     ;;
   *)
-    echo "Uso: ./rms {start|stop|restart|status|logs}"
+    echo "Uso: ./rms {start|stop|restart|status|logs [bridge]|bridge {start|stop|restart}}"
     exit 1
     ;;
 esac
