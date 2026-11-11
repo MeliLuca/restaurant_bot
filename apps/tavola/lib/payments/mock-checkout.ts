@@ -5,7 +5,8 @@ import { mockWebhookRequest } from "./mock";
 import { processWebhook } from "./service";
 
 // Server side of the mock provider's checkout page (/pay/mock/:paymentId).
-// Works only while QR_PAYMENT_PROVIDER=mock.
+// Works only while QR_PAYMENT_PROVIDER=mock, and never in production unless
+// QR_ALLOW_MOCK_PAYMENTS=1.
 
 export interface MockCheckout {
   id: string;
@@ -17,7 +18,7 @@ export interface MockCheckout {
 }
 
 export function mockEnabled(): boolean {
-  return env.paymentProvider() === "mock";
+  return env.paymentProvider() === "mock" && env.mockPaymentsAllowed();
 }
 
 export async function loadMockCheckout(paymentId: string): Promise<MockCheckout | null> {
@@ -43,7 +44,7 @@ export async function loadMockCheckout(paymentId: string): Promise<MockCheckout 
  * itself a signed webhook through the normal webhook path. */
 export async function completeMockCheckout(paymentId: string, outcome: "succeeded" | "canceled"): Promise<string> {
   const p = await loadMockCheckout(paymentId);
-  if (p?.providerRef) await processWebhook("mock", mockWebhookRequest(p.providerRef, outcome));
+  if (p?.providerRef) await processWebhook("mock", mockWebhookRequest(p.providerRef, outcome, paymentId));
   const base = env.publicUrl();
   return outcome === "succeeded" ? `${base}/pay/return/${paymentId}` : `${base}/pay/cancel/${paymentId}`;
 }

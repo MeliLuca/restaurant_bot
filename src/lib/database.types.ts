@@ -7,7 +7,8 @@ export type OrderType = "dine_in" | "takeaway";
 export type ReservationStatus = "booked" | "seated" | "cancelled" | "no_show";
 export type WaitlistStatus = "waiting" | "seated" | "left";
 export type PrinterType = "CASSA" | "CUCINA" | "BAR";
-export type PaymentKind = "even" | "items";
+/** "full" = a whole-bill payment taken online (the till checks out instead) */
+export type PaymentKind = "even" | "items" | "full";
 export type PaymentMethod = "till" | "online";
 export type OrderItemSource = "staff" | "qr";
 export type PaperSize = "80mm" | "58mm";
@@ -456,6 +457,31 @@ export interface Database {
           id?: boolean;
           last_contact_at?: string | null;
           last_error?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      qr_payment_locks: {
+        // Online payments in progress (copied by the bridge): the till won't charge these.
+        Row: {
+          order_id: string;
+          item_ids: string[];
+          whole_bill: boolean;
+          locked_until: string;
+          updated_at: string;
+        };
+        Insert: {
+          order_id: string;
+          item_ids?: string[];
+          whole_bill?: boolean;
+          locked_until: string;
+          updated_at?: string;
+        };
+        Update: {
+          order_id?: string;
+          item_ids?: string[];
+          whole_bill?: boolean;
+          locked_until?: string;
           updated_at?: string;
         };
         Relationships: [];

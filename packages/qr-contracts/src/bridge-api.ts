@@ -6,6 +6,7 @@ import {
   SettingsSnapshot,
 } from "./snapshots";
 import { PaymentAck, PaymentRecord, Round, RoundResult } from "./rounds";
+import { IsoDate, Uuid } from "./common";
 
 // ---------------------------------------------------------------------------
 // BRIDGE ⇄ GUEST APP — HTTPS, always initiated by the bridge (outbound only)
@@ -57,11 +58,26 @@ export const PushBillsBody = z.object({ bills: z.array(BillSnapshot) });
 export type PushBillsBody = z.infer<typeof PushBillsBody>;
 
 /** POST /api/bridge/pull — body {} */
+/** An online payment in progress on an order: the till must not charge it. */
+export const PaymentLock = z.object({
+  orderId: Uuid,
+  /** lines picked by "items" payments in progress */
+  itemIds: z.array(Uuid),
+  /** a "full" or "even" payment is in progress: the whole bill is locked */
+  wholeBill: z.boolean(),
+  /** latest lock expiry among those payments */
+  until: IsoDate,
+});
+export type PaymentLock = z.infer<typeof PaymentLock>;
+
 export const PullResponse = z.object({
   /** pending rounds, oldest first; at most 20 per pull */
   rounds: z.array(Round),
   /** succeeded payments not yet recorded locally, oldest first */
   payments: z.array(PaymentRecord),
+  /** every active payment lock, one per order (the full set: the bridge
+   * replaces its local copy with it) */
+  locks: z.array(PaymentLock).default([]),
   /** guest app clock, for skew diagnostics */
   serverTime: z.string(),
 });

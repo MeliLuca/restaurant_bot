@@ -17,8 +17,12 @@ export function signMockBody(body: string): string {
 }
 
 /** Build the webhook request the mock provider would send. */
-export function mockWebhookRequest(providerRef: string, status: WebhookEvent["status"]): Request {
-  const body = JSON.stringify({ providerRef, status });
+export function mockWebhookRequest(
+  providerRef: string,
+  status: WebhookEvent["status"],
+  paymentId?: string,
+): Request {
+  const body = JSON.stringify({ providerRef, status, ...(paymentId ? { paymentId } : {}) });
   return new Request(`${env.publicUrl()}/api/payments/webhook/mock`, {
     method: "POST",
     headers: { "content-type": "application/json", [SIGNATURE_HEADER]: signMockBody(body) },
@@ -41,10 +45,11 @@ export const mockProvider: PaymentProvider = {
     const given = Buffer.from(sig);
     if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
     try {
-      const v = JSON.parse(body) as { providerRef?: unknown; status?: unknown };
+      const v = JSON.parse(body) as { providerRef?: unknown; status?: unknown; paymentId?: unknown };
       if (typeof v.providerRef !== "string" || !v.providerRef) return null;
       if (v.status !== "succeeded" && v.status !== "failed" && v.status !== "canceled") return null;
-      return { providerRef: v.providerRef, status: v.status };
+      const paymentId = typeof v.paymentId === "string" ? v.paymentId : undefined;
+      return { providerRef: v.providerRef, status: v.status, ...(paymentId ? { paymentId } : {}) };
     } catch {
       return null;
     }

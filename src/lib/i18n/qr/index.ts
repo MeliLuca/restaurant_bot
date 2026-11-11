@@ -59,7 +59,7 @@ export const qrIt = {
     regenerate: "Rigenera QR",
     regenerateTitle: "Rigenerare il QR del tavolo {name}?",
     regenerateBody:
-      "Il QR stampato ora sul tavolo smetterà di funzionare. Dovrai stampare e mettere sul tavolo quello nuovo.",
+      "Il QR stampato ora sul tavolo smetterà di funzionare e i telefoni già collegati dovranno scansionare quello nuovo. Dovrai stampare e mettere sul tavolo il nuovo QR.",
     regenerateConfirm: "Rigenera",
     regenerated: "Nuovo QR per il tavolo {name}",
     tableLabel: "Tavolo {name}",
@@ -94,6 +94,7 @@ export const qrIt = {
     paidOnline: "Pagato online",
     paidOnlineAmount: "Pagato online {amount}",
     onlinePayment: "Pagamento online",
+    lockedOnline: "Un cliente sta pagando dal telefono: riprova tra {min} min",
   },
 };
 
@@ -154,7 +155,7 @@ export const qrEn: typeof qrIt = {
     regenerate: "New QR",
     regenerateTitle: "Make a new QR for table {name}?",
     regenerateBody:
-      "The QR now on the table will stop working. You will need to print the new one and put it on the table.",
+      "The QR now on the table will stop working, and phones already connected will have to scan the new one. You will need to print the new QR and put it on the table.",
     regenerateConfirm: "Make new QR",
     regenerated: "New QR for table {name}",
     tableLabel: "Table {name}",
@@ -188,5 +189,6 @@ export const qrEn: typeof qrIt = {
     paidOnline: "Paid online",
     paidOnlineAmount: "Paid online {amount}",
     onlinePayment: "Online payment",
+    lockedOnline: "A guest is paying from their phone: try again in {min} min",
   },
 };

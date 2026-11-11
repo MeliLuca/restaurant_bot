@@ -105,8 +105,8 @@ export function effectiveBill(bill: BillRow, payments: PaymentRow[]) {
   );
   const extra: BillPayment[] = counted.map((p) => ({
     id: p.id,
-    // as the till records them: items → items, full/even → even
-    kind: p.mode === "items" ? "items" : "even",
+    // as the bridge records them (same kinds as the modes)
+    kind: p.mode,
     amount: p.amount_cents / 100,
     method: "online",
     createdAt: p.created_at.toISOString(),
@@ -218,26 +218,46 @@ export async function getPayment(guest: Guest, paymentId: string): Promise<Payme
   return paymentView(row);
 }
 
+export type WebhookOutcome = "ok" | "invalid" | "retry";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Apply a provider webhook. Status only moves forward:
- * created/pending → succeeded | failed | canceled; expired → succeeded (the
- * money was taken after the lock ran out: never drop it). Anything else,
- * including a repeat, changes nothing. Returns false when the request is not
- * a valid webhook of that provider.
+ * created/pending → succeeded | failed | canceled. A late "succeeded" also
+ * wins over expired/failed/canceled: the provider took the money, so it is
+ * never dropped (a mismatch is the bridge's to flag). A repeat changes nothing.
+ *
+ * The payment is found by provider_ref, or — when the webhook beats the
+ * provider_ref write (or that write failed) — by our own payment id echoed
+ * in the event, filling provider_ref in. A valid "succeeded" that still
+ * matches nothing answers "retry" (503) so the provider sends it again.
  */
-export async function processWebhook(providerName: string, req: Request): Promise<boolean> {
+export async function processWebhook(providerName: string, req: Request): Promise<WebhookOutcome> {
   const provider: PaymentProvider | null = providerForWebhook(providerName);
-  if (!provider) return false;
+  if (!provider) return "invalid";
   const event = await provider.parseWebhook(req);
-  if (!event) return false;
-  await db()`
+  if (!event) return "invalid";
+  const paymentId = event.paymentId && UUID_RE.test(event.paymentId) ? event.paymentId : null;
+  const sql = db();
+  const updated = await sql`
     update payments set
       status = ${event.status},
+      provider_ref = coalesce(provider_ref, ${event.providerRef}),
       succeeded_at = case when ${event.status} = 'succeeded' then now() else succeeded_at end
-    where provider = ${provider.name} and provider_ref = ${event.providerRef}
+    where provider = ${provider.name}
+      and (provider_ref = ${event.providerRef}
+           or (provider_ref is null and id = ${paymentId}::uuid))
       and (
-        (${event.status} = 'succeeded' and status in ('created', 'pending', 'expired'))
+        (${event.status} = 'succeeded' and status in ('created', 'pending', 'expired', 'failed', 'canceled'))
         or (${event.status} in ('failed', 'canceled') and status in ('created', 'pending'))
       )`;
-  return true;
+  if (updated.count > 0 || event.status !== "succeeded") return "ok";
+  // nothing moved: a repeat (already succeeded/recorded) is fine, an unknown
+  // payment is not — the money was taken, so make the provider retry
+  const [known] = await sql`
+    select 1 from payments
+    where provider = ${provider.name}
+      and (provider_ref = ${event.providerRef} or id = ${paymentId}::uuid)`;
+  return known ? "ok" : "retry";
 }

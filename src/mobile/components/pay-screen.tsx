@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { tillErrorText } from "@/lib/qr-ordering/helpers";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -183,7 +184,7 @@ export function PayScreen({ orderId }: { orderId: string }) {
     try {
       await afterPayment(await payEvenShare(orderId, sharesLeft, userId));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("pos.paymentFailed"));
+      toast.error(tillErrorText(e, t, "pos.paymentFailed"));
     } finally {
       setPayBusy(false);
     }
@@ -216,7 +217,7 @@ export function PayScreen({ orderId }: { orderId: string }) {
       }
       await afterPayment(result);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("pos.paymentFailed"));
+      toast.error(tillErrorText(e, t, "pos.paymentFailed"));
     } finally {
       setPayBusy(false);
     }

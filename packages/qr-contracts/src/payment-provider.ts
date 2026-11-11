@@ -3,10 +3,12 @@
 // ---------------------------------------------------------------------------
 // The guest app holds one implementation per provider under
 // apps/tavola/lib/payments/<name>.ts and picks it by env QR_PAYMENT_PROVIDER
-// (default "mock"). Stripe, SumUp, Satispay, Nexi… each become one file.
+// (no default: unset = no online payments; "mock" only outside production). Stripe, SumUp, Satispay, Nexi… each become one file.
 //
 // Webhook: POST /api/payments/webhook/:provider → parseWebhook(). A null
-// result (bad signature, unknown event) answers 400 and changes nothing. The
+// result (bad signature, unknown event) answers 400 and changes nothing. A
+// valid "succeeded" for a payment we cannot find yet answers 503 so the
+// provider retries instead of dropping money already taken. The
 // status moves only forward: created → pending → succeeded | failed |
 // canceled; a repeated webhook is a no-op.
 
@@ -31,6 +33,9 @@ export interface CreateCheckoutResult {
 
 export interface WebhookEvent {
   providerRef: string;
+  /** our payment id, echoed back from the checkout metadata. Lets a webhook
+   * that beats the provider_ref write still find its payment. */
+  paymentId?: string;
   status: "succeeded" | "failed" | "canceled";
 }
 

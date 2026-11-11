@@ -15,6 +15,7 @@ import {
   seed,
   setupTestDb,
   TOKEN,
+  ORDER,
 } from "../test/helpers";
 import * as B from "./handlers";
 
@@ -94,9 +95,26 @@ describe.skipIf(!available)("bridge API", () => {
       await bridgeCall("menu", fixtures.menu);
       await bridgeCall("sessions", { tables: [T12] });
       const p = await phone();
-      await bridgeCall("sessions", { tables: [{ ...T12, qrToken: T13.qrToken, tableLabel: "13" }] });
+      await bridgeCall("sessions", {
+        tables: [{ ...T12, qrToken: T13.qrToken, tableId: T13.tableId, tableLabel: "13" }],
+      });
       const s = StateResponse.parse(await body(await G.state(guestRequest("GET", "state", { cookie: p.cookie }))));
       expect(s.session).toMatchObject({ status: "active", tableLabel: "13" });
+    });
+
+    it("a regenerated QR (same table, new token) signs out the phones of the old one", async () => {
+      await bridgeCall("settings", fixtures.settings);
+      await bridgeCall("menu", fixtures.menu);
+      await bridgeCall("sessions", { tables: [T12] });
+      const p = await phone();
+      await bridgeCall("sessions", { tables: [{ ...T12, qrToken: T13.qrToken }] });
+      const res = await G.state(guestRequest("GET", "state", { cookie: p.cookie }));
+      expect(res.status).toBe(401);
+      // the old QR leads nowhere, the new one joins the same seating
+      const old = await G.join(guestRequest("POST", "join", { body: { qrToken: TOKEN }, ip: freshIp() }));
+      expect(old.status).toBe(404);
+      const fresh = await phone(T13.qrToken);
+      expect(fresh.sessionId).toBe(p.sessionId);
     });
   });
 
@@ -199,6 +217,23 @@ describe.skipIf(!available)("bridge API", () => {
       await sendRound();
       await bridgeCall("sessions", { tables: [] });
       expect(PullResponse.parse((await bridgeCall("pull", {})).body).rounds).toHaveLength(1);
+    });
+
+    it("publishes active payment locks, one per order", async () => {
+      await seed();
+      const p = await phone();
+      const bill = (await db()`select data from bill_snapshots`)[0]!.data as { lines: { id: string; paid_by_payment_id: string | null }[] };
+      const line = bill.lines.find((l) => l.paid_by_payment_id === null)!;
+      const res = await G.startPayment(guestRequest("POST", "payments", { cookie: p.cookie, body: { mode: "items", itemIds: [line.id] } }));
+      expect(res.status).toBe(200);
+      let pulled = PullResponse.parse((await bridgeCall("pull", {})).body);
+      expect(pulled.locks).toEqual([
+        expect.objectContaining({ orderId: ORDER, itemIds: [line.id], wholeBill: false }),
+      ]);
+      // an expired lock is not published
+      await db()`update payments set locked_until = now() - interval '1 second'`;
+      pulled = PullResponse.parse((await bridgeCall("pull", {})).body);
+      expect(pulled.locks).toEqual([]);
     });
 
     it("an unknown round or payment in an ack is ignored", async () => {

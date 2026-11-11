@@ -6,7 +6,7 @@ import {
   type RoundResult,
   type SettingsSnapshot,
 } from "@rms/qr-contracts";
-import { appendRound, type TicketLineInput } from "@/lib/orders/server-ops";
+import { appendRound, recomputeOrderTotals, type TicketLineInput } from "@/lib/orders/server-ops";
 import { variationsToModifiers } from "@/lib/pos/variation-selection";
 import type { Sb } from "./local";
 import { chunks, errorMessage } from "./util";
@@ -23,6 +23,8 @@ import { chunks, errorMessage } from "./util";
  * Idempotency: the round id is CLAIMED in qr_applied_rounds before any line
  * is written, then the row's result is filled in. A round seen again is
  * answered from that row and never written twice — even by two bridges.
+ * Each order_items row reuses its guest line id, so a claim abandoned by a
+ * crash is settled from what actually landed (see settleAbandoned).
  */
 
 export interface PrintOutcome {
@@ -83,6 +85,7 @@ export async function processRound(
   // Seen before → the stored answer, nothing written again
   const stored = await readStored(sb, round.roundId);
   if (stored === "claimed") return null; // another apply in flight; ask again next cycle
+  if (stored === "retry") return null; // nothing had landed: re-applied on the next pull
   if (stored) return stored;
 
   const pre = await preCheck(sb, round, deps.settings);
@@ -99,10 +102,14 @@ export async function processRound(
   }
 
   // Claim before writing a single line
-  const claimed = await claim(sb, round, { status: CLAIM_MARK, at: now().toISOString() });
+  const claimed = await claim(sb, round, {
+    status: CLAIM_MARK,
+    at: now().toISOString(),
+    lineIds: round.lines.map((l) => l.lineId),
+  });
   if (!claimed) {
     const again = await readStored(sb, round.roundId);
-    return again === "claimed" ? null : again;
+    return again === "claimed" || again === "retry" ? null : again;
   }
 
   let result: RoundResult;
@@ -137,36 +144,82 @@ function wholeRejection(
   };
 }
 
-async function readStored(sb: Sb, roundId: string): Promise<RoundResult | "claimed" | null> {
+interface ClaimMark {
+  status: typeof CLAIM_MARK;
+  at: string;
+  lineIds?: string[];
+}
+
+async function readStored(
+  sb: Sb,
+  roundId: string,
+): Promise<RoundResult | "claimed" | "retry" | null> {
   const { data, error } = await sb
     .from("qr_applied_rounds")
-    .select("result, applied_at")
+    .select("result, applied_at, order_id")
     .eq("round_id", roundId)
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return null;
-  const result = data.result as RoundResult | { status: typeof CLAIM_MARK; at: string };
+  const result = data.result as RoundResult | ClaimMark;
   if (result.status !== CLAIM_MARK) return result as RoundResult;
 
-  const at = new Date((result as { at: string }).at).getTime();
-  if (Date.now() - at < STALE_CLAIM_MS) return "claimed";
-  // Abandoned mid-apply: we cannot tell whether lines were written, so we
-  // never re-send it to the kitchen. The guest is told it was not accepted
-  // (their phone suggests calling a waiter); the staff sees any lines that
-  // did land on the bill as usual.
-  const rejected: RoundResult = {
+  const mark = result as ClaimMark;
+  if (Date.now() - new Date(mark.at).getTime() < STALE_CLAIM_MS) return "claimed";
+  return settleAbandoned(sb, roundId, data.order_id, mark);
+}
+
+/**
+ * A claim whose apply died midway. Lines carry their guest line id as
+ * order_items.id, so what landed is known exactly:
+ * - nothing → drop the claim; the round is still pending in the guest app and
+ *   is applied normally on the next pull (no kitchen slip was sent);
+ * - some/all → answer "accepted" for those (their comanda may or may not have
+ *   printed: printed=false, staff can reprint) and refresh the totals, so the
+ *   guests are never told "rejected" for food that is coming.
+ */
+async function settleAbandoned(
+  sb: Sb,
+  roundId: string,
+  orderId: string | null,
+  mark: ClaimMark,
+): Promise<RoundResult | "retry"> {
+  const lineIds = mark.lineIds ?? [];
+  let landed: string[] = [];
+  if (orderId && lineIds.length) {
+    const { data, error } = await sb
+      .from("order_items")
+      .select("id")
+      .in("id", lineIds)
+      .eq("order_id", orderId)
+      .eq("source", "qr");
+    if (error) throw new Error(error.message);
+    landed = data.map((r) => r.id);
+  }
+  if (landed.length === 0) {
+    const { error } = await sb.from("qr_applied_rounds").delete().eq("round_id", roundId);
+    if (error) throw new Error(error.message);
+    return "retry";
+  }
+  await recomputeOrderTotals(sb, orderId!);
+  const got = new Set(landed);
+  const settled: RoundResult = {
     roundId,
-    status: "rejected",
-    reason: "invalid",
-    lines: [],
+    status: "accepted",
+    lines: lineIds.map((lineId) =>
+      got.has(lineId)
+        ? { lineId, status: "accepted" as const, orderItemId: lineId }
+        : { lineId, status: "rejected" as const, reason: "invalid" as const },
+    ),
     printed: false,
     appliedAt: new Date().toISOString(),
   };
-  await sb
+  const { error } = await sb
     .from("qr_applied_rounds")
-    .update({ result: rejected as never })
+    .update({ result: settled as never, applied_at: settled.appliedAt })
     .eq("round_id", roundId);
-  return rejected;
+  if (error) throw new Error(error.message);
+  return settled;
 }
 
 /** Insert the round's row; false when it already exists (unique round_id). */
@@ -371,6 +424,8 @@ function checkLine(
 
   return {
     input: {
+      // the guest line id becomes the order_items id (crash recovery)
+      id: line.lineId,
       menuItemId: item.id,
       // BASE price from the DB; appendRound adds the modifiers
       unitPrice: Number(item.price),

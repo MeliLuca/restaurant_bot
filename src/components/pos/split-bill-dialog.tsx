@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { tillErrorText } from "@/lib/qr-ordering/helpers";
 import { toast } from "sonner";
 import { Banknote, Check, Divide, Minus, Plus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -148,7 +149,7 @@ export function SplitBillDialog({
       const result = await payEvenShare(order.id, sharesLeft, userId);
       await afterPayment(result);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("pos.paymentFailed"));
+      toast.error(tillErrorText(e, t, "pos.paymentFailed"));
     } finally {
       setBusy(false);
     }
@@ -186,7 +187,7 @@ export function SplitBillDialog({
       }
       await afterPayment(result);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("pos.paymentFailed"));
+      toast.error(tillErrorText(e, t, "pos.paymentFailed"));
     } finally {
       setBusy(false);
     }

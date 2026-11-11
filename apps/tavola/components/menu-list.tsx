@@ -36,7 +36,10 @@ export function MenuList({
   const scroller = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const sections = useRef(new Map<string, HTMLElement>());
-  const lockUntil = useRef(0);
+  // while a tapped-category jump is scrolling, the spy keeps quiet; the lock
+  // lifts once scrolling has stopped (no fixed timeout: long jumps take longer)
+  const jumping = useRef(false);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -67,7 +70,13 @@ export function MenuList({
     const el = scroller.current;
     if (!el) return;
     const onScroll = () => {
-      if (Date.now() < lockUntil.current) return;
+      if (jumping.current) {
+        if (settleTimer.current) clearTimeout(settleTimer.current);
+        settleTimer.current = setTimeout(() => {
+          jumping.current = false;
+        }, 150);
+        return;
+      }
       const top = el.getBoundingClientRect().top + 8;
       let current = groups[0]?.category.id ?? null;
       for (const g of groups) {
@@ -81,7 +90,10 @@ export function MenuList({
       setActive(current);
     };
     el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      if (settleTimer.current) clearTimeout(settleTimer.current);
+    };
   }, [groups]);
 
   // keep the highlighted category visible in the rail
@@ -96,7 +108,12 @@ export function MenuList({
     const s = sections.current.get(id);
     if (!el || !s) return;
     setActive(id);
-    lockUntil.current = Date.now() + 700;
+    jumping.current = true;
+    if (settleTimer.current) clearTimeout(settleTimer.current);
+    // already there (no scroll event will come): unlock anyway
+    settleTimer.current = setTimeout(() => {
+      jumping.current = false;
+    }, 1000);
     el.scrollTo({ top: s.offsetTop - 4, behavior: "smooth" });
   };
 

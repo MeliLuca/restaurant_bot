@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { tillErrorText } from "@/lib/qr-ordering/helpers";
 import { toast } from "sonner";
 import {
   checkoutOrder,
@@ -238,7 +239,7 @@ export function useOrderActions({
       warnOnPrintFailure(receipt);
       return outcome;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("pos.checkoutFailed"));
+      toast.error(tillErrorText(e, t, "pos.checkoutFailed"));
       return { kind: "failed" };
     } finally {
       setBusy(false);

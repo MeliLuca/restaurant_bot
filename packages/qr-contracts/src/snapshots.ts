@@ -123,7 +123,7 @@ export type BillLine = z.infer<typeof BillLine>;
 
 export const BillPayment = z.object({
   id: Uuid,
-  kind: z.enum(["even", "items"]),
+  kind: z.enum(["even", "items", "full"]),
   amount: Euros,
   method: z.enum(["till", "online"]),
   createdAt: IsoDate,

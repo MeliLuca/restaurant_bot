@@ -64,7 +64,8 @@ export async function fetchBridgeStatus(): Promise<QrBridgeStatus | null> {
 // Table QRs
 // ---------------------------------------------------------------------------
 
-/** Give a table a new QR: every printed copy of the old one stops working. */
+/** Give a table a new QR: every printed copy of the old one stops working,
+ * and phones that joined with it are signed out (they scan the new one). */
 export async function regenerateQrToken(tableId: string): Promise<string> {
   const token = newQrToken();
   const { error } = await getSupabase()

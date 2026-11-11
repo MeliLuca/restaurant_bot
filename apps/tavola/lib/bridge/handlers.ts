@@ -5,6 +5,7 @@ import {
   PushSessionsBody,
   PushSettingsBody,
   type PaymentRecord,
+  type PaymentLock,
   type PullResponse,
   type Round,
 } from "@rms/qr-contracts";
@@ -99,6 +100,11 @@ export function pushSessions(req: Request): Promise<Response> {
           continue;
         }
         if (existing.status !== "active") opened++;
+        // same table, new QR = staff regenerated it (a move changes the table
+        // too): phones that joined with the old QR must scan the new one
+        if (existing.table_id === t.tableId && existing.qr_token !== t.qrToken) {
+          await tx`delete from devices where session_id = ${existing.id}`;
+        }
         await tx`
           update table_sessions set qr_token = ${t.qrToken}, table_id = ${t.tableId},
             table_label = ${t.tableLabel}, covers = ${t.covers}, status = 'active', closed_at = null
@@ -160,6 +166,26 @@ interface ToRecordRow {
   succeeded_at: Date;
 }
 
+/** One lock per order: items payments add their lines, full/even lock it all. */
+function paymentLocks(
+  rows: { order_id: string; mode: string; item_ids: string[]; locked_until: Date }[],
+): PaymentLock[] {
+  const byOrder = new Map<string, PaymentLock>();
+  for (const r of rows) {
+    const lock = byOrder.get(r.order_id) ?? {
+      orderId: r.order_id,
+      itemIds: [],
+      wholeBill: false,
+      until: r.locked_until.toISOString(),
+    };
+    if (r.mode === "items") lock.itemIds = Array.from(new Set([...lock.itemIds, ...r.item_ids])).sort();
+    else lock.wholeBill = true;
+    if (r.locked_until.toISOString() > lock.until) lock.until = r.locked_until.toISOString();
+    byOrder.set(r.order_id, lock);
+  }
+  return Array.from(byOrder.values());
+}
+
 export function pull(req: Request): Promise<Response> {
   return bridge(req, async (_raw, sql) => {
     const rounds = await sql<PendingRoundRow[]>`
@@ -180,6 +206,10 @@ export function pull(req: Request): Promise<Response> {
           or (p.record_status = 'failed'
             and p.recorded_at < now() - make_interval(secs => ${RECORD_RETRY_SECONDS})))
       order by p.succeeded_at, p.id limit ${PULL_PAYMENTS}`;
+    const lockRows = await sql<{ order_id: string; mode: string; item_ids: string[]; locked_until: Date }[]>`
+      select s.order_id, p.mode, p.item_ids, p.locked_until
+      from payments p join table_sessions s on s.id = p.session_id
+      where p.status in ('created', 'pending') and p.locked_until > now() and s.status = 'active'`;
     const [clock] = await sql<{ now: Date }[]>`select now() as now`;
     const now = clock!.now;
     if (Math.random() < 0.05) await pruneRateLimits(sql);
@@ -218,6 +248,7 @@ export function pull(req: Request): Promise<Response> {
           succeededAt: p.succeeded_at.toISOString(),
         }),
       ),
+      locks: paymentLocks(lockRows),
       serverTime: now.toISOString(),
     };
     return json(out);

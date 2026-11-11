@@ -3,9 +3,11 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { unitPriceWithModifiers } from "@/lib/money";
+import { evenSharesLeft } from "@/lib/pos/bill-preview";
 import { Bridge } from "./bridge";
 import { CloudClient } from "./cloud";
 import { startFakeCloud, type FakeCloud } from "./fake-cloud";
+import { writePaymentLocks } from "./local";
 import { processPayment } from "./payments";
 import { buildBills, buildMenuSnapshot, loadOpenTables } from "./publish";
 import { processRound } from "./rounds";
@@ -19,6 +21,7 @@ import {
   fakePrint,
   line,
   lineId,
+  must,
   paymentId,
   round,
   roundId,
@@ -212,6 +215,51 @@ describe.runIf(available)("bridge against the local DB", () => {
       expect(data).toEqual([{ order_id: T.order }]);
     });
 
+    it("a crashed apply with nothing written is re-applied, never lost", async () => {
+      const print = fakePrint();
+      const r = round(8, [line(1, T.pizza)]);
+      const stale = new Date(Date.now() - 3 * 60_000).toISOString();
+      await sb.from("qr_applied_rounds").insert({
+        round_id: roundId(8),
+        order_id: T.order,
+        result: { status: "applying", at: stale, lineIds: [lineId(1)] } as never,
+      });
+      // first look: nothing landed → claim dropped, no answer yet
+      expect(await processRound(sb, r, { settings: SETTINGS_ON, print: print.fn })).toBeNull();
+      // next pull: applied normally, printed once
+      const res = await processRound(sb, r, { settings: SETTINGS_ON, print: print.fn });
+      expect(res?.status).toBe("accepted");
+      expect((await orderItems()).filter((i) => i.source === "qr")).toHaveLength(1);
+      expect(print.calls).toHaveLength(1);
+    });
+
+    it("a crashed apply whose lines landed is answered accepted, not rejected", async () => {
+      const print = fakePrint();
+      const r = round(9, [line(1, T.pizza), line(2, T.drink)]);
+      // as if the crash hit after the insert: line 1 is on the bill, line 2 not
+      must(
+        await sb.from("order_items").insert({
+          id: lineId(1), order_id: T.order, menu_item_id: T.pizza, quantity: 1, unit_price: 8, source: "qr",
+        }),
+        "landed line",
+      );
+      const stale = new Date(Date.now() - 3 * 60_000).toISOString();
+      await sb.from("qr_applied_rounds").insert({
+        round_id: roundId(9),
+        order_id: T.order,
+        result: { status: "applying", at: stale, lineIds: [lineId(1), lineId(2)] } as never,
+      });
+      const res = await processRound(sb, r, { settings: SETTINGS_ON, print: print.fn });
+      expect(res).toMatchObject({ status: "accepted", printed: false });
+      expect(res?.lines).toEqual([
+        { lineId: lineId(1), status: "accepted", orderItemId: lineId(1) },
+        { lineId: lineId(2), status: "rejected", reason: "invalid" },
+      ]);
+      // never re-sent to the kitchen
+      expect(print.calls).toHaveLength(0);
+      expect((await orderItems()).filter((i) => i.source === "qr")).toHaveLength(1);
+    });
+
     it("rejects the whole round on a closed table, module off, or a foreign QR", async () => {
       const closed = await processRound(
         sb,
@@ -330,7 +378,7 @@ describe.runIf(available)("bridge against the local DB", () => {
       expect(staff?.paid_by_payment_id).toBe(till!.id);
     });
 
-    it("records full / even payments as kind even and flags a changed bill", async () => {
+    it("records full as kind full (not an even share) and flags a changed bill", async () => {
       const { data: order } = await sb.from("orders").select("total").eq("id", T.order).single();
       const totalCents = Math.round(Number(order!.total) * 100);
 
@@ -371,8 +419,10 @@ describe.runIf(available)("bridge against the local DB", () => {
       const rows = await payments();
       expect(rows.map((p) => [p.kind, p.method])).toEqual([
         ["even", "online"],
-        ["even", "online"],
+        ["full", "online"],
       ]);
+      // only the real share counts toward an alla-romana split
+      expect(evenSharesLeft(rows, 3)).toBe(2);
       const { data: after } = await sb.from("orders").select("status").eq("id", T.order).single();
       expect(after?.status).toBe("open");
     });
@@ -397,6 +447,22 @@ describe.runIf(available)("bridge against the local DB", () => {
   });
 
   // -------------------------------------------------------------------------
+  describe("payment locks", () => {
+    it("copies the guest app's locks and replaces them each cycle", async () => {
+      const until = new Date(Date.now() + 5 * 60_000).toISOString();
+      await writePaymentLocks(sb, [{ orderId: T.order, itemIds: [lineId(1)], wholeBill: false, until }]);
+      const { data } = await sb.from("qr_payment_locks").select("item_ids, whole_bill").eq("order_id", T.order).single();
+      expect(data).toEqual({ item_ids: [lineId(1)], whole_bill: false });
+      await writePaymentLocks(sb, [{ orderId: T.order, itemIds: [], wholeBill: true, until }]);
+      const { data: again } = await sb.from("qr_payment_locks").select("whole_bill").eq("order_id", T.order).single();
+      expect(again?.whole_bill).toBe(true);
+      // gone from the guest app → gone here
+      await writePaymentLocks(sb, []);
+      const { data: none } = await sb.from("qr_payment_locks").select("order_id").eq("order_id", T.order);
+      expect(none).toEqual([]);
+    });
+  });
+
   describe("publishers", () => {
     it("menu: online items only, no coperto, availability includes ingredients", async () => {
       const menu = await buildMenuSnapshot(sb);
@@ -475,9 +541,9 @@ describe.runIf(available)("bridge against the local DB", () => {
       expect(fake.state.bills.get(T.order)?.lines.length).toBeGreaterThan(0);
       expect(fake.state.menu?.items.some((i) => i.id === T.pizza)).toBe(true);
 
-      // nothing changed → nothing re-pushed but the session list
+      // nothing changed → nothing re-pushed (sessions included)
       const quiet = await bridge.cycle();
-      expect(quiet.pushed).toEqual({ settings: false, menu: false, sessions: quiet.pushed.sessions, bills: 0 });
+      expect(quiet.pushed).toEqual({ settings: false, menu: false, sessions: 0, bills: 0 });
 
       // a round and a payment arrive; the first ack is lost
       fake.enqueueRound(round(20, [line(1, T.pizza), line(2, T.soldOut)]) as never);

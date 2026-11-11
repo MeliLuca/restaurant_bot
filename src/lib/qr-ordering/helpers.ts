@@ -2,6 +2,8 @@
  * Pure rules of the staff side of "Ordina dal tavolo" (no Supabase here, so
  * they are unit-tested on their own).
  */
+import type { TFn } from "@/lib/i18n/use-translation";
+import type { TranslationKey } from "@/lib/i18n/dictionaries";
 
 /** The bridge counts as offline after this long without contact */
 export const BRIDGE_OFFLINE_AFTER_MS = 30_000;
@@ -59,4 +61,51 @@ export function onlinePaidTotal(payments: PaymentLike[]): number {
   return payments
     .filter((p) => p.method === "online")
     .reduce((sum, p) => sum + p.amount, 0);
+}
+
+// ---------------------------------------------------------------------------
+// Online payment locks (qr_payment_locks, copied by the bridge)
+// ---------------------------------------------------------------------------
+
+export interface PaymentLockRow {
+  item_ids: string[];
+  whole_bill: boolean;
+  locked_until: string;
+}
+
+/** Thrown by the till when a guest is paying the same thing from the phone. */
+export class OnlinePaymentLockedError extends Error {
+  constructor(readonly minutes: number) {
+    super(`A guest is paying this online; try again in ${minutes} min`);
+    this.name = "OnlinePaymentLockedError";
+  }
+}
+
+/**
+ * Minutes until the lock frees what the till wants to charge, or 0 when it
+ * may go ahead. `charge` = the lines of an items payment, or "all" for an
+ * even share / checkout (anything on the bill).
+ */
+export function lockedMinutes(
+  lock: PaymentLockRow | null,
+  charge: string[] | "all",
+  now: number,
+): number {
+  if (!lock) return 0;
+  const left = new Date(lock.locked_until).getTime() - now;
+  if (!(left > 0)) return 0;
+  const hit =
+    lock.whole_bill ||
+    (charge === "all" ? lock.item_ids.length > 0 : charge.some((id) => lock.item_ids.includes(id)));
+  return hit ? Math.max(1, Math.ceil(left / 60_000)) : 0;
+}
+
+/** The toast text for a failed till action: the online-lock case translated. */
+export function tillErrorText(
+  e: unknown,
+  t: TFn,
+  fallbackKey: TranslationKey,
+): string {
+  if (e instanceof OnlinePaymentLockedError) return t("qr.pos.lockedOnline", { min: e.minutes });
+  return e instanceof Error ? e.message : t(fallbackKey);
 }

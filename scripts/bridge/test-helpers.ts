@@ -89,7 +89,7 @@ export function dbAvailable(): boolean {
   return probe.status === 0;
 }
 
-function must<T extends { error: { message: string } | null }>(res: T, what: string): T {
+export function must<T extends { error: { message: string } | null }>(res: T, what: string): T {
   if (res.error) throw new Error(`${what}: ${res.error.message}`);
   return res;
 }
@@ -99,6 +99,7 @@ export async function cleanup(sb: Sb): Promise<void> {
   must(await sb.from("qr_applied_rounds").delete().in("round_id", ROUND_IDS), "rounds");
   must(await sb.from("qr_applied_rounds").delete().in("order_id", orders), "rounds by order");
   must(await sb.from("print_jobs").delete().in("order_id", orders), "print_jobs");
+  must(await sb.from("qr_payment_locks").delete().in("order_id", orders), "locks");
   // payments first: order_items.paid_by_payment_id points at them
   must(await sb.from("order_items").update({ paid_by_payment_id: null }).in("order_id", orders), "unpay");
   must(await sb.from("order_payments").delete().in("order_id", orders), "payments");

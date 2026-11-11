@@ -1,6 +1,7 @@
 import type { MenuIngredient, MenuItem, MenuSnapshot, SettingsSnapshot } from "@rms/qr-contracts";
 import { db, type Db } from "./db";
 import { ApiError } from "./http";
+import { paymentsAvailable } from "./payments/registry";
 
 // What the bridge last published. The menu can hold thousands of items, so the
 // parsed copy is cached per version and only the version is read per request.
@@ -67,6 +68,10 @@ export async function requireModule(sql: Db = db()): Promise<{ settings: Setting
   }
   const menu = await getMenu(sql);
   if (!menu) throw new ApiError("module_disabled", "Menù non ancora disponibile");
+  // no usable provider here → no "Paga", whatever staff switched on
+  if (!paymentsAvailable()) {
+    return { settings: { ...settings, payModes: { full: false, items: false, even: false } }, menu };
+  }
   return { settings, menu };
 }
 

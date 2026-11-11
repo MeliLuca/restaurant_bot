@@ -92,7 +92,8 @@ export async function processPayment(
     await recordPaymentWith(
       sb,
       order as Order,
-      p.mode === "items" ? "items" : "even",
+      // full stays "full": stored as "even" it would count as an alla-romana share
+      p.mode,
       p.amountCents,
       markIds,
       null,

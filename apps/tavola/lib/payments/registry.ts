@@ -10,14 +10,24 @@ const PROVIDERS: Record<string, PaymentProvider> = {
   mock: mockProvider,
 };
 
+function lookup(name: string): PaymentProvider | null {
+  if (name === "mock" && !env.mockPaymentsAllowed()) return null;
+  return PROVIDERS[name] ?? null;
+}
+
 export function activeProvider(): PaymentProvider {
   const name = env.paymentProvider();
-  const p = PROVIDERS[name];
-  if (!p) throw new Error(`Unknown QR_PAYMENT_PROVIDER "${name}"`);
+  const p = lookup(name);
+  if (!p) throw new Error(`Payment provider "${name}" is not configured or not allowed here`);
   return p;
 }
 
 /** The provider for a webhook path, only if it is the active one. */
 export function providerForWebhook(name: string): PaymentProvider | null {
-  return name === env.paymentProvider() ? (PROVIDERS[name] ?? null) : null;
+  return name !== "" && name === env.paymentProvider() ? lookup(name) : null;
+}
+
+/** True when online payments can actually be taken on this host. */
+export function paymentsAvailable(): boolean {
+  return lookup(env.paymentProvider()) !== null;
 }

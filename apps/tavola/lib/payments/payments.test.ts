@@ -158,14 +158,37 @@ describe.skipIf(!available)("payments", () => {
     expect((await webhook(forged, "mock")).status).toBe(400);
     // a provider that is not the active one
     expect((await webhook(mockWebhookRequest(ref, "failed"), "stripe")).status).toBe(400);
-    // unknown ref: accepted, changes nothing
-    expect((await hook("mock_unknown", "succeeded")).status).toBe(200);
+    // unknown success: 503 so the provider retries, nothing changes
+    expect((await hook("mock_unknown", "succeeded")).status).toBe(503);
+    // unknown failure: nothing to keep, plain 200
+    expect((await hook("mock_unknown", "failed")).status).toBe(200);
     expect(await status(p, paymentId)).toBe("succeeded");
 
     // a succeeded payment keeps its lines locked until the bill shows them paid
     expect(await errCode(await pay(p, { mode: "items", itemIds: [ACQUA] }))).toBe("items_locked");
     // and the next full payment is the balance minus it (39.96 − 5.40)
     expect((await payOk(p, { mode: "full" })).amountCents).toBe(3456);
+  });
+
+  it("webhook that beats the provider_ref write still lands (by payment id)", async () => {
+    const p = await phone();
+    const { paymentId } = await payOk(p, { mode: "items", itemIds: [ACQUA] });
+    // as if the webhook arrived before createCheckout's provider_ref update
+    await db()`update payments set provider_ref = null, status = 'created' where id = ${paymentId}`;
+    const res = await webhook(mockWebhookRequest("mock_early", "succeeded", paymentId), "mock");
+    expect(res.status).toBe(200);
+    const [row] = await db()`select status, provider_ref from payments where id = ${paymentId}`;
+    expect(row).toMatchObject({ status: "succeeded", provider_ref: "mock_early" });
+  });
+
+  it("a late success wins over failed/canceled: the money was taken", async () => {
+    const p = await phone();
+    const { paymentId } = await payOk(p, { mode: "items", itemIds: [ACQUA] });
+    const ref = await refOf(paymentId);
+    await hook(ref, "canceled");
+    expect(await status(p, paymentId)).toBe("canceled");
+    await hook(ref, "succeeded");
+    expect(await status(p, paymentId)).toBe("succeeded");
   });
 
   it("mock checkout page pays through the webhook path", async () => {
@@ -215,5 +238,39 @@ describe.skipIf(!available)("payments", () => {
     await db()`update payments set recorded_at = now() - interval '2 minutes' where id = ${paymentId}`;
     const again = PullResponse.parse((await bridgeCall("pull", {})).body).payments;
     expect(again.map((x) => [x.paymentId, x.itemIds])).toEqual([[paymentId, [ACQUA]]]);
+  });
+});
+
+describe.skipIf(!available)("no usable provider", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await seed();
+  });
+  afterAll(() => {
+    process.env.QR_PAYMENT_PROVIDER = "mock";
+    delete process.env.QR_ALLOW_MOCK_PAYMENTS;
+    (process.env as Record<string, string>).NODE_ENV = "test";
+  });
+
+  async function expectNoPayments() {
+    const p = await phone();
+    const s = StateResponse.parse(await body(await G.state(guestRequest("GET", "state", { cookie: p.cookie }))));
+    expect(s.settings.payModes).toEqual({ full: false, items: false, even: false });
+    expect(await errCode(await pay(p, { mode: "full" }))).toBe("payment_mode_disabled");
+    expect((await webhook(mockWebhookRequest("mock_x", "succeeded"), "mock")).status).toBe(400);
+  }
+
+  it("unset provider: no Paga, payments refused", async () => {
+    process.env.QR_PAYMENT_PROVIDER = "";
+    await expectNoPayments();
+  });
+
+  it("mock in production is refused unless explicitly allowed", async () => {
+    process.env.QR_PAYMENT_PROVIDER = "mock";
+    (process.env as Record<string, string>).NODE_ENV = "production";
+    await expectNoPayments();
+    process.env.QR_ALLOW_MOCK_PAYMENTS = "1";
+    const p = await phone();
+    expect((await pay(p, { mode: "full" })).status).toBe(200);
   });
 });

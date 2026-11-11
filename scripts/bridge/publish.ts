@@ -220,7 +220,7 @@ export async function buildBills(sb: Sb, orderIds: string[]): Promise<BillSnapsh
   const payments: Array<{
     id: string;
     order_id: string;
-    kind: "even" | "items";
+    kind: "even" | "items" | "full";
     amount: number;
     method: "till" | "online";
     created_at: string;

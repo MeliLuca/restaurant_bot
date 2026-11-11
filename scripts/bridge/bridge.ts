@@ -1,6 +1,6 @@
 import { BRIDGE_POLL_MS, type PaymentAck, type RoundResult, type SettingsSnapshot } from "@rms/qr-contracts";
 import type { CloudClient } from "./cloud";
-import { writeBridgeStatus, type Sb } from "./local";
+import { writeBridgeStatus, writePaymentLocks, type Sb } from "./local";
 import { processPayment } from "./payments";
 import { buildBills, buildMenuSnapshot, loadOpenTables, loadSettings } from "./publish";
 import { processRound, type PrintFn } from "./rounds";
@@ -11,6 +11,9 @@ export const MENU_REPUBLISH_MS = 5 * 60 * 1000;
 /** Rebuilding the menu reads every item: check it for changes this often,
  * not every 2 s cycle. */
 export const MENU_CHECK_MS = 15 * 1000;
+/** Re-send an unchanged open-table list at least this often (the guest app
+ * may have lost it without an error reaching us). */
+export const SESSIONS_REPUBLISH_MS = 60 * 1000;
 /** Give up re-requesting a comanda whose print call never got an answer. */
 const PRINT_RETRY_FOR_MS = 10 * 60 * 1000;
 /** Longest pause between cycles while the guest app is unreachable. */
@@ -45,6 +48,8 @@ export class Bridge {
   private lastMenuVersion: string | null = null;
   private lastMenuPushAt = 0;
   private lastMenuCheckAt = 0;
+  private lastSessions: string | null = null;
+  private lastSessionsPushAt = 0;
   /** orderId → bill version the cloud has */
   private billVersions = new Map<string, string>();
   private pendingRounds = new Map<string, RoundResult>();
@@ -64,6 +69,8 @@ export class Bridge {
     this.lastMenuVersion = null;
     this.lastMenuPushAt = 0;
     this.lastMenuCheckAt = 0;
+    this.lastSessions = null;
+    this.lastSessionsPushAt = 0;
     this.billVersions.clear();
   }
 
@@ -103,11 +110,17 @@ export class Bridge {
         }
       }
 
-      // 3. sessions — the full list, every cycle
+      // 3. sessions — the full list, when it changed (or once a minute)
       const tables = await loadOpenTables(sb);
-      await cloud.pushSessions(tables);
-      contacted = true;
-      report.pushed.sessions = tables.length;
+      const sessionsKey = stableStringify(tables);
+      const t3 = this.now();
+      if (sessionsKey !== this.lastSessions || t3 - this.lastSessionsPushAt >= SESSIONS_REPUBLISH_MS) {
+        await cloud.pushSessions(tables);
+        contacted = true;
+        this.lastSessions = sessionsKey;
+        this.lastSessionsPushAt = t3;
+        report.pushed.sessions = tables.length;
+      }
 
       // 4. bills whose version changed
       const openIds = tables.map((tb) => tb.orderId);
@@ -126,7 +139,10 @@ export class Bridge {
       // 5. pull + apply
       await this.retryPrints();
       const pulled = await cloud.pull();
+      contacted = true;
       await this.applyPulled(pulled.rounds, pulled.payments, settings, report);
+      // what guests are paying right now: the till must not charge it too
+      await writePaymentLocks(sb, pulled.locks ?? []);
 
       // 6. ack (also whatever an earlier cycle could not deliver)
       await this.flushAcks();

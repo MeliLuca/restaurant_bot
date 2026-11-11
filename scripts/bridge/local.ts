@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { PaymentLock } from "@rms/qr-contracts";
 import type { Database } from "@/lib/database.types";
 import { errorMessage } from "./util";
 
@@ -36,4 +37,30 @@ export async function writeBridgeStatus(
     })
     .eq("id", true);
   if (error) console.error("[bridge] cannot write qr_bridge_status:", errorMessage(error));
+}
+
+/**
+ * Replace the local copy of the guest app's payment locks with `locks` (the
+ * full set). Rows expire on their own (locked_until), so a bridge that stops
+ * never leaves the till blocked for longer than a lock lasts.
+ */
+export async function writePaymentLocks(sb: Sb, locks: PaymentLock[]): Promise<void> {
+  const keep = locks.map((l) => l.orderId);
+  const del = sb.from("qr_payment_locks").delete();
+  const { error: delError } = keep.length
+    ? await del.not("order_id", "in", `(${keep.join(",")})`)
+    : await del.not("order_id", "is", null);
+  if (delError) throw new Error(delError.message);
+  if (!locks.length) return;
+  const now = new Date().toISOString();
+  const { error } = await sb.from("qr_payment_locks").upsert(
+    locks.map((l) => ({
+      order_id: l.orderId,
+      item_ids: l.itemIds,
+      whole_bill: l.wholeBill,
+      locked_until: l.until,
+      updated_at: now,
+    })),
+  );
+  if (error) throw new Error(error.message);
 }

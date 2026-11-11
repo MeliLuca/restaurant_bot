@@ -22,6 +22,10 @@ import type {
 type Sb = SupabaseClient<Database>;
 
 export interface TicketLineInput {
+  /** Fixed order_items.id (QR rounds reuse the guest line id, so the bridge
+   * can tell after a crash exactly which lines landed). Omit to let the DB
+   * pick one; a batch either sets it on every line or on none. */
+  id?: string;
   menuItemId: string;
   /** BASE menu price; modifier adjustments are added on insert */
   unitPrice: number;
@@ -53,6 +57,7 @@ export async function insertOrderItems(
     .from("order_items")
     .insert(
       lines.map((l) => ({
+        ...(l.id ? { id: l.id } : {}),
         order_id: orderId,
         menu_item_id: l.menuItemId,
         quantity: l.quantity,

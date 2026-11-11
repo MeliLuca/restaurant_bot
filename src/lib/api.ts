@@ -1,6 +1,5 @@
 import { TAX_RATE } from "@/lib/constants";
 import {
-  calcTotals,
   remainingBalanceCents,
   splitCents,
   toCents,
@@ -15,6 +14,7 @@ import type { VariationOption } from "@/lib/pos/variation-selection";
 import { compareTableNames } from "@/lib/floor/maps";
 import { linkTables } from "@/lib/floor/links";
 import { getSupabase } from "@/lib/supabase/client";
+import { lockedMinutes, OnlinePaymentLockedError } from "@/lib/qr-ordering/helpers";
 import {
   checkoutOrderWith,
   fetchOrderPaymentsWith,
@@ -961,6 +961,7 @@ export async function checkoutOrder(
   orderId: string,
   tableId: string | null,
 ): Promise<boolean> {
+  await assertNotPayingOnline(orderId, "all");
   return checkoutOrderWith(getSupabase(), orderId, tableId);
 }
 
@@ -1052,6 +1053,21 @@ async function recordPayment(
   return recordPaymentWith(getSupabase(), order, kind, amountCents, paidItemIds, userId);
 }
 
+/**
+ * Refuse a till charge that overlaps an online payment a guest has in progress
+ * (Ordina dal tavolo): charging it here too would bill the customer twice.
+ */
+async function assertNotPayingOnline(orderId: string, charge: string[] | "all"): Promise<void> {
+  const { data, error } = await getSupabase()
+    .from("qr_payment_locks")
+    .select("item_ids, whole_bill, locked_until")
+    .eq("order_id", orderId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const minutes = lockedMinutes(data, charge, Date.now());
+  if (minutes > 0) throw new OnlinePaymentLockedError(minutes);
+}
+
 async function requireOpenOrder(orderId: string): Promise<OpenOrder> {
   const open = await fetchOpenOrderById(orderId);
   if (!open) throw new Error("Order is already closed");
@@ -1072,6 +1088,7 @@ export async function payEvenShare(
   const open = await requireOpenOrder(orderId);
   const remainingCents = remainingBalanceCents(open.order, open.payments);
   if (remainingCents <= 0) throw new Error("Nothing left to pay");
+  await assertNotPayingOnline(orderId, "all");
 
   const shareCents = previewEvenShareCents(open.order, open.payments, sharesLeft);
   return recordPayment(open.order, "even", shareCents, [], userId);
@@ -1094,6 +1111,7 @@ export async function payForItems(
   const unpaid = open.items.filter((i) => i.paid_by_payment_id === null);
   const selected = unpaid.filter((i) => orderItemIds.includes(i.id));
   if (selected.length === 0) throw new Error("No unpaid items selected");
+  await assertNotPayingOnline(orderId, selected.map((i) => i.id));
 
   const remainingCents = remainingBalanceCents(open.order, open.payments);
   if (remainingCents <= 0) throw new Error("Nothing left to pay");

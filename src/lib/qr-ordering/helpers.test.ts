@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  OnlinePaymentLockedError,
+  lockedMinutes,
+  tillErrorText,
   bridgeState,
   newQrToken,
   normalizePublicUrl,
@@ -88,5 +91,40 @@ describe("encodeQr", () => {
 
   it("refuses text beyond version 40", () => {
     expect(() => encodeQr("x".repeat(3000))).toThrow();
+  });
+});
+
+describe("online payment locks at the till", () => {
+  const now = Date.parse("2026-11-10T20:00:00Z");
+  const lock = (over: Partial<{ item_ids: string[]; whole_bill: boolean; locked_until: string }> = {}) => ({
+    item_ids: ["a"],
+    whole_bill: false,
+    locked_until: "2026-11-10T20:04:10Z",
+    ...over,
+  });
+
+  it("no lock, or an expired one, lets the till charge", () => {
+    expect(lockedMinutes(null, "all", now)).toBe(0);
+    expect(lockedMinutes(lock({ locked_until: "2026-11-10T19:59:00Z" }), ["a"], now)).toBe(0);
+  });
+
+  it("locked lines block only an items payment that includes them", () => {
+    expect(lockedMinutes(lock(), ["a", "b"], now)).toBe(5);
+    expect(lockedMinutes(lock(), ["b"], now)).toBe(0);
+  });
+
+  it("an even share or checkout is blocked by any locked line", () => {
+    expect(lockedMinutes(lock(), "all", now)).toBe(5);
+    expect(lockedMinutes(lock({ item_ids: [] }), "all", now)).toBe(0);
+  });
+
+  it("a whole-bill lock blocks everything", () => {
+    expect(lockedMinutes(lock({ item_ids: [], whole_bill: true }), ["z"], now)).toBe(5);
+  });
+
+  it("the till toast translates the lock error", () => {
+    const t = ((k: string, v?: Record<string, string | number>) => `${k}:${v?.min ?? ""}`) as never;
+    expect(tillErrorText(new OnlinePaymentLockedError(3), t, "pos.paymentFailed")).toBe("qr.pos.lockedOnline:3");
+    expect(tillErrorText(new Error("boom"), t, "pos.paymentFailed")).toBe("boom");
   });
 });
