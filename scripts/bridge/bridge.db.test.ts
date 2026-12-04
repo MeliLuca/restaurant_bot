@@ -112,11 +112,11 @@ describe.runIf(available)("bridge against the local DB", () => {
       expect(result?.lines[0].orderItemId).toBe(qr[0].id);
       expect(print.calls).toEqual([{ orderId: T.order, ids: [qr[0].id] }]);
 
-      // totals follow the new line
-      const { data: order } = await sb.from("orders").select("subtotal").eq("id", T.order).single();
+      // totals follow the new line (prices are IVA inclusa: the sum IS the total)
+      const { data: order } = await sb.from("orders").select("total").eq("id", T.order).single();
       const all = await orderItems();
       const sum = all.reduce((s, i) => s + Math.round(i.unit_price * 100) * i.quantity, 0) / 100;
-      expect(Number(order!.subtotal)).toBe(sum);
+      expect(Number(order!.total)).toBe(sum);
     });
 
     it("rejects unavailable / unknown items one by one, sends the rest", async () => {
@@ -317,7 +317,7 @@ describe.runIf(available)("bridge against the local DB", () => {
         orderId: T.order,
         mode: "items",
         itemIds: [T.staffLine],
-        amountCents: 648, // 2 × 3.00 + 8% tax
+        amountCents: 600, // 2 × 3.00, IVA inclusa
         provider: "mock",
         providerRef: "mock_1",
         succeededAt: "2026-11-10T19:40:00.000Z",
@@ -332,7 +332,7 @@ describe.runIf(available)("bridge against the local DB", () => {
         {
           id: ack!.localPaymentId,
           kind: "items",
-          amount: 6.48,
+          amount: 6,
           method: "online",
           provider: "mock",
           provider_ref: "mock_1",
@@ -349,7 +349,7 @@ describe.runIf(available)("bridge against the local DB", () => {
       // the till pays the line first
       const { data: till } = await sb
         .from("order_payments")
-        .insert({ order_id: T.order, kind: "items", amount: 6.48 })
+        .insert({ order_id: T.order, kind: "items", amount: 6 })
         .select("id")
         .single();
       await sb.from("order_items").update({ paid_by_payment_id: till!.id }).eq("id", T.staffLine);
@@ -361,7 +361,7 @@ describe.runIf(available)("bridge against the local DB", () => {
           orderId: T.order,
           mode: "items",
           itemIds: [T.staffLine],
-          amountCents: 648,
+          amountCents: 600,
           provider: "mock",
           providerRef: "mock_2",
           succeededAt: "2026-11-10T19:41:00.000Z",
@@ -372,7 +372,7 @@ describe.runIf(available)("bridge against the local DB", () => {
       expect(ack?.message).toMatch(/already paid/);
       const online = (await payments()).filter((p) => p.method === "online");
       expect(online).toHaveLength(1);
-      expect(online[0].amount).toBe(6.48);
+      expect(online[0].amount).toBe(6);
       // the line keeps its till payment
       const staff = (await orderItems()).find((i) => i.id === T.staffLine);
       expect(staff?.paid_by_payment_id).toBe(till!.id);
@@ -552,7 +552,7 @@ describe.runIf(available)("bridge against the local DB", () => {
         orderId: T.order,
         mode: "items",
         itemIds: [T.staffLine],
-        amountCents: 648,
+        amountCents: 600,
         provider: "mock",
         providerRef: "mock_10",
         succeededAt: "2026-11-10T19:45:00.000Z",

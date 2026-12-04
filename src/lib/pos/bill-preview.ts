@@ -57,9 +57,8 @@ export function previewEvenShareCents(
 
 /**
  * Exactly what payForItems(orderId, selectedIds) will charge: the selected
- * unpaid lines plus their share of tax at the order's snapshotted rate —
- * except when the selection clears the last unpaid lines, where it is exactly
- * the remaining balance, absorbing per-payment tax-rounding drift.
+ * unpaid lines at their (IVA inclusa) prices — except when the selection clears the last unpaid lines, where it is exactly
+ * the remaining balance, absorbing any rounding drift.
  */
 export function previewItemsPaymentCents(
   order: { total: number; tax_rate: number },

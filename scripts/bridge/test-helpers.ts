@@ -56,7 +56,7 @@ export const SETTINGS_ON: SettingsSnapshot = {
   allowVariations: true,
   payModes: { full: true, items: true, even: true },
   currency: "EUR",
-  taxRate: 0.08,
+  taxRate: 0.1,
   updatedAt: "2026-11-10T00:00:00.000Z",
 };
 
@@ -198,11 +198,11 @@ export async function seed(sb: Sb): Promise<void> {
   must(
     await sb.from("orders").insert([
       // same keys on every row: a bulk insert sends null for missing ones
-      { id: T.order, table_id: T.table, tax_rate: 0.08, covers: 2, status: "open", closed_at: null },
+      { id: T.order, table_id: T.table, tax_rate: 0.1, covers: 2, status: "open", closed_at: null },
       {
         id: T.closedOrder,
         table_id: T.tableClosed,
-        tax_rate: 0.08,
+        tax_rate: 0.1,
         covers: 2,
         status: "paid",
         closed_at: new Date().toISOString(),

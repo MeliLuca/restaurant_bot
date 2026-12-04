@@ -76,8 +76,10 @@ async function call<T = unknown>(route: string, body: unknown): Promise<T> {
 
 function recomputeTotals() {
   const sub = bill.lines.reduce((s, l) => s + Math.round(l.unit_price * 100) * l.quantity, 0);
-  const tax = Math.round(sub * bill.order.tax_rate);
-  bill.order = { ...bill.order, subtotal: sub / 100, tax: tax / 100, total: (sub + tax) / 100 };
+  // prices are IVA inclusa: the sum is the total, IVA carved out of it
+  const rate = bill.order.tax_rate;
+  const tax = Math.round((sub * rate) / (1 + rate));
+  bill.order = { ...bill.order, subtotal: (sub - tax) / 100, tax: tax / 100, total: sub / 100 };
   bill.version = `fake-bill-${++billVersion}`;
 }
 

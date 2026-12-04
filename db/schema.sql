@@ -54,7 +54,7 @@ create table orders (
   id         uuid primary key default gen_random_uuid(),
   table_id   uuid not null references tables(id) on delete restrict,
   status     order_status not null default 'open',
-  tax_rate   numeric(5,4)  not null default 0.0800, -- snapshotted per order
+  tax_rate   numeric(5,4)  not null default 0.1000, -- snapshotted per order
   subtotal   numeric(10,2) not null default 0,
   tax        numeric(10,2) not null default 0,
   total      numeric(10,2) not null default 0,
@@ -68,7 +68,7 @@ create unique index uniq_open_order_per_table
 
 create table order_items (
   id           uuid primary key default gen_random_uuid(),
-  order_id     uuid not null references orders(id) on delete cascade,
+-- lines 49.00 (IVA inclusa): imponibile 44.55 + IVA 10% 4.45 = total 49.00
   menu_item_id uuid not null references menu_items(id) on delete restrict,
   quantity     int  not null check (quantity > 0),
   unit_price   numeric(10,2) not null,              -- price snapshot at order time

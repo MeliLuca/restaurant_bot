@@ -1097,10 +1097,9 @@ export async function payEvenShare(
 export type ItemsPaymentResult = PaymentResult & { paidItemIds: string[] };
 
 /**
- * Split by item: charge the selected unpaid lines (subtotal + their share of
- * tax at the order's snapshotted rate) and mark them paid. When the selection
- * clears the last unpaid lines, the charge is exactly the remaining balance,
- * absorbing any per-payment tax-rounding drift.
+ * Split by item: charge the selected unpaid lines at their (IVA inclusa)
+ * prices and mark them paid. When the selection clears the last unpaid lines,
+ * the charge is exactly the remaining balance, absorbing any rounding drift.
  */
 export async function payForItems(
   orderId: string,

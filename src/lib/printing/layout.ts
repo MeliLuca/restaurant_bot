@@ -277,7 +277,7 @@ function layoutTotals(
   const cols = b.cols(style);
   let printed = false;
   if (block.showSubtotal) {
-    b.push(padRow("SUBTOTALE", formatEuro(ticket.subtotal), cols), { ...style, bold: true }, block.id);
+    b.push(padRow("IMPONIBILE", formatEuro(ticket.subtotal), cols), { ...style, bold: true }, block.id);
     printed = true;
   }
   if (block.showTax) {

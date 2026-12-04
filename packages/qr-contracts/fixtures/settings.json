@@ -7,6 +7,6 @@
     "even": true
   },
   "currency": "EUR",
-  "taxRate": 0.08,
+  "taxRate": 0.1,
   "updatedAt": "2026-11-10T19:30:00.000+01:00"
 }

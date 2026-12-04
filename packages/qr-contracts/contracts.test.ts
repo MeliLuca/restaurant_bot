@@ -50,16 +50,16 @@ describe("the bill snapshot feeds bill-preview unchanged", () => {
   const b = BillSnapshot.parse(bill);
 
   it("remaining = total minus payments", () => {
-    // 50.76 total, 10.80 already paid online
-    expect(remainingBalanceCents(b.order, b.payments)).toBe(3996);
+    // 47.00 total (IVA inclusa), 10.80 already paid online
+    expect(remainingBalanceCents(b.order, b.payments)).toBe(3620);
   });
 
-  it("paying the water lines charges them plus their tax", () => {
+  it("paying the water lines charges their (IVA inclusa) price", () => {
     const water = b.lines.find((l) => l.name.startsWith("Acqua"))!;
-    expect(previewItemsPaymentCents(b.order, b.lines, b.payments, [water.id])).toBe(540);
+    expect(previewItemsPaymentCents(b.order, b.lines, b.payments, [water.id])).toBe(500);
   });
 
   it("an even share of the remainder", () => {
-    expect(previewEvenShareCents(b.order, b.payments, 3)).toBe(1332);
+    expect(previewEvenShareCents(b.order, b.payments, 3)).toBe(1207);
   });
 });

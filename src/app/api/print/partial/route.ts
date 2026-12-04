@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { loadOrderPrintContext } from "@/lib/printing/data";
 import { buildCassaPayload } from "@/lib/printing/route-order";
 import { dispatchPayloads } from "@/lib/printing/dispatch";
+import { splitVatIncluded } from "@/lib/money";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
@@ -35,21 +36,21 @@ export async function POST(request: Request) {
       );
     }
 
-    const subtotalCents = ctx.items.reduce(
+    // prices are IVA inclusa: the lines' sum is what they cost
+    const linesCents = ctx.items.reduce(
       (sum, i) => sum + Math.round(i.unit_price * 100) * i.quantity,
       0,
     );
     const totalCents =
       typeof body?.total === "number" && body.total >= 0
         ? Math.round(body.total * 100)
-        : subtotalCents + Math.round(subtotalCents * ctx.order.tax_rate);
+        : linesCents;
+    const totals = splitVatIncluded(totalCents, ctx.order.tax_rate);
 
     const payload = buildCassaPayload(
       {
         ...ctx.order,
-        subtotal: subtotalCents / 100,
-        tax: (totalCents - subtotalCents) / 100,
-        total: totalCents / 100,
+        ...totals,
       },
       ctx.items,
       ctx.printers,

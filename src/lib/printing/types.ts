@@ -58,7 +58,7 @@ export interface CassaTicket {
   variant: ContoVariant;
   lines: TicketLine[];
   subtotal: number;
-  taxRate: number; // aliquota IVA, e.g. 0.08
+  taxRate: number; // aliquota IVA, e.g. 0.10
   tax: number; // imposta
   total: number;
 }

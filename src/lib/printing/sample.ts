@@ -1,6 +1,7 @@
 // Example tickets for test prints and the template editor's preview: a few
 // dishes with variations, so every block of a template has something to show.
 
+import { splitVatIncluded, toCents } from "@/lib/money";
 import type { RestaurantSettings } from "@/lib/database.types";
 import type { ContoVariant } from "./template";
 import type { Ticket, TicketLine, TicketMeta } from "./types";
@@ -42,9 +43,12 @@ export function sampleTicket(opts: {
     }));
     return { kind: opts.kind, meta, company: opts.company, lines };
   }
-  const subtotal = SAMPLE_LINES.reduce((sum, l) => sum + l.lineTotal, 0);
   const taxRate = 0.1;
-  const tax = Math.round(subtotal * taxRate * 100) / 100;
+  // prices are IVA inclusa: the lines' sum is the total, IVA carved out of it
+  const { subtotal, tax, total } = splitVatIncluded(
+    toCents(SAMPLE_LINES.reduce((sum, l) => sum + l.lineTotal, 0)),
+    taxRate,
+  );
   return {
     kind: "CASSA",
     meta,
@@ -54,6 +58,6 @@ export function sampleTicket(opts: {
     subtotal,
     taxRate,
     tax,
-    total: Math.round((subtotal + tax) * 100) / 100,
+    total,
   };
 }

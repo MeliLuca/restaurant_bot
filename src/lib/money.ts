@@ -11,21 +11,32 @@ export interface TicketTotals {
   total: number;
 }
 
-// Math is done in integer cents to avoid floating-point drift. Historical
-// orders pass their snapshotted orders.tax_rate; new tickets use the default.
+// Menu prices are IVA inclusa (Italian retail): the total is the plain sum of
+// the lines and the IVA is carved OUT of it (scorporo), never added on top —
+// subtotal is the imponibile, so subtotal + tax === total. Math is done in
+// integer cents to avoid floating-point drift. Historical orders pass their
+// snapshotted orders.tax_rate; new tickets use the default.
 export function calcTotals(
   lines: PricedLine[],
   taxRate: number = TAX_RATE,
 ): TicketTotals {
-  const subtotalCents = lines.reduce(
+  const totalCents = lines.reduce(
     (sum, l) => sum + Math.round(l.unitPrice * 100) * l.quantity,
     0,
   );
-  const taxCents = Math.round(subtotalCents * taxRate);
+  return splitVatIncluded(totalCents, taxRate);
+}
+
+/** Imponibile + IVA of an IVA-inclusive amount in cents (scorporo). */
+export function splitVatIncluded(
+  totalCents: number,
+  taxRate: number = TAX_RATE,
+): TicketTotals {
+  const taxCents = Math.round((totalCents * taxRate) / (1 + taxRate));
   return {
-    subtotal: subtotalCents / 100,
+    subtotal: (totalCents - taxCents) / 100,
     tax: taxCents / 100,
-    total: (subtotalCents + taxCents) / 100,
+    total: totalCents / 100,
   };
 }
 

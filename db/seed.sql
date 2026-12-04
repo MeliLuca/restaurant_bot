@@ -68,9 +68,9 @@ on conflict (id) do nothing;
 
 -- OPEN ORDER on occupied table T3 ---------------------------------------------
 -- Items: 1x Calamari 12.00 + 2x Margherita 28.00 + 1x House Red 9.00
--- subtotal 49.00, tax @8% = 3.92, total 52.92
+-- lines 49.00 (IVA inclusa): imponibile 44.55 + IVA 10% 4.45 = total 49.00
 insert into orders (id, table_id, status, tax_rate, subtotal, tax, total) values
-  ('50000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000003', 'open', 0.0800, 49.00, 3.92, 52.92)
+  ('50000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000003', 'open', 0.1000, 44.55, 4.45, 49.00)
 on conflict (id) do nothing;
 
 insert into order_items (id, order_id, menu_item_id, quantity, unit_price) values
