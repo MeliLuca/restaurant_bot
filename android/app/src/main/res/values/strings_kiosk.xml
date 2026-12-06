@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Testi della sessione B (kiosk / PIN admin). -->
+<resources>
+    <string name="kiosk_title">Manutenzione</string>
+    <string name="kiosk_pin_create">Crea il PIN admin (4–8 cifre)</string>
+    <string name="kiosk_pin_confirm">Ripeti il PIN per conferma</string>
+    <string name="kiosk_pin_mismatch">I due PIN non coincidono. Riprova.</string>
+    <string name="kiosk_pin_too_short">Il PIN deve avere da 4 a 8 cifre.</string>
+    <string name="kiosk_pin_saved">PIN salvato.</string>
+    <string name="kiosk_pin_enter">Inserisci il PIN admin</string>
+    <string name="kiosk_pin_wrong">PIN errato. Tentativi rimasti: %1$d</string>
+    <string name="kiosk_pin_locked">Troppi tentativi. Riprova tra %1$d s</string>
+    <string name="kiosk_actions_title">Cosa vuoi fare?</string>
+
+    <string name="kiosk_key_delete">Cancella</string>
+    <string name="kiosk_key_ok">OK</string>
+
+    <string name="kiosk_action_settings">Impostazioni server</string>
+    <string name="kiosk_action_exit">Esci dal kiosk</string>
+    <string name="kiosk_action_release">Rimuovi Device Owner</string>
+    <string name="kiosk_action_cancel">Annulla</string>
+
+    <string name="kiosk_exit_done">Kiosk disattivato. Riparte alla prossima apertura dell\'app.</string>
+    <string name="kiosk_release_title">Rimuovere il Device Owner?</string>
+    <string name="kiosk_release_message">Il dispositivo esce dal kiosk e l\'app non sarà più amministratore. Per rimettere il kiosk servirà di nuovo il comando adb (con nessun account sul dispositivo) o un reset di fabbrica.</string>
+    <string name="kiosk_release_confirm">Rimuovi</string>
+    <string name="kiosk_release_done">Device Owner rimosso.</string>
+    <string name="kiosk_release_failed">Impossibile rimuovere il Device Owner.</string>
+</resources>
