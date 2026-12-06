@@ -80,19 +80,24 @@ class MainActivity : AppCompatActivity() {
 
         KioskController.onAppStart(this)
 
-        if (!prefs.isConfigured) {
-            startActivity(Intent(this, SetupActivity::class.java))
-        } else if (savedInstanceState != null && webView.restoreState(savedInstanceState) != null) {
-            loadedHome = savedInstanceState.getString(STATE_HOME) ?: prefs.homeUrl
+        val restored = savedInstanceState?.let { webView.restoreState(it) }
+        if (restored != null && restored.size > 0) {
+            loadedHome = savedInstanceState.getString(STATE_HOME)
         }
-        // Il caricamento iniziale avviene in onResume (stesso percorso del ritorno dal setup).
+        // Setup e caricamento iniziale avvengono in onResume (stesso percorso del ritorno dal setup).
     }
 
     override fun onResume() {
         super.onResume()
         webView.onResume()
         hideSystemBars()
-        val home = prefs.homeUrl ?: return
+        val home = prefs.homeUrl
+        if (home == null) {
+            // In onResume e non in onCreate: con singleTask un rilancio (icona, HOME) chiude
+            // SetupActivity e riporta qui senza onCreate, lasciando la WebView vuota.
+            startActivity(Intent(this, SetupActivity::class.java))
+            return
+        }
         if (home != loadedHome) {
             loadedHome = home
             stopRetry()
