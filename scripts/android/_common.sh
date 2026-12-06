@@ -67,6 +67,12 @@ print_version() {
   echo "versionCode = ${code:-?}   versionName = ${name:-?}   (android/app/build.gradle.kts)"
 }
 
+# Vero se il testo $1 contiene una riga che corrisponde alla regex $2.
+# (Niente "echo | grep -q": con pipefail il SIGPIPE darebbe falsi negativi.)
+has_line() {
+  printf '%s\n' "$1" | grep -E "$2" >/dev/null
+}
+
 # Elenco dei seriali adb in stato "device" (uno per riga).
 adb_ready_serials() {
   "$ADB" devices | awk 'NR>1 && $2=="device" {print $1}'

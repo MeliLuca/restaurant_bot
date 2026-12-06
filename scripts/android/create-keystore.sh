@@ -49,10 +49,13 @@ MSG
 
 PASS=""
 while :; do
-  read -r -s -p "Scegli la password del keystore (almeno 6 caratteri): " PASS; echo
+  read -r -s -p "Scegli la password del keystore (almeno 6 caratteri, senza accenti né spazi): " PASS; echo
   read -r -s -p "Ripeti la password: " PASS2; echo
   if [ "$PASS" != "$PASS2" ]; then
     warn "Le due password non coincidono, riprova."
+  elif [ -n "$(printf '%s' "$PASS" | LC_ALL=C tr -d '\041-\176')" ]; then
+    # Gradle legge keystore.properties in ISO-8859-1: lettere accentate o spazi romperebbero la firma.
+    warn "Usa solo lettere senza accento, numeri e simboli comuni (niente spazi né à è ì ò ù), riprova."
   elif [ "${#PASS}" -lt 6 ]; then
     warn "Password troppo corta (minimo 6 caratteri), riprova."
   else

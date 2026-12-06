@@ -38,7 +38,8 @@ MODEL="$(A shell getprop ro.product.model | tr -d '\r')"
 SDK_INT="$(A shell getprop ro.build.version.sdk | tr -d '\r')"
 ok "Collegato: $MODEL (API $SDK_INT)"
 
-if A shell dumpsys device_policy 2>/dev/null | tr -d '\r' | grep -q "$APP_ID"; then
+DP="$(A shell dumpsys device_policy 2>/dev/null | tr -d '\r' || true)"
+if case "$DP" in *"$APP_ID"*) true ;; *) false ;; esac; then
   OWNER_ALREADY=1
   warn "L'app risulta già amministratore/Device Owner su questo dispositivo."
 else
@@ -107,7 +108,7 @@ APK="$(apk_path "$TYPE")"
 info "Installo $APK"
 OUT="$(A install -r "$APK" 2>&1 || true)"
 echo "$OUT" | sed 's/^/    /'
-echo "$OUT" | grep -q '^Success' || die "Installazione fallita (vedi messaggio sopra e la sezione Problemi in docs/android.md)."
+has_line "$OUT" '^Success' || die "Installazione fallita (vedi messaggio sopra e la sezione Problemi in docs/android.md)."
 
 # ---------- Device Owner ----------
 if [ "$OWNER_ALREADY" = 1 ]; then
@@ -116,7 +117,7 @@ else
   info "Imposto Device Owner: dpm set-device-owner $RECEIVER"
   OUT="$(A shell dpm set-device-owner "$RECEIVER" 2>&1 | tr -d '\r' || true)"
   echo "$OUT" | sed 's/^/    /'
-  if ! echo "$OUT" | grep -qi 'success'; then
+  if ! has_line "$OUT" '[Ss]uccess'; then
     die "dpm set-device-owner non è riuscito.
 Cause tipiche: account presenti (anche di sistema del produttore), più utenti,
 un altro Device Owner già impostato. Soluzione sicura: ripristino di fabbrica senza account."

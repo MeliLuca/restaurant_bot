@@ -78,9 +78,11 @@ I dispositivi raggiungono il Mac tramite il suo IP (lo stampa `./rms status`, es
 `http://192.168.1.10:3000`). Quell'IP **non deve cambiare**, per due motivi:
 
 1. ogni dispositivo ha l'indirizzo salvato nella propria configurazione;
-2. `NEXT_PUBLIC_SUPABASE_URL` in `.env.local` contiene l'IP del Mac ed è **scritto dentro la
-   webapp al momento della build** (Next.js lo incorpora). Se l'IP cambia, la pagina si apre
-   ma i dati non arrivano: bisogna correggere `.env.local` e ricompilare la webapp.
+2. `NEXT_PUBLIC_SUPABASE_URL` in `.env.local` contiene l'IP del Mac (`http://IP_DEL_MAC:54321`)
+   ed è **scritto dentro la webapp** da Next.js: all'avvio del server con `./rms start`
+   (modalità dev), al momento della build con `npm run serve`. Se l'IP cambia, la pagina si
+   apre ma i dati non arrivano: bisogna correggere `.env.local` e riavviare (o ricompilare)
+   la webapp.
 
 Soluzione: nel router del ristorante crea una **prenotazione DHCP** (a volte "IP statico",
 "Address reservation") che assegna sempre lo stesso IP al Mac (indirizzo MAC della scheda
@@ -192,7 +194,7 @@ Android accetta un aggiornamento solo se:
 scripts/android/create-keystore.sh
 ```
 
-Chiede una password (due volte) e crea `android/release.keystore` e
+Chiede una password (due volte; solo caratteri ASCII, niente accenti né spazi) e crea `android/release.keystore` e
 `android/keystore.properties` (entrambi ignorati da git). Rifiuta di sovrascrivere un
 keystore esistente.
 
@@ -311,11 +313,12 @@ telefono spento, Volume giù/su + Accensione, varia per modello).
 
 **La pagina si apre ma non carica tavoli/menu (o resta in caricamento)**
 `NEXT_PUBLIC_SUPABASE_URL` in `.env.local` punta a un IP vecchio o a `127.0.0.1`. Mettilo a
-`http://IP_DEL_MAC:54321`, poi ricompila e riavvia la webapp (`./rms restart`).
+`http://IP_DEL_MAC:54321`, poi riavvia la webapp: `./rms restart` (se usi `npm run serve`,
+fermalo e rilancialo: rifà la build con il valore nuovo). Ricarica la pagina sui dispositivi.
 
 **IP cambiato**
 Imposta la prenotazione DHCP (vedi prerequisiti). Poi correggi `.env.local`, riavvia la
-webapp e, su ogni dispositivo, gesto nascosto → nuovo indirizzo del server.
+webapp (`./rms restart`) e, su ogni dispositivo, gesto nascosto → nuovo indirizzo del server.
 
 **`unauthorized` in `adb devices`**
 Sblocca il telefono e accetta "Consentire il debug USB?". Se il popup non compare: Opzioni

@@ -51,15 +51,15 @@ for s in $TARGETS; do
   echo "--- $s ${MODEL:+($MODEL)}"
   OUT="$("$ADB" -s "$s" install -r "$APK" 2>&1 || true)"
   echo "$OUT" | sed 's/^/    /'
-  if echo "$OUT" | grep -q '^Success'; then
+  if has_line "$OUT" '^Success'; then
     OK_LIST="$OK_LIST $s"
   else
     FAIL_LIST="$FAIL_LIST $s"
-    if echo "$OUT" | grep -q 'INSTALL_FAILED_UPDATE_INCOMPATIBLE'; then INCOMPATIBLE=1; fi
-    if echo "$OUT" | grep -q 'INSTALL_FAILED_VERSION_DOWNGRADE'; then
+    if has_line "$OUT" 'INSTALL_FAILED_UPDATE_INCOMPATIBLE'; then INCOMPATIBLE=1; fi
+    if has_line "$OUT" 'INSTALL_FAILED_VERSION_DOWNGRADE'; then
       echo "    -> sul dispositivo c'è una versione più nuova: aumenta versionCode in android/app/build.gradle.kts."
     fi
-    if echo "$OUT" | grep -q 'INSTALL_FAILED_USER_RESTRICTED'; then
+    if has_line "$OUT" 'INSTALL_FAILED_USER_RESTRICTED'; then
       echo "    -> Xiaomi/MIUI: attiva \"Installa tramite USB\" nelle Opzioni sviluppatore e accetta il popup sul telefono."
     fi
   fi
