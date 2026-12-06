@@ -3,16 +3,27 @@
 # Avvia/ferma l'intero stack di Trattoria RMS (Supabase locale + Next.js).
 #
 # Uso:
-#   ./rms start     Avvia Supabase e il server Next.js (accessibile da desktop e da mobile in LAN)
+#   ./rms start     Avvia Supabase e il server Next.js in PRODUZIONE: prima compila
+#                   (next build, 2-3 minuti), poi next start. Veloce sui telefoni.
+#   ./rms dev       Come start ma col server di sviluppo (next dev): parte subito,
+#                   ricarica le modifiche al codice, ma è lento sui telefoni
 #   ./rms stop       Ferma il server Next.js e Supabase
-#   ./rms restart    Ferma e riavvia tutto
-#   ./rms status      Mostra se il sistema è acceso e l'indirizzo da usare da mobile
+#   ./rms restart    Ferma e riavvia tutto, nella stessa modalità dell'ultimo avvio
+#                    (produzione se non si sa)
+#   ./rms status      Mostra se il sistema è acceso, in che modalità, e l'indirizzo da usare da mobile
 #   ./rms logs        Mostra i log live del server Next.js
+#   ./rms logs build  Mostra il log dell'ultima compilazione
 #   ./rms logs bridge Mostra i log live del ponte "Ordina dal tavolo"
 #   ./rms bridge {start|stop|restart}   Solo il ponte (es. dopo aver cambiato .env.local)
 #
 # Il ponte QR (scripts/bridge) parte con start solo se QR_GUEST_APP_URL è
 # impostato (nell'ambiente o in .env.local); altrimenti resta spento.
+#
+# In produzione le variabili NEXT_PUBLIC_* di .env.local (es. l'IP di
+# NEXT_PUBLIC_SUPABASE_URL) vengono scritte nel codice durante la compilazione:
+# dopo averle cambiate serve ./rms restart (che ricompila), non basta ricaricare.
+#
+# La porta si può cambiare con RMS_PORT (o PORT), es. RMS_PORT=3100 ./rms dev
 #
 set -euo pipefail
 
@@ -21,7 +32,12 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 RUN_DIR=".rms"
 PID_FILE="$RUN_DIR/next.pid"
 LOG_FILE="$RUN_DIR/next.log"
-PORT=3000
+BUILD_LOG_FILE="$RUN_DIR/build.log"
+MODE_FILE="$RUN_DIR/mode"
+PORT="${RMS_PORT:-${PORT:-3000}}"
+# node diretto (niente npx): il PID salvato è quello del server Next stesso.
+# Con npx il PID era quello di npx, e un server poteva restare orfano.
+NEXT_BIN="node_modules/next/dist/bin/next"
 BRIDGE_PID_FILE="$RUN_DIR/bridge.pid"
 BRIDGE_LOG_FILE="$RUN_DIR/bridge.log"
 
@@ -43,6 +59,34 @@ get_lan_ip() {
 
 is_next_running() {
   [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null
+}
+
+# PID di chi è in ascolto sulla porta (vuoto se nessuno)
+port_listener_pids() {
+  lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null || true
+}
+
+# "produzione" / "sviluppo" dall'ultimo avvio registrato
+current_mode() {
+  local m=""
+  [ -f "$MODE_FILE" ] && m="$(cat "$MODE_FILE")"
+  case "$m" in
+    dev) echo "dev" ;;
+    *) echo "prod" ;;
+  esac
+}
+
+mode_label() {
+  [ "$1" = "dev" ] && echo "sviluppo (next dev)" || echo "produzione (next build + next start)"
+}
+
+# Termina un processo e tutti i suoi figli (next dev avvia dei processi figli)
+kill_tree() {
+  local pid="$1" sig="${2:-TERM}" child
+  for child in $(pgrep -P "$pid" 2>/dev/null || true); do
+    kill_tree "$child" "$sig"
+  done
+  kill -"$sig" "$pid" 2>/dev/null || true
 }
 
 is_supabase_running() {
@@ -95,8 +139,28 @@ bridge_stop() {
   rm -f "$BRIDGE_PID_FILE"
 }
 
+# $1 = prod | dev
 cmd_start() {
+  local mode="${1:-prod}"
   load_nvm
+
+  if [ ! -f "$NEXT_BIN" ]; then
+    echo "✖ Next.js non è installato ($NEXT_BIN mancante). Esegui prima: npm install"
+    exit 1
+  fi
+
+  # Porta occupata da un server che questo script non conosce (es. un vecchio
+  # next-server rimasto orfano): meglio fermarsi subito che dopo 3 minuti di build.
+  if ! is_next_running; then
+    local busy
+    busy="$(port_listener_pids)"
+    if [ -n "$busy" ]; then
+      echo "✖ La porta $PORT è già occupata da un altro processo (PID $(echo $busy)),"
+      echo "  probabilmente un vecchio server Next rimasto acceso. Dettagli: ./rms status"
+      echo "  Fermalo con: kill $(echo $busy)   (poi riprova)"
+      exit 1
+    fi
+  fi
 
   echo "→ Avvio Supabase locale..."
   if ! docker info >/dev/null 2>&1; then
@@ -110,22 +174,57 @@ cmd_start() {
   fi
 
   if is_next_running; then
-    echo "→ Il server Next.js è già in esecuzione (PID $(cat "$PID_FILE"))."
+    echo "→ Il server Next.js è già in esecuzione (PID $(cat "$PID_FILE"), $(mode_label "$(current_mode)"))."
   else
-    echo "→ Avvio server Next.js (dev, accessibile anche da rete locale)..."
-    nohup npx next dev -H 0.0.0.0 -p "$PORT" > "$LOG_FILE" 2>&1 &
+    if [ "$mode" = "prod" ]; then
+      echo "→ Compilazione dell'app per la produzione (next build, ci vogliono 2-3 minuti)..."
+      if ! node "$NEXT_BIN" build > "$BUILD_LOG_FILE" 2>&1; then
+        echo ""
+        echo "✖ Compilazione fallita: il server Next.js NON è stato avviato."
+        echo "  Ultime righe del log (completo: ./rms logs build):"
+        tail -25 "$BUILD_LOG_FILE" || true
+        echo ""
+        echo "  Per usare comunque l'app senza compilare: ./rms dev"
+        exit 1
+      fi
+      echo "  compilazione completata."
+      echo "→ Avvio server Next.js (produzione, accessibile anche da rete locale)..."
+      nohup node "$NEXT_BIN" start -H 0.0.0.0 -p "$PORT" > "$LOG_FILE" 2>&1 &
+    else
+      echo "→ Avvio server Next.js (sviluppo, accessibile anche da rete locale)..."
+      nohup node "$NEXT_BIN" dev -H 0.0.0.0 -p "$PORT" > "$LOG_FILE" 2>&1 &
+    fi
     echo $! > "$PID_FILE"
-    sleep 2
+    echo "$mode" > "$MODE_FILE"
+    wait_for_next
   fi
 
   bridge_start
 
   echo ""
-  echo "✅ Sistema acceso."
+  echo "✅ Sistema acceso, modalità $(mode_label "$mode")."
   echo "   Desktop: http://localhost:$PORT"
   echo "   Mobile (stessa Wi-Fi): http://$(get_lan_ip):$PORT"
   echo ""
   echo "   Log del server: ./rms logs"
+}
+
+# Aspetta che il server appena lanciato sia in ascolto sulla porta (max ~60 s)
+wait_for_next() {
+  local i
+  for i in $(seq 1 60); do
+    if ! is_next_running; then
+      echo "✖ Il server Next.js si è fermato subito. Ultime righe del log:"
+      tail -15 "$LOG_FILE" || true
+      rm -f "$PID_FILE"
+      exit 1
+    fi
+    if [ -n "$(port_listener_pids)" ]; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "⚠️  Il server è acceso ma non risponde ancora sulla porta $PORT. Controlla: ./rms logs"
 }
 
 cmd_stop() {
@@ -134,13 +233,13 @@ cmd_stop() {
   echo "→ Arresto server Next.js..."
   if is_next_running; then
     PID="$(cat "$PID_FILE")"
-    kill "$PID" 2>/dev/null || true
+    kill_tree "$PID" TERM
     # aspetta la chiusura, poi forza se serve
     for _ in 1 2 3 4 5; do
       kill -0 "$PID" 2>/dev/null || break
       sleep 1
     done
-    kill -9 "$PID" 2>/dev/null || true
+    kill_tree "$PID" KILL
     rm -f "$PID_FILE"
     echo "  fermato."
   else
@@ -156,12 +255,23 @@ cmd_stop() {
 }
 
 cmd_status() {
+  local orphan pid
   if is_next_running; then
-    echo "Next.js: ✅ acceso (PID $(cat "$PID_FILE"))"
+    echo "Next.js: ✅ acceso (PID $(cat "$PID_FILE"), modalità $(mode_label "$(current_mode)"))"
     echo "  Desktop: http://localhost:$PORT"
     echo "  Mobile (stessa Wi-Fi): http://$(get_lan_ip):$PORT"
   else
-    echo "Next.js: 🛑 spento"
+    orphan="$(port_listener_pids)"
+    if [ -n "$orphan" ]; then
+      echo "Next.js: ⚠️  nessun server avviato da ./rms è attivo, ma la porta $PORT è occupata da un altro processo."
+      echo "  Probabilmente un vecchio server rimasto orfano (magari con un IP vecchio compilato dentro):"
+      for pid in $orphan; do
+        ps -o pid=,lstart=,command= -p "$pid" 2>/dev/null | sed 's/^/    PID /' || echo "    PID $pid"
+      done
+      echo "  Fermalo con: kill $(echo $orphan)   poi: ./rms start"
+    else
+      echo "Next.js: 🛑 spento"
+    fi
   fi
 
   if is_supabase_running; then
@@ -181,7 +291,13 @@ cmd_status() {
 
 cmd_logs() {
   local file="$LOG_FILE"
-  [ "${1:-}" = "bridge" ] && file="$BRIDGE_LOG_FILE"
+  case "${1:-}" in
+    bridge) file="$BRIDGE_LOG_FILE" ;;
+    build)
+      if [ -f "$BUILD_LOG_FILE" ]; then cat "$BUILD_LOG_FILE"; else echo "Nessuna compilazione registrata."; fi
+      return 0
+      ;;
+  esac
   touch "$file"
   tail -f "$file"
 }
@@ -198,14 +314,19 @@ cmd_bridge() {
 
 case "${1:-}" in
   start)
-    cmd_start
+    cmd_start prod
+    ;;
+  dev)
+    cmd_start dev
     ;;
   stop)
     cmd_stop
     ;;
   restart)
+    # la modalità va letta prima di fermare
+    RESTART_MODE="$(current_mode)"
     cmd_stop
-    cmd_start
+    cmd_start "$RESTART_MODE"
     ;;
   status)
     cmd_status
@@ -217,7 +338,7 @@ case "${1:-}" in
     cmd_bridge "${2:-}"
     ;;
   *)
-    echo "Uso: ./rms {start|stop|restart|status|logs [bridge]|bridge {start|stop|restart}}"
+    echo "Uso: ./rms {start|dev|stop|restart|status|logs [build|bridge]|bridge {start|stop|restart}}"
     exit 1
     ;;
 esac

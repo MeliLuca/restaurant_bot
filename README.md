@@ -102,7 +102,9 @@ You need Node.js 18, Docker Desktop and git.
 
 Then open http://localhost:3000 on the computer. To use the app from phones and tablets, run `./rms status`: it prints the address to open on the local network.
 
-Other commands of the helper script: `./rms stop`, `./rms restart` and `./rms logs`.
+`./rms start` runs a production build first (`next build`, 2-3 minutes) and then `next start`, which is much faster on phones. If the build fails, nothing is started. `./rms dev` starts the development server instead (`next dev`: instant start, live reload, slow on phones). `NEXT_PUBLIC_*` values from `.env.local` (such as the Supabase LAN IP) are baked in at build time, so after changing them run `./rms restart`.
+
+Other commands of the helper script: `./rms stop`, `./rms restart` (keeps the mode of the last start), `./rms status` (also shows the mode, and warns when port 3000 is held by an orphan server), `./rms logs` and `./rms logs build`. Set `RMS_PORT` to use another port.
 
 ## Project structure
 
