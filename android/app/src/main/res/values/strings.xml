@@ -1,4 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Trattoria</string>
+
+    <!-- SetupActivity -->
+    <string name="setup_title">Configurazione</string>
+    <string name="setup_server_label">Indirizzo server</string>
+    <string name="setup_server_hint">192.168.1.20:3000</string>
+    <string name="setup_server_help">Indirizzo del Mac in sala. Se manca la porta si usa 3000.</string>
+    <string name="setup_start_label">Pagina iniziale</string>
+    <string name="setup_start_floor">Sala</string>
+    <string name="setup_start_kitchen">Cucina</string>
+    <string name="setup_start_pos">Cassa</string>
+    <string name="setup_start_custom">Personalizzata</string>
+    <string name="setup_custom_hint">/percorso</string>
+    <string name="setup_test">Prova connessione</string>
+    <string name="setup_save">Salva</string>
+    <string name="setup_testing">Prova in corso…</string>
+    <string name="setup_test_ok">Connessione riuscita (HTTP %1$d)</string>
+    <string name="setup_test_http_error">Il server risponde con un errore (HTTP %1$d)</string>
+    <string name="setup_test_fail">Server non raggiungibile: %1$s</string>
+    <string name="setup_invalid_server">Indirizzo non valido</string>
+    <string name="setup_need_server">Inserisci l\'indirizzo del server per continuare</string>
+    <string name="setup_version">Versione %1$s</string>
 </resources>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Server non raggiungibile</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: #18181b; color: #fafafa;
+    font-family: system-ui, -apple-system, Roboto, sans-serif;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+  }
+  main { padding: 24px; max-width: 520px; }
+  .icon { font-size: 56px; line-height: 1; margin-bottom: 16px; }
+  h1 { font-size: 28px; margin: 0 0 12px; }
+  p { color: #a1a1aa; font-size: 18px; margin: 8px 0; }
+  code { color: #fafafa; background: #27272a; padding: 4px 10px; border-radius: 6px; font-size: 18px; word-break: break-all; }
+  button {
+    margin-top: 28px; min-width: 220px; height: 64px; border: 0; border-radius: 12px;
+    background: #16a34a; color: #fff; font-size: 20px; font-weight: 700;
+  }
+  button:active { background: #15803d; }
+  #status { margin-top: 16px; font-size: 16px; color: #a1a1aa; }
+</style>
+</head>
+<body>
+<main>
+  <div class="icon">⚠︎</div>
+  <h1>Server non raggiungibile</h1>
+  <p>Indirizzo configurato:</p>
+  <p><code id="addr">—</code></p>
+  <p>Controlla che il Mac sia acceso e collegato alla stessa rete.</p>
+  <button id="retry" type="button">Riprova</button>
+  <div id="status">Nuovo tentativo automatico ogni 5 secondi</div>
+</main>
+<script>
+  // Il ciclo di riprova vero è nativo (MainActivity): qui solo indirizzo, pulsante e conto alla rovescia.
+  (function () {
+    var bridge = window.RMS;
+    var statusEl = document.getElementById('status');
+    try { if (bridge) document.getElementById('addr').textContent = bridge.serverAddress() || '—'; } catch (e) {}
+    var left = 5;
+    setInterval(function () {
+      left = left <= 1 ? 5 : left - 1;
+      statusEl.textContent = 'Nuovo tentativo tra ' + left + ' s';
+    }, 1000);
+    document.getElementById('retry').addEventListener('click', function () {
+      statusEl.textContent = 'Tentativo in corso…';
+      left = 6;
+      if (bridge) bridge.retry(); else location.reload();
+    });
+  })();
+</script>
+</body>
+</html>

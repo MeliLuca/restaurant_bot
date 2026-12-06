@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WebView a schermo intero + quadrato trasparente del gesto di manutenzione (angolo in alto a sinistra). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg">
+
+    <WebView
+        android:id="@+id/webview"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/bg" />
+
+    <!-- Trasparente: inoltra ogni tocco alla WebView, si attiva solo dopo 3 s di pressione. -->
+    <View
+        android:id="@+id/maintenance_corner"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:layout_gravity="top|start"
+        android:background="@android:color/transparent"
+        android:importantForAccessibility="no" />
+</FrameLayout>

@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:maxWidth="560dp"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="24dp"
+            android:text="@string/setup_title"
+            android:textColor="#fafafa"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/setup_server_label"
+            android:textColor="#d4d4d8"
+            android:textSize="18sp" />
+
+        <EditText
+            android:id="@+id/server"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginTop="8dp"
+            android:background="#27272a"
+            android:hint="@string/setup_server_hint"
+            android:imeOptions="actionDone"
+            android:importantForAutofill="no"
+            android:inputType="textUri"
+            android:paddingHorizontal="16dp"
+            android:singleLine="true"
+            android:textColor="#fafafa"
+            android:textColorHint="#71717a"
+            android:textSize="20sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/setup_server_help"
+            android:textColor="#a1a1aa"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:text="@string/setup_start_label"
+            android:textColor="#d4d4d8"
+            android:textSize="18sp" />
+
+        <RadioGroup
+            android:id="@+id/start_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp">
+
+            <RadioButton
+                android:id="@+id/start_floor"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:buttonTint="#22c55e"
+                android:textColor="#fafafa"
+                android:textSize="20sp"
+                android:text="@string/setup_start_floor" />
+
+            <RadioButton
+                android:id="@+id/start_kitchen"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:buttonTint="#22c55e"
+                android:textColor="#fafafa"
+                android:textSize="20sp"
+                android:text="@string/setup_start_kitchen" />
+
+            <RadioButton
+                android:id="@+id/start_pos"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:buttonTint="#22c55e"
+                android:textColor="#fafafa"
+                android:textSize="20sp"
+                android:text="@string/setup_start_pos" />
+
+            <RadioButton
+                android:id="@+id/start_custom"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:buttonTint="#22c55e"
+                android:textColor="#fafafa"
+                android:textSize="20sp"
+                android:text="@string/setup_start_custom" />
+        </RadioGroup>
+
+        <EditText
+            android:id="@+id/custom_path"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:background="#27272a"
+            android:hint="@string/setup_custom_hint"
+            android:importantForAutofill="no"
+            android:inputType="textUri"
+            android:paddingHorizontal="16dp"
+            android:singleLine="true"
+            android:textColor="#fafafa"
+            android:textColorHint="#71717a"
+            android:textSize="20sp" />
+
+        <Button
+            android:id="@+id/test"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginTop="28dp"
+            android:backgroundTint="#3f3f46"
+            android:text="@string/setup_test"
+            android:textAllCaps="false"
+            android:textColor="#fafafa"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/test_result"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="24dp"
+            android:textColor="#a1a1aa"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/save"
+            android:layout_width="match_parent"
+            android:layout_height="72dp"
+            android:layout_marginTop="16dp"
+            android:backgroundTint="#16a34a"
+            android:text="@string/setup_save"
+            android:textAllCaps="false"
+            android:textColor="#ffffff"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/version"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:textColor="#71717a"
+            android:textSize="13sp" />
+    </LinearLayout>
+</ScrollView>
