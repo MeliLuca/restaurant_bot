@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PIN admin (sessione B): scuro, tastierino numerico grande. I tasti sono creati in codice. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingVertical="32dp">
+
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/kiosk_title"
+            android:textColor="#fafafa"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:minHeight="48dp"
+            android:textColor="#d4d4d8"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/pinDots"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:letterSpacing="0.3"
+            android:textColor="#fafafa"
+            android:textSize="36sp" />
+
+        <!-- Tastierino: 4 righe da 3 tasti, aggiunte da AdminPinActivity -->
+        <LinearLayout
+            android:id="@+id/keypad"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="vertical" />
+
+        <Button
+            android:id="@+id/cancelPin"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="64dp"
+            android:layout_marginTop="12dp"
+            android:paddingHorizontal="32dp"
+            android:text="@string/kiosk_action_cancel"
+            android:textAllCaps="false"
+            android:textColor="#a1a1aa"
+            android:textSize="18sp" />
+
+        <!-- Azioni dopo PIN corretto -->
+        <LinearLayout
+            android:id="@+id/actions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <Button
+                android:id="@+id/actionSettings"
+                android:layout_width="match_parent"
+                android:layout_height="72dp"
+                android:backgroundTint="#3f3f46"
+                android:text="@string/kiosk_action_settings"
+                android:textAllCaps="false"
+                android:textColor="#fafafa"
+                android:textSize="20sp" />
+
+            <Button
+                android:id="@+id/actionExit"
+                android:layout_width="match_parent"
+                android:layout_height="72dp"
+                android:layout_marginTop="12dp"
+                android:backgroundTint="#3f3f46"
+                android:text="@string/kiosk_action_exit"
+                android:textAllCaps="false"
+                android:textColor="#fafafa"
+                android:textSize="20sp" />
+
+            <Button
+                android:id="@+id/actionRelease"
+                android:layout_width="match_parent"
+                android:layout_height="72dp"
+                android:layout_marginTop="12dp"
+                android:backgroundTint="#7f1d1d"
+                android:text="@string/kiosk_action_release"
+                android:textAllCaps="false"
+                android:textColor="#fafafa"
+                android:textSize="20sp" />
+
+            <Button
+                android:id="@+id/actionCancel"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="match_parent"
+                android:layout_height="72dp"
+                android:layout_marginTop="12dp"
+                android:text="@string/kiosk_action_cancel"
+                android:textAllCaps="false"
+                android:textColor="#a1a1aa"
+                android:textSize="20sp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

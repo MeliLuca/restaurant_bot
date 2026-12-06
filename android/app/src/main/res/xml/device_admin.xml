@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Policy Device Owner: completate dalla sessione B (kiosk). -->
+<!-- Policy Device Owner (sessione B). Il Device Owner non ha bisogno di policy dichiarate
+     per lock task, keyguard, barra di stato e impostazioni globali: basta un set minimo. -->
 <device-admin>
-    <uses-policies />
+    <uses-policies>
+        <force-lock />
+    </uses-policies>
 </device-admin>
