@@ -66,18 +66,30 @@ port_listener_pids() {
   lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null || true
 }
 
-# "produzione" / "sviluppo" dall'ultimo avvio registrato
-current_mode() {
+# Modalità registrata dall'ultimo avvio: prod | dev | "" (sconosciuta, es. un
+# server avviato da una versione vecchia di questo script)
+recorded_mode() {
   local m=""
   [ -f "$MODE_FILE" ] && m="$(cat "$MODE_FILE")"
   case "$m" in
-    dev) echo "dev" ;;
-    *) echo "prod" ;;
+    prod|dev) echo "$m" ;;
+    *) echo "" ;;
   esac
 }
 
+# Per restart: la modalità registrata, produzione se non si sa
+current_mode() {
+  local m
+  m="$(recorded_mode)"
+  echo "${m:-prod}"
+}
+
 mode_label() {
-  [ "$1" = "dev" ] && echo "sviluppo (next dev)" || echo "produzione (next build + next start)"
+  case "$1" in
+    dev) echo "sviluppo (next dev)" ;;
+    prod) echo "produzione (next build + next start)" ;;
+    *) echo "sconosciuta" ;;
+  esac
 }
 
 # Termina un processo e tutti i suoi figli (next dev avvia dei processi figli)
@@ -174,7 +186,13 @@ cmd_start() {
   fi
 
   if is_next_running; then
-    echo "→ Il server Next.js è già in esecuzione (PID $(cat "$PID_FILE"), $(mode_label "$(current_mode)"))."
+    local running_mode
+    running_mode="$(recorded_mode)"
+    echo "→ Il server Next.js è già in esecuzione (PID $(cat "$PID_FILE"), modalità $(mode_label "$running_mode"))."
+    if [ "$running_mode" != "$mode" ]; then
+      echo "  ⚠️  Non è stato riavviato: per passare a $(mode_label "$mode") usa ./rms stop e poi di nuovo questo comando."
+    fi
+    mode="$running_mode"
   else
     if [ "$mode" = "prod" ]; then
       echo "→ Compilazione dell'app per la produzione (next build, ci vogliono 2-3 minuti)..."
@@ -216,7 +234,7 @@ wait_for_next() {
     if ! is_next_running; then
       echo "✖ Il server Next.js si è fermato subito. Ultime righe del log:"
       tail -15 "$LOG_FILE" || true
-      rm -f "$PID_FILE"
+      rm -f "$PID_FILE" "$MODE_FILE"
       exit 1
     fi
     if [ -n "$(port_listener_pids)" ]; then
@@ -240,11 +258,11 @@ cmd_stop() {
       sleep 1
     done
     kill_tree "$PID" KILL
-    rm -f "$PID_FILE"
+    rm -f "$PID_FILE" "$MODE_FILE"
     echo "  fermato."
   else
     echo "  non era in esecuzione."
-    rm -f "$PID_FILE"
+    rm -f "$PID_FILE" "$MODE_FILE"
   fi
 
   echo "→ Arresto Supabase locale..."
@@ -257,7 +275,7 @@ cmd_stop() {
 cmd_status() {
   local orphan pid
   if is_next_running; then
-    echo "Next.js: ✅ acceso (PID $(cat "$PID_FILE"), modalità $(mode_label "$(current_mode)"))"
+    echo "Next.js: ✅ acceso (PID $(cat "$PID_FILE"), modalità $(mode_label "$(recorded_mode)"))"
     echo "  Desktop: http://localhost:$PORT"
     echo "  Mobile (stessa Wi-Fi): http://$(get_lan_ip):$PORT"
   else
