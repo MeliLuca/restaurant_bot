@@ -22,6 +22,36 @@
             android:textSize="28sp"
             android:textStyle="bold" />
 
+        <!-- Avviso WebView di sistema vecchia (visibile solo se major < 108) -->
+        <LinearLayout
+            android:id="@+id/webview_warning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="24dp"
+            android:background="#422006"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/webview_warning_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="#fde68a"
+                android:textSize="16sp" />
+
+            <Button
+                android:id="@+id/webview_update"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginTop="12dp"
+                android:backgroundTint="#b45309"
+                android:text="@string/setup_webview_update"
+                android:textAllCaps="false"
+                android:textColor="#ffffff"
+                android:textSize="18sp" />
+        </LinearLayout>
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -68,13 +98,14 @@
             android:layout_marginTop="4dp">
 
             <RadioButton
-                android:id="@+id/start_floor"
+                android:id="@+id/start_phone"
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
                 android:buttonTint="#22c55e"
                 android:textColor="#fafafa"
                 android:textSize="20sp"
-                android:text="@string/setup_start_floor" />
+                android:text="@string/setup_start_phone" />
+
 
             <RadioButton
                 android:id="@+id/start_kitchen"
@@ -93,6 +124,15 @@
                 android:textColor="#fafafa"
                 android:textSize="20sp"
                 android:text="@string/setup_start_pos" />
+
+            <RadioButton
+                android:id="@+id/start_floor"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:buttonTint="#22c55e"
+                android:textColor="#fafafa"
+                android:textSize="20sp"
+                android:text="@string/setup_start_floor" />
 
             <RadioButton
                 android:id="@+id/start_custom"
@@ -117,6 +157,22 @@
             android:textColor="#fafafa"
             android:textColorHint="#71717a"
             android:textSize="20sp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/bg_notifications"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginTop="20dp"
+            android:text="@string/setup_bg_notifications"
+            android:textColor="#fafafa"
+            android:textSize="20sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/setup_bg_notifications_help"
+            android:textColor="#a1a1aa"
+            android:textSize="14sp" />
 
         <Button
             android:id="@+id/test"

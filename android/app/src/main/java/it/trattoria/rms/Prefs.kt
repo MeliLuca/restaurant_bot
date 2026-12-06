@@ -15,12 +15,42 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_SERVER, "") ?: ""
         set(value) = sp.edit().putString(KEY_SERVER, value).apply()
 
-    /** Es. `/floor-plan`. Sempre con lo slash iniziale. */
+    /** Es. `/m/tables`. Sempre con lo slash iniziale. */
     var startPath: String
         get() = sp.getString(KEY_PATH, DEFAULT_PATH) ?: DEFAULT_PATH
         set(value) = sp.edit().putString(KEY_PATH, normalizePath(value)).apply()
 
     val isConfigured: Boolean get() = serverUrl.isNotBlank()
+
+    /** Foreground service "Trattoria attiva" per ricevere i messaggi con l'app in background. */
+    var backgroundNotifications: Boolean
+        get() = sp.getBoolean(KEY_BG_NOTIF, true)
+        set(value) = sp.edit().putBoolean(KEY_BG_NOTIF, value).apply()
+
+    /** Richiesta di esenzione dall'ottimizzazione batteria già mostrata (una volta sola). */
+    var batteryPromptShown: Boolean
+        get() = sp.getBoolean(KEY_BATTERY_ASKED, false)
+        set(value) = sp.edit().putBoolean(KEY_BATTERY_ASKED, value).apply()
+
+    /** Permesso notifiche (API 33+) già chiesto una volta. */
+    var notificationPermissionAsked: Boolean
+        get() = sp.getBoolean(KEY_NOTIF_ASKED, false)
+        set(value) = sp.edit().putBoolean(KEY_NOTIF_ASKED, value).apply()
+
+    /**
+     * Migrazione una tantum (v0.2.0): la vecchia pagina iniziale predefinita era `/floor-plan`
+     * (interfaccia desktop). Sui telefoni (smallest width < 600dp) la si porta a `/m/tables`.
+     * Il flag si imposta al primo avvio qualunque sia l'esito, così chi poi sceglie apposta
+     * "Sala (desktop)" su un telefono non viene più cambiato.
+     */
+    fun migrateStartPath(smallestWidthDp: Int) {
+        if (sp.getBoolean(KEY_MIGRATED_PHONE_PATH, false)) return
+        val e = sp.edit().putBoolean(KEY_MIGRATED_PHONE_PATH, true)
+        if (sp.getString(KEY_PATH, null) == PATH_FLOOR && smallestWidthDp < PHONE_MAX_DP) {
+            e.putString(KEY_PATH, PATH_PHONE)
+        }
+        e.commit()
+    }
 
     /** URL completo della pagina iniziale, o null se manca il server. */
     val homeUrl: String? get() = if (isConfigured) serverUrl + startPath else null
@@ -37,7 +67,17 @@ class Prefs(context: Context) {
         private const val FILE = "rms_shell"
         private const val KEY_SERVER = "server_url"
         private const val KEY_PATH = "start_path"
-        const val DEFAULT_PATH = "/floor-plan"
+        private const val KEY_BG_NOTIF = "bg_notifications"
+        private const val KEY_BATTERY_ASKED = "battery_prompt_shown"
+        private const val KEY_NOTIF_ASKED = "notif_permission_asked"
+        private const val KEY_MIGRATED_PHONE_PATH = "migrated_phone_start_path"
+        private const val PHONE_MAX_DP = 600
+
+        const val PATH_PHONE = "/m/tables"
+        const val PATH_KITCHEN = "/kitchen"
+        const val PATH_POS = "/pos"
+        const val PATH_FLOOR = "/floor-plan"
+        const val DEFAULT_PATH = PATH_PHONE
         const val DEFAULT_PORT = 3000
 
         /**

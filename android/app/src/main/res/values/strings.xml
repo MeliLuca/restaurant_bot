@@ -8,7 +8,8 @@
     <string name="setup_server_hint">192.168.1.20:3000</string>
     <string name="setup_server_help">Indirizzo del Mac in sala. Se manca la porta si usa 3000.</string>
     <string name="setup_start_label">Pagina iniziale</string>
-    <string name="setup_start_floor">Sala</string>
+    <string name="setup_start_phone">Camerieri (telefono)</string>
+    <string name="setup_start_floor">Sala (desktop)</string>
     <string name="setup_start_kitchen">Cucina</string>
     <string name="setup_start_pos">Cassa</string>
     <string name="setup_start_custom">Personalizzata</string>
@@ -22,4 +23,13 @@
     <string name="setup_invalid_server">Indirizzo non valido</string>
     <string name="setup_need_server">Inserisci l\'indirizzo del server per continuare</string>
     <string name="setup_version">Versione %1$s</string>
+    <string name="setup_bg_notifications">Notifiche in background</string>
+    <string name="setup_bg_notifications_help">Tiene l\'app attiva per mostrare i messaggi della chat anche a schermo spento.</string>
+    <string name="setup_webview_old">WebView di sistema vecchia (v%1$d): alcune schermate potrebbero non funzionare bene. Aggiornala dal Play Store.</string>
+    <string name="setup_webview_update">Aggiorna WebView</string>
+
+    <!-- Notifiche -->
+    <string name="channel_chat">Messaggi chat</string>
+    <string name="channel_keepalive">Servizio in background</string>
+    <string name="keepalive_title">Trattoria attiva — ricezione messaggi</string>
 </resources>

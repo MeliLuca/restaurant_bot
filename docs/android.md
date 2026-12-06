@@ -166,13 +166,25 @@ Al primo avvio l'app mostra la configurazione:
 - **Indirizzo del server**: `http://IP_DEL_MAC:3000` (quello di `./rms status`).
 - **Pagina iniziale**, secondo il tipo di dispositivo:
 
-| Dispositivo | Pagina | Note |
+| Opzione | Pagina | Dispositivo / note |
 | --- | --- | --- |
-| Telefono cameriere (Sala) | `/floor-plan` | mappa tavoli, comande |
-| Schermo cucina (Cucina) | `/kitchen` | lascialo in carica con "Rimani attivo" (Opzioni sviluppatore) |
-| Tablet cassa (Cassa) | `/pos` | conto e pagamenti |
+| **Camerieri (telefono)** (predefinita) | `/m/tables` | telefono del cameriere: interfaccia mobile, tavoli, comande, chat |
+| **Cucina** | `/kitchen` | schermo cucina; lascialo in carica con "Rimani attivo" (Opzioni sviluppatore) |
+| **Cassa** | `/pos` | tablet cassa: conto e pagamenti |
+| **Sala (desktop)** | `/floor-plan` | interfaccia desktop: solo tablet grandi o schermi |
+| **Personalizzata** | qualsiasi percorso | es. `/m/chat` |
 
 Dopo il salvataggio l'app apre la pagina scelta; il login con PIN è quello della webapp.
+
+Dalla versione 0.2.0 i telefoni che avevano la vecchia pagina predefinita `/floor-plan`
+passano **una sola volta**, al primo avvio dopo l'aggiornamento, a `/m/tables` (solo se lo
+schermo è da telefono, larghezza minima < 600dp). Se poi scegli di nuovo "Sala (desktop)"
+la scelta resta.
+
+- **Notifiche in background** (attivo di default): vedi
+  [Notifiche dei messaggi chat](#notifiche-dei-messaggi-chat).
+- In alto può comparire l'avviso **"WebView di sistema vecchia"**: vedi
+  [WebView di sistema](#webview-di-sistema).
 
 ### Gesto nascosto di manutenzione
 
@@ -180,6 +192,54 @@ Per tornare alla configurazione (cambiare server o pagina): **tieni premuto per 
 l'angolo in alto a sinistra** dello schermo. Non c'è nessun pulsante visibile, apposta, così
 i clienti e il personale non lo trovano per caso. In modalità kiosk il gesto chiede prima il
 PIN admin.
+
+## Notifiche dei messaggi chat
+
+Quando arriva un messaggio in chat da un collega, la webapp lo passa all'app
+(`TrattoriaAndroid.notify`) e l'app mostra una **notifica Android** (canale "Messaggi chat",
+con suono e vibrazione) **solo se l'app non è sullo schermo**: in background o a schermo
+spento. Toccando la notifica l'app torna davanti e apre la chat. Con l'app aperta non
+compare niente (il messaggio si vede già nella webapp).
+
+Per ricevere i messaggi a schermo spento l'app tiene acceso un servizio con una notifica
+fissa e silenziosa **"Trattoria attiva — ricezione messaggi"**. Si spegne con l'interruttore
+**Notifiche in background** nella configurazione (gesto nascosto). Se chiudi l'app
+scorrendola via dalle app recenti, il servizio si ferma e i messaggi non arrivano più finché
+non la riapri.
+
+Da fare **una volta** su ogni telefono:
+
+1. **Permesso notifiche** (Android 13 e successivi): al primo avvio l'app lo chiede, rispondi
+   **Consenti**. Se l'hai negato: Impostazioni → App → Trattoria → Notifiche → attiva.
+2. **Batteria**: dopo il primo salvataggio della configurazione l'app chiede di **ignorare
+   l'ottimizzazione della batteria**: rispondi **Consenti**. Senza, molti telefoni chiudono
+   l'app in background anche con il servizio attivo. Se l'hai saltato, a mano:
+   - Android "puro" (Pixel e simili): Impostazioni → App → Trattoria → Batteria →
+     **Senza restrizioni**.
+   - **OnePlus**: Impostazioni → Batteria → Ottimizzazione batteria → (Tutte le app) →
+     Trattoria → **Non ottimizzare**. Su OxygenOS recenti anche Impostazioni → App →
+     Trattoria → Utilizzo batteria → attiva "Consenti attività in background".
+   - **Xiaomi / Redmi / POCO (MIUI, HyperOS)**: Impostazioni → App → Gestisci app →
+     Trattoria → **Avvio automatico** attivo e Risparmio batteria → **Nessuna
+     restrizione**. Poi nelle app recenti tieni premuta la scheda di Trattoria → icona del
+     **lucchetto**, così la pulizia della memoria non la chiude.
+   - **Samsung**: Impostazioni → Batteria → Limiti utilizzo in background → togli Trattoria
+     da "App in sospensione"; in Impostazioni → App → Trattoria → Batteria scegli
+     **Senza restrizioni**.
+3. Controlla che il canale **Messaggi chat** abbia suono attivo: Impostazioni → App →
+   Trattoria → Notifiche → Messaggi chat.
+
+## WebView di sistema
+
+L'app usa il motore web del telefono ("Android System WebView", o Chrome su alcuni
+modelli). Le versioni vecchie (sotto la 108, es. la 96 dei OnePlus 5 mai aggiornati)
+mostrano male alcune schermate. In quel caso la configurazione mostra in alto un avviso con
+il pulsante **Aggiorna WebView**, che apre la pagina giusta del Play Store. L'app resta
+comunque utilizzabile.
+
+Per aggiornarla serve il Play Store con un account Google sul telefono. Sui dispositivi
+kiosk l'account si aggiunge **dopo** il provisioning (vedi
+[Kiosk completo](#4-account-google-dopo-il-provisioning-per-gli-aggiornamenti-della-webview)).
 
 ## Firma e aggiornamenti
 
@@ -277,10 +337,29 @@ Un dispositivo alla volta, sempre con `--serial`.
 
 ### 3. Primo avvio in kiosk
 
-- Compare la configurazione: inserisci server e pagina iniziale (di solito `/floor-plan`).
+- Compare la configurazione: inserisci server e pagina iniziale (per i camerieri
+  **Camerieri (telefono)**, `/m/tables`).
 - Al **primo gesto nascosto** (3 s angolo in alto a sinistra) l'app chiede di **impostare il
   PIN admin**; dai gesti successivi in poi lo richiede per entrare in manutenzione.
   Annota il PIN dove annoti la password del keystore.
+- Notifiche chat in kiosk: con il kiosk attivo la barra di stato è bloccata, quindi la
+  tendina non si apre; suono e vibrazione dei messaggi a schermo spento **non sono ancora
+  stati provati in kiosk**.
+
+### 4. Account Google dopo il provisioning (per gli aggiornamenti della WebView)
+
+`dpm set-device-owner` funziona solo **senza account**, ma senza un account Google il Play
+Store non aggiorna Android System WebView e le schermate restano rotte sui telefoni vecchi.
+Quindi, **solo dopo** che lo script ha impostato il Device Owner:
+
+1. esci dal kiosk (gesto nascosto → PIN admin → uscita);
+2. Impostazioni → Account → **Aggiungi account** → Google (va bene un account del
+   ristorante, non serve quello personale);
+3. Play Store → cerca "Android System WebView" → **Aggiorna** (e lascia attivi gli
+   aggiornamenti automatici);
+4. riapri l'app: torna in kiosk.
+
+Aggiungere l'account dopo non toglie il Device Owner.
 
 ### Uscire dal kiosk
 
