@@ -17,6 +17,7 @@ import type { RestaurantTable } from "@/lib/database.types";
 import { menuLabelText, orderItemLabel } from "@/lib/menu-display";
 import { mRoutes } from "@/mobile/lib/routes";
 import { openTable } from "@/lib/qr-ordering/staff-api";
+import { QR_OPEN_TABLE_ENABLED } from "@/lib/qr-ordering/helpers";
 import { useAuthStore, usePermission } from "@/stores/auth-store";
 import { MHeader } from "./m-header";
 
@@ -72,6 +73,7 @@ export function TableDetail({ tableId }: { tableId: string }) {
   // A free table (or one seated from Accoglienza) with no check yet: opening
   // it with its covers is what lets the guests order from the QR.
   const canOpen =
+    QR_OPEN_TABLE_ENABLED &&
     canTakeOrders &&
     !loading &&
     !error &&

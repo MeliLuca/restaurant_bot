@@ -40,6 +40,7 @@ import { useT } from "@/lib/i18n/use-translation";
 import { useTicketStore } from "@/stores/ticket-store";
 import { useAuthStore, usePermission } from "@/stores/auth-store";
 import { openTable } from "@/lib/qr-ordering/staff-api";
+import { QR_OPEN_TABLE_ENABLED } from "@/lib/qr-ordering/helpers";
 import { STATUS_CONFIG } from "@/lib/floor/status";
 import { menuLabelText, orderItemLabel } from "@/lib/menu-display";
 
@@ -108,6 +109,7 @@ export function TableActionsDialog({
   if (!table) return null;
   const status = STATUS_CONFIG[table.status];
   const canOpen =
+    QR_OPEN_TABLE_ENABLED &&
     canTakeOrders &&
     ordersLoaded &&
     orders.length === 0 &&

@@ -5,6 +5,14 @@
 import type { TFn } from "@/lib/i18n/use-translation";
 import type { TranslationKey } from "@/lib/i18n/dictionaries";
 
+/**
+ * "Apri tavolo" (open a table with its covers so guests can order from the
+ * QR) is paused at the user's request (2026-12-07): the button is hidden on
+ * the phone table screen and in the desktop table dialog. Flip to true to
+ * bring it back; nothing else changes.
+ */
+export const QR_OPEN_TABLE_ENABLED = false;
+
 /** The bridge counts as offline after this long without contact */
 export const BRIDGE_OFFLINE_AFTER_MS = 30_000;
 
