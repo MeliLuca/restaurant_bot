@@ -207,6 +207,12 @@ fissa e silenziosa **"Trattoria attiva — ricezione messaggi"**. Si spegne con 
 scorrendola via dalle app recenti, il servizio si ferma e i messaggi non arrivano più finché
 non la riapri.
 
+> **Limite noto (v0.2.0):** a schermo spento la pagina web resta attiva solo per **circa 4
+> minuti** (misurato sull'emulatore Android 11, WebView 83), poi Chromium la sospende fino a
+> quando l'app torna davanti. I messaggi che arrivano dopo potrebbero non generare la
+> notifica. Da verificare sui telefoni veri; una soluzione completa richiede la ricezione
+> dei messaggi lato app nativa.
+
 Da fare **una volta** su ogni telefono:
 
 1. **Permesso notifiche** (Android 13 e successivi): al primo avvio l'app lo chiede, rispondi
