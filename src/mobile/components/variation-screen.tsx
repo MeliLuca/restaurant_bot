@@ -3,6 +3,11 @@
 import { useRef, useState } from "react";
 import { Minus, Plus, Search, X } from "lucide-react";
 import { formatMoney } from "@/lib/constants";
+import {
+  CUSTOM_NOTE_MAX,
+  joinLineNotes,
+  splitLineNotes,
+} from "@/lib/pos/custom-note";
 import { useT } from "@/lib/i18n/use-translation";
 import {
   addablePantry,
@@ -29,7 +34,9 @@ const MAX_SUGGESTIONS = 8;
  *
  * Two sections — take OFF the dish's own ingredients (always free), put ON
  * anything from the pantry (found by typing, charged on the diminishing
- * scale) — then the note rapide, offered on every dish. All the
+ * scale) — then the note rapide and a free-text custom note, offered on
+ * every dish. In "add" mode (long press on a menu row) it also asks how many
+ * and confirms with "Aggiungi" instead of "Salva". All the
  * selection rules and pricing come from @/lib/pos/variation-selection, the same
  * module the desktop dialog uses — only the chrome differs.
  */
@@ -43,6 +50,7 @@ export function VariationScreen({
   initialModifiers = [],
   quickNotes = [],
   initialNotes = [],
+  mode = "edit",
   onClose,
   onConfirm,
 }: {
@@ -58,18 +66,29 @@ export function VariationScreen({
   /** Note rapide on offer, in display order */
   quickNotes?: string[];
   initialNotes?: string[];
+  /** "add": a new line from a long press — quantity stepper, "Aggiungi" */
+  mode?: "edit" | "add";
   onClose: () => void;
   onConfirm: (
     modifiers: SelectedModifier[],
     basePrice: number | null,
     notes: string[],
+    /** Always 1 in "edit" mode */
+    quantity: number,
   ) => void;
 }) {
   const t = useT();
   const [state, setState] = useState<VariationState>(() =>
     seedVariations(initialModifiers),
   );
-  const [notes, setNotes] = useState<string[]>(initialNotes);
+  // the custom note is whatever the line carries that is not a note rapida
+  const [notes, setNotes] = useState<string[]>(
+    () => splitLineNotes(initialNotes, quickNotes).quick,
+  );
+  const [customNote, setCustomNote] = useState(
+    () => splitLineNotes(initialNotes, quickNotes).custom,
+  );
+  const [quantity, setQuantity] = useState(1);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const [priceText, setPriceText] = useState(() => basePrice.toFixed(2));
@@ -236,7 +255,7 @@ export function VariationScreen({
         )}
 
         {quickNotes.length > 0 && (
-          <section>
+          <section className="mb-5">
             <h3 className="mb-2 font-semibold">{t("pos.notesSection")}</h3>
             <div className="flex flex-wrap gap-2">
               {quickNotes.map((n) => {
@@ -260,6 +279,59 @@ export function VariationScreen({
                   </button>
                 );
               })}
+            </div>
+          </section>
+        )}
+
+        <section className="mb-5">
+          <label htmlFor="m-custom-note" className="mb-1 block font-semibold">
+            {t("m.customNote")}
+          </label>
+          <p className="mb-2 text-sm text-muted-foreground">
+            {t("m.customNoteHint")}
+          </p>
+          <input
+            id="m-custom-note"
+            value={customNote}
+            onChange={(e) => setCustomNote(e.target.value)}
+            maxLength={CUSTOM_NOTE_MAX}
+            placeholder={t("m.customNotePlaceholder")}
+            autoComplete="off"
+            enterKeyHint="done"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
+            className="h-12 w-full rounded-xl border bg-card px-3 text-base outline-none focus:border-primary"
+          />
+          <p className="mt-1 text-right text-xs tabular-nums text-muted-foreground">
+            {customNote.length}/{CUSTOM_NOTE_MAX}
+          </p>
+        </section>
+
+        {mode === "add" && (
+          <section className="flex items-center justify-between gap-3">
+            <span className="font-semibold">{t("m.quantity")}</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="−"
+                disabled={quantity <= 1}
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                className="flex h-12 w-12 items-center justify-center rounded-xl border disabled:opacity-40"
+              >
+                <Minus className="h-5 w-5" />
+              </button>
+              <span className="w-10 text-center text-lg font-semibold tabular-nums">
+                {quantity}
+              </span>
+              <button
+                type="button"
+                aria-label="+"
+                onClick={() => setQuantity((q) => q + 1)}
+                className="flex h-12 w-12 items-center justify-center rounded-xl border"
+              >
+                <Plus className="h-5 w-5" />
+              </button>
             </div>
           </section>
         )}
@@ -315,19 +387,35 @@ export function VariationScreen({
           )}
           <div className="flex justify-between text-base font-semibold">
             <span>{t("pos.total")}</span>
-            <span className="tabular-nums">{formatMoney(total)}</span>
+            <span className="tabular-nums">
+              {mode === "add" && quantity > 1 && (
+                <span className="mr-1.5 text-xs font-normal text-muted-foreground">
+                  {quantity} × {formatMoney(total)}
+                </span>
+              )}
+              {formatMoney((Math.round(total * 100) * quantity) / 100)}
+            </span>
           </div>
         </div>
         <button
           type="button"
           disabled={canEditPrice && !priceValid}
           onClick={() => {
-            onConfirm(selected, priceChanged ? effectiveBase : null, notes);
+            onConfirm(
+              selected,
+              priceChanged ? effectiveBase : null,
+              joinLineNotes(notes, customNote),
+              mode === "add" ? quantity : 1,
+            );
             onClose();
           }}
           className="flex min-h-14 w-full items-center justify-center rounded-xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50"
         >
-          {t("common.save")}
+          {mode === "add"
+            ? quantity > 1
+              ? t("m.addToOrderCount", { count: quantity })
+              : t("m.addToOrder")
+            : t("common.save")}
         </button>
       </footer>
     </div>

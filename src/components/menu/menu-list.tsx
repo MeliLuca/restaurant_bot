@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { Category } from "@/lib/database.types";
 import { menuLabel, menuLabelText, type MenuItemView } from "@/lib/menu-display";
 import { groupByCategory } from "@/lib/menu-search";
+import { useLongPress } from "./use-long-press";
 
 /**
  * The menu, as one continuous scroll with sticky category headers — the shape
@@ -42,6 +43,9 @@ interface MenuListProps {
   query: string;
   variant: MenuListVariant;
   onAdd: (item: MenuItemView) => void;
+  /** Hold on a dish (phone): open it for variations/notes before adding.
+   * Absent = no long press at all, a tap is the only gesture (desktop). */
+  onLongPress?: (item: MenuItemView) => void;
   /** Category to bring to the top; the caller clears it once handled */
   scrollToCategoryId?: string | null;
   onScrolledToCategory?: () => void;
@@ -58,6 +62,7 @@ export function MenuList({
   query,
   variant,
   onAdd,
+  onLongPress,
   scrollToCategoryId,
   onScrolledToCategory,
   className,
@@ -81,6 +86,12 @@ export function MenuList({
   // every tap would re-render all 1,000 of them.
   const onAddRef = useRef(onAdd);
   onAddRef.current = onAdd;
+  const onLongPressRef = useRef(onLongPress);
+  onLongPressRef.current = onLongPress;
+  const hasLongPress = !!onLongPress;
+  const handleLongPress = useCallback((item: MenuItemView) => {
+    onLongPressRef.current?.(item);
+  }, []);
   const lastAdded = useRef<{ id: string; title: string } | null>(null);
   const handleAdd = useCallback((item: MenuItemView, title: string) => {
     lastAdded.current = { id: item.id, title };
@@ -180,6 +191,7 @@ export function MenuList({
                 count={counts.get(item.id) ?? 0}
                 variant={variant}
                 onAdd={handleAdd}
+                onLongPress={hasLongPress ? handleLongPress : undefined}
                 t={t}
               />
             ))}
@@ -204,6 +216,7 @@ interface MenuRowProps {
   count: number;
   variant: MenuListVariant;
   onAdd: (item: MenuItemView, title: string) => void;
+  onLongPress?: (item: MenuItemView) => void;
   t: TFn;
 }
 
@@ -218,6 +231,7 @@ const MenuRow = memo(function MenuRow({
   count,
   variant,
   onAdd,
+  onLongPress,
   t,
 }: MenuRowProps) {
   const label = menuLabel(item, categoryName);
@@ -225,19 +239,35 @@ const MenuRow = memo(function MenuRow({
   const ariaLabel = ordered
     ? `${menuLabelText(label)} · ${t("pos.orderedCount", { count })}`
     : menuLabelText(label);
+  const { pressing, handlers } = useLongPress(
+    () => onAdd(item, label.title),
+    onLongPress ? () => onLongPress(item) : undefined,
+  );
+  // the fill that grows while a finger is held; it starts a beat late so a
+  // plain tap or the start of a scroll never flashes it
+  const pressFill = pressing && (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute inset-0 origin-left bg-primary/15 animate-long-press-fill"
+    />
+  );
+  const longPressClass =
+    onLongPress && "relative select-none [-webkit-touch-callout:none]";
 
   if (variant === "grid") {
     return (
       <li>
         <button
           type="button"
-          onClick={() => onAdd(item, label.title)}
+          {...handlers}
           aria-label={ariaLabel}
           className={cn(
+            longPressClass,
             "relative flex min-h-24 w-full flex-col items-start justify-between gap-2 rounded-xl border bg-card p-4 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]",
             ordered && "border-primary/40 bg-muted pr-10",
           )}
         >
+          {pressFill}
           {ordered && <OrderedBadge count={count} className="absolute right-2 top-2" />}
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="font-medium leading-tight">{label.title}</span>
@@ -259,13 +289,15 @@ const MenuRow = memo(function MenuRow({
     <li>
       <button
         type="button"
-        onClick={() => onAdd(item, label.title)}
+        {...handlers}
         aria-label={ariaLabel}
         className={cn(
+          longPressClass,
           "flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-accent",
           ordered && "bg-muted",
         )}
       >
+        {pressFill}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-base leading-snug">{label.title}</span>
           {label.ingredients && (

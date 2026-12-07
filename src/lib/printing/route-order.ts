@@ -68,11 +68,14 @@ function itemModifiers(
   return [...item.modifiers.map(label), ...parseModifiers(item.notes)];
 }
 
+// The conto is for the guest: variations (they change what is charged) but
+// none of the kitchen notes — note rapide and the waiter's free text are
+// instructions for the cook only (user decision, 2026-12-07).
 function toTicketLine(item: RoutableItem): TicketLine {
   return {
     quantity: item.quantity,
     name: item.name,
-    modifiers: itemModifiers(item, cassaModifierLabel),
+    modifiers: item.modifiers.map(cassaModifierLabel),
     unitPrice: item.unit_price,
     // integer-cent math, same convention as lib/money.ts
     lineTotal: (Math.round(item.unit_price * 100) * item.quantity) / 100,
