@@ -42,7 +42,7 @@ export interface AskedIngredient {
 }
 
 /** Every ingredient the house knows, pantry first (it is what can be added) */
-function ingredientPool(data: DishData): VariationOption[] {
+export function ingredientPool(data: DishData): VariationOption[] {
   const seen = new Set<string>();
   const pool: VariationOption[] = [];
   const push = (i: VariationOption) => {

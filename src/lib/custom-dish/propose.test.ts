@@ -1,39 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { Category } from "@/lib/database.types";
-import type { MenuItemView } from "@/lib/menu-display";
-import { proposeCustomDish, rankCandidates, variationFor, type DishData } from "./propose";
+import { proposeCustomDish, rankCandidates, variationFor } from "./propose";
 
-const cat = (id: string, name: string) => ({ id, name }) as unknown as Category;
-const ing = (id: string, name: string, price: number) => ({ id, name, price });
+import {
+  base, burrata, crudo, data, ing, item, salame,
+} from "./test-fixture";
 
-const pomodoro = ing("pomodoro", "Pomodoro", 0);
-const mozzarella = ing("mozzarella", "Mozzarella", 0);
-const burrata = ing("burrata", "Burrata", 3);
-const crudo = ing("crudo", "Prosciutto crudo", 2.5);
-const pistacchio = ing("pistacchio", "Granella di pistacchio", 1.5);
-const salame = ing("salame", "Salame", 2);
-
-const item = (id: string, cat_id: string, name: string, price: number) =>
-  ({ id, category_id: cat_id, name, codice: null, price, ingredients: [] }) as unknown as MenuItemView;
-
-function data(
-  items: MenuItemView[],
-  byItem: Record<string, ReturnType<typeof ing>[]>,
-  itemIngredients?: Record<string, ReturnType<typeof ing>[]>,
-): DishData {
-  return {
-    ...(itemIngredients ? { itemIngredients } : {}),
-    categories: [cat("c-pizze", "Pizze"), cat("c-piadine", "Piadine")],
-    items,
-    variations: {
-      pantry: [burrata, crudo, pistacchio, salame, pomodoro, mozzarella],
-      byItem,
-      quickNotes: [],
-    },
-  };
-}
-
-const base = [pomodoro, mozzarella];
 
 describe("rankCandidates / proposeCustomDish", () => {
   it("fewest lines wins", () => {
