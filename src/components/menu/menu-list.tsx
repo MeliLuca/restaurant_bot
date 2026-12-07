@@ -29,12 +29,14 @@ const CARD_HEIGHT = 112;
 const HEADER_HEIGHT = 48;
 /** Mid-breakpoint guess: the grid is 2/3/4 columns depending on width. */
 const GRID_COLUMNS_ESTIMATE = 3;
-/** Frames a category jump will re-aim for before accepting where it landed. */
-const MAX_SCROLL_CORRECTIONS = 30;
-/** Frames the target must hold still before the jump counts as landed: the
- * sections it scrolled into view only get their real height a frame or two
- * after the scroll, so one matching frame is not enough. */
-const STABLE_FRAMES = 3;
+/** How long a category jump keeps re-aiming at its header. The sections it
+ * scrolls past get their real height whenever the browser gets round to
+ * rendering them, which in a production build can be after several quiet
+ * frames — so this is a time window, not a frame count. */
+const SETTLE_MS = 1000;
+/** …and at least this many frames, for a throttled tab (backgrounded, battery
+ * saver) where a second can be a single frame. */
+const SETTLE_MIN_FRAMES = 20;
 
 export type MenuListVariant = "grid" | "rows";
 
@@ -140,8 +142,15 @@ export function MenuList({
     setAnnouncement(`${last.title} · ${t("pos.orderedCount", { count: n })}`);
   }, [counts, t]);
 
+  // The running jump's stop. Held in a ref, not returned as the effect's
+  // cleanup: the effect clears scrollToCategoryId itself, and the re-run that
+  // causes would otherwise cancel the jump one frame after it started.
+  const stopJump = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopJump.current?.(), []);
+
   useEffect(() => {
     if (!scrollToCategoryId) return;
+    stopJump.current?.();
     const section = sectionRefs.current.get(scrollToCategoryId);
     const container = scrollRef.current;
     onScrolledToCategory?.();
@@ -152,22 +161,32 @@ export function MenuList({
     // under us. Re-aim each frame until it stops moving — landing a category
     // header anywhere but the top is the one thing this button must not do.
     let frame = 0;
-    let attempts = 0;
-    let stable = 0;
+    let frames = 0;
+    let done = false;
+    const deadline = performance.now() + SETTLE_MS;
+    // the moment the waiter touches or scrolls the list it is theirs again
+    const userEvents = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    const stop = () => {
+      done = true;
+      cancelAnimationFrame(frame);
+      for (const e of userEvents) container.removeEventListener(e, stop);
+    };
+    stopJump.current = stop;
     const settle = () => {
-      if (attempts++ >= MAX_SCROLL_CORRECTIONS) return;
-      const top = section.offsetTop;
-      if (Math.abs(container.scrollTop - top) < 1) {
-        if (++stable >= STABLE_FRAMES) return;
-      } else {
-        stable = 0;
-        container.scrollTop = top;
+      if (done) return;
+      if (frames++ >= SETTLE_MIN_FRAMES && performance.now() > deadline) {
+        stop();
+        return;
       }
+      const top = section.offsetTop;
+      if (Math.abs(container.scrollTop - top) >= 1) container.scrollTop = top;
       frame = requestAnimationFrame(settle);
     };
+    for (const e of userEvents) {
+      container.addEventListener(e, stop, { passive: true });
+    }
     container.scrollTop = section.offsetTop;
     frame = requestAnimationFrame(settle);
-    return () => cancelAnimationFrame(frame);
   }, [scrollToCategoryId, onScrolledToCategory]);
 
   return (
