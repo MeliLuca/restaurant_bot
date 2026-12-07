@@ -9,6 +9,8 @@ import { CategoryJump } from "@/components/menu/category-jump";
 import { MenuList } from "@/components/menu/menu-list";
 import { MenuSearchBar } from "@/components/menu/menu-search-bar";
 import { updateOrderCovers } from "@/lib/api";
+import { CustomDishCard } from "@/components/menu/custom-dish-card";
+import { useCustomDishSuggestion } from "@/hooks/use-custom-dish-suggestion";
 import { useMenuData } from "@/hooks/use-menu-data";
 import { useMenuSearch, useOrderedCounts } from "@/hooks/use-menu-search";
 import { useOpenOrder } from "@/hooks/use-open-order";
@@ -106,6 +108,11 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
     onScrolledToCategory,
   } = useMenuSearch(items, categories);
   const orderedCounts = useOrderedCounts();
+  const suggestion = useCustomDishSuggestion(query, {
+    categories,
+    items,
+    variations,
+  });
   const keyboardInset = useKeyboardInset();
 
   const pendingCount = lines.reduce((n, l) => n + l.quantity, 0);
@@ -228,16 +235,26 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
         {loading ? (
           <p className="p-4 text-muted-foreground">{t("common.loading")}</p>
         ) : (
-          <MenuList
-            categories={categories}
-            items={results}
-            counts={orderedCounts}
-            query={query}
-            variant="rows"
-            onAdd={handleAdd}
-            scrollToCategoryId={scrollToCategoryId}
-            onScrolledToCategory={onScrolledToCategory}
-          />
+          <>
+            {suggestion && (
+              <div className="max-h-[45%] shrink-0 overflow-y-auto border-b p-2">
+                <CustomDishCard
+                  proposal={suggestion}
+                  onAdded={() => setQuery("")}
+                />
+              </div>
+            )}
+            <MenuList
+              categories={categories}
+              items={results}
+              counts={orderedCounts}
+              query={query}
+              variant="rows"
+              onAdd={handleAdd}
+              scrollToCategoryId={scrollToCategoryId}
+              onScrolledToCategory={onScrolledToCategory}
+            />
+          </>
         )}
 
         {/* Persistent cart bar — always visible while browsing, so the waiter

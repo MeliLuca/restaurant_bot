@@ -1767,6 +1767,11 @@ export const it = {
     stoppedAgain: "{printed} ristampate, la stampante si è fermata di nuovo ({reason}): {remaining} ancora in attesa",
     reprintFailed: "Ristampa non riuscita",
   },
+  customDish: {
+    title: "Su misura",
+    add: "Aggiungi",
+    offMenu: "Fuori menù",
+  },
   ai: aiIt,
   cassa: cassaIt,
   qr: qrIt,
@@ -3499,6 +3504,11 @@ export const en: typeof it = {
     reprinted: "{count} comande reprinted",
     stoppedAgain: "{printed} reprinted, the printer stopped again ({reason}): {remaining} still waiting",
     reprintFailed: "Reprint failed",
+  },
+  customDish: {
+    title: "Custom",
+    add: "Add",
+    offMenu: "Off menu",
   },
   ai: aiEn,
   cassa: cassaEn,

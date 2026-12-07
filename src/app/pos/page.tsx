@@ -10,6 +10,8 @@ import { MenuList } from "@/components/menu/menu-list";
 import { MenuSearchBar } from "@/components/menu/menu-search-bar";
 import { TicketPanel } from "@/components/pos/ticket-panel";
 import { OrderAssistButton } from "@/components/ai/order-dialog";
+import { CustomDishCard } from "@/components/menu/custom-dish-card";
+import { useCustomDishSuggestion } from "@/hooks/use-custom-dish-suggestion";
 import { useMenuData } from "@/hooks/use-menu-data";
 import { useMenuSearch, useOrderedCounts } from "@/hooks/use-menu-search";
 import { useOpenOrder } from "@/hooks/use-open-order";
@@ -64,6 +66,11 @@ export default function PosPage() {
     onScrolledToCategory,
   } = useMenuSearch(items, categories);
   const orderedCounts = useOrderedCounts();
+  const suggestion = useCustomDishSuggestion(query, {
+    categories,
+    items,
+    variations,
+  });
   const { links, refresh: refreshLinks } = useTableLinks();
 
   // Phone layout: the ticket lives in a bottom sheet instead of the sidebar
@@ -207,6 +214,14 @@ export default function PosPage() {
               {hasTarget && (
                 <div className="px-2 pb-2 empty:hidden [&>button]:w-full">
                   <OrderAssistButton />
+                </div>
+              )}
+              {hasTarget && suggestion && (
+                <div className="max-h-[45vh] overflow-y-auto px-2 pb-2">
+                  <CustomDishCard
+                    proposal={suggestion}
+                    onAdded={() => setQuery("")}
+                  />
                 </div>
               )}
             </div>
