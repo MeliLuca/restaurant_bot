@@ -289,7 +289,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
                   {formatMoney(pendingTotal)}
                 </span>
               </button>
-              {/* Not a send: from the menu, "Invia" opens the round for a last
+              {/* Not a send: from the menu, "Rivedi" opens the round for a last
                   look, and the sheet's own button is what sends it — a double
                   confirmation the user asked for (2026-12-07), so a waiter
                   sees every line before the kitchen does. */}
@@ -299,7 +299,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
                 onClick={() => setTicketOpen(true)}
                 className="min-h-14 rounded-xl bg-primary px-6 text-base font-semibold text-primary-foreground disabled:opacity-50"
               >
-                {t("m.sendRound")}
+                {t("m.reviewBtn")}
               </button>
             </div>
           </div>

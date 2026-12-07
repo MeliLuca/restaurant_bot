@@ -26,6 +26,8 @@ export const LONG_PRESS_SLOP_PX = 10;
  * Without `onLongPress` the hook is inert and only passes the click through.
  */
 export function useLongPress(
+  /** The tap. On a link, pass a no-op: the link navigates by itself, and a
+   * long press cancels that navigation (preventDefault on the click). */
   onClick: () => void,
   onLongPress: (() => void) | undefined,
 ) {
@@ -43,13 +45,19 @@ export function useLongPress(
 
   useEffect(() => clear, [clear]);
 
-  if (!onLongPress) return { pressing: false, handlers: { onClick } };
+  if (!onLongPress) {
+    return { pressing: false, handlers: { onClick: () => onClick() } };
+  }
 
   return {
     pressing,
     handlers: {
       onPointerDown: (e: React.PointerEvent) => {
-        if (e.button !== 0) return;
+        // the second finger of a pinch (floor map) is never a long press
+        if (e.button !== 0 || !e.isPrimary) {
+          clear();
+          return;
+        }
         fired.current = false;
         start.current = { x: e.clientX, y: e.clientY };
         setPressing(true);
@@ -75,9 +83,10 @@ export function useLongPress(
       onPointerCancel: clear,
       onPointerLeave: clear,
       onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-      onClick: () => {
+      onClick: (e: React.MouseEvent) => {
         if (fired.current) {
           fired.current = false;
+          e.preventDefault();
           return;
         }
         onClick();

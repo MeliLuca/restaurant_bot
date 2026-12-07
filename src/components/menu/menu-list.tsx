@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import type { Category } from "@/lib/database.types";
 import { menuLabel, menuLabelText, type MenuItemView } from "@/lib/menu-display";
 import { groupByCategory } from "@/lib/menu-search";
-import { useLongPress } from "./use-long-press";
+import { useLongPress } from "@/hooks/use-long-press";
 
 /**
  * The menu, as one continuous scroll with sticky category headers — the shape

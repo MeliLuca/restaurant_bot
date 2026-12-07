@@ -48,7 +48,9 @@ export async function loadQueues(probe: boolean): Promise<PrinterQueue[]> {
   const byPrinter = new Map<string, { printer: Printer; queue: PrinterQueue }>();
   for (const row of data) {
     const printer = row.printer as unknown as Printer | null;
-    if (!printer) continue;
+    // a printer switched off in Settings is not "stopped": its leftovers
+    // stay in the log but never raise the reprint banner
+    if (!printer || !printer.is_active) continue;
     let entry = byPrinter.get(printer.id);
     if (!entry) {
       entry = {

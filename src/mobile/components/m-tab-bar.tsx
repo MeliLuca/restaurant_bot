@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutGrid, MessageCircle, ReceiptText, ShoppingBag } from "lucide-react";
+import {
+  BookOpen,
+  LayoutGrid,
+  MessageCircle,
+  ReceiptText,
+  ShoppingBag,
+} from "lucide-react";
 import { useTakeawayBadge } from "@/hooks/use-takeaway-badge";
 import type { Permission } from "@/lib/auth/permissions";
 import type { TranslationKey } from "@/lib/i18n/dictionaries";
@@ -13,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { mRoutes } from "@/mobile/lib/routes";
 
 /**
- * Four tabs at the very most, and only the ones this role actually works.
+ * Four tabs plus the Menù, and only the ones this role actually works.
  * Order-taking is a flow entered from a table, not a destination — which is
  * what keeps every label full-width and readable. The desktop bottom nav packs
  * eight cells into the same space and truncates them all ("Statis…", "Impos…").
@@ -26,6 +32,9 @@ const TABS: {
   labelKey: TranslationKey;
   icon: typeof LayoutGrid;
   permission?: Permission;
+  /** Drawn as a filled amber pill: the listino is a lookup, not a workspace,
+   * and the user wanted it to stand apart from the other tabs (2026-12-07) */
+  accent?: boolean;
 }[] = [
   { href: mRoutes.tables(), labelKey: "m.tabTables", icon: LayoutGrid },
   { href: mRoutes.bills(), labelKey: "m.tabBills", icon: ReceiptText },
@@ -36,6 +45,7 @@ const TABS: {
     permission: "view_takeaway",
   },
   { href: mRoutes.chat(), labelKey: "m.tabChat", icon: MessageCircle },
+  { href: mRoutes.menu(), labelKey: "m.tabMenu", icon: BookOpen, accent: true },
 ];
 
 /** Focused flows own the whole screen: the tabs would both steal room from
@@ -74,9 +84,31 @@ export function MTabBar() {
 
   return (
     <nav className="flex shrink-0 border-t bg-card pb-[env(safe-area-inset-bottom)]">
-      {visible.map(({ href, labelKey, icon: Icon }) => {
+      {visible.map(({ href, labelKey, icon: Icon, accent }) => {
         const active = pathname.startsWith(href);
         const badge = badgeFor(href);
+        if (accent) {
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className="flex min-h-14 flex-1 items-center justify-center px-1 py-1.5"
+            >
+              <span
+                className={cn(
+                  "flex h-full w-full max-w-24 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-semibold transition-colors",
+                  active
+                    ? "bg-amber-600 text-white"
+                    : "bg-amber-400 text-amber-950",
+                )}
+              >
+                <Icon className="h-5 w-5" />
+                <span>{t(labelKey)}</span>
+              </span>
+            </Link>
+          );
+        }
         return (
           <Link
             key={href}
