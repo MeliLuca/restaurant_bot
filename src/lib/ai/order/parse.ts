@@ -233,7 +233,7 @@ export async function priceDish(
   const min = settings.custom_dish_min_overlap;
   if (input.categoryId) {
     const p = proposeCustomDish(
-      { categoryId: input.categoryId, phrases: input.ingredients ?? [], name: input.name },
+      { categoryIds: [input.categoryId], phrases: input.ingredients ?? [], name: input.name },
       data,
       min,
     );
@@ -246,7 +246,7 @@ export async function priceDish(
     let best: CustomDishProposal | null = null;
     cats.forEach((c) => {
       const p = proposeCustomDish(
-        { categoryId: c.id, phrases, sourceText: text, name: input.name, ...extra },
+        { categoryIds: [c.id], phrases, sourceText: text, name: input.name, ...extra },
         data,
         min,
       );

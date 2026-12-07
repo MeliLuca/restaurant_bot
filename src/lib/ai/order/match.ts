@@ -488,7 +488,7 @@ export function matchItem(ex: ExtractedItem, ctx: MatchContext): MatchResult {
     res.categories.forEach((c) => {
       const p = proposeCustomDish(
         {
-          categoryId: c.id,
+          categoryIds: [c.id],
           phrases: res.kind === "description" ? res.phrases : [],
           removed: senza,
           quantity,
