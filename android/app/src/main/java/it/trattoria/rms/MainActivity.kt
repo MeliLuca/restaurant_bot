@@ -134,13 +134,14 @@ class MainActivity : AppCompatActivity() {
 
     /*
      * Background: qui NON si chiamano né webView.pauseTimers() (ferma JavaScript in tutte le WebView
-     * del processo) né webView.onPause()/onResume(). La documentazione dice che onPause "does not
-     * pause JavaScript", ma sull'emulatore (API 30, WebView 83) con onPause a schermo spento i timer
-     * della pagina si fermano: un setTimeout di 5 min non è mai partito e un setInterval di 10 s si è
-     * bloccato, ripartendo solo al ritorno in primo piano. Senza onPause, a schermo spento, il
-     * setInterval continua e un setTimeout di 4 min chiama TrattoriaAndroid.notify come previsto.
-     * Serve la pagina viva per la connessione realtime della chat, quindi niente onPause: animazioni
-     * e simili si fermano comunque perché la finestra non è visibile.
+     * del processo) né webView.onPause()/onResume() (per documentazione non fermano JS, ma servono
+     * solo ad animazioni e simili, che si fermano comunque con la finestra non visibile).
+     *
+     * Misurato sull'emulatore (API 30, WebView 83) a schermo spento, con KeepAliveService attivo:
+     * con e senza onPause i timer della pagina girano per circa 4 minuti (setInterval di 10 s
+     * regolare, setTimeout di 4 min arrivato e notificato), poi si fermano e ripartono solo al
+     * ritorno in primo piano (setTimeout di 5 min mai partito). È un limite di Chromium per le pagine
+     * nascoste, non di questo codice: i messaggi via WebSocket oltre i ~4 minuti non sono garantiti.
      */
     override fun onResume() {
         super.onResume()
