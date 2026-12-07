@@ -1,9 +1,13 @@
 package it.trattoria.rms
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -21,6 +25,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -41,6 +47,10 @@ import kotlin.math.abs
  *
  * SetupActivity può essere aperta da qui, dal gesto o da AdminPinActivity: per questo il ricaricamento
  * dopo il setup non usa activity result ma confronta Prefs con l'URL caricato in onResume.
+ *
+ * Notifiche: la webapp chiama `TrattoriaAndroid.notify(title, body, path)` per ogni messaggio chat;
+ * qui si mostra la notifica nativa solo se questa activity non è visibile. KeepAliveService tiene
+ * vivo il processo in background.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -57,12 +67,27 @@ class MainActivity : AppCompatActivity() {
     private var probing = false
     private var clearHistoryOnFinish = false
 
+    /** Activity visibile (tra onStart e onStop): se sì, niente notifiche native. Solo main thread. */
+    private var visible = false
+
+    /** Percorso da aprire al prossimo onResume (tocco su una notifica). */
+    private var pendingPath: String? = null
+
+    /** Handler separato da [main]: onPause svuota [main] e non deve perdere le notifiche in arrivo. */
+    private val bridgeHandler = Handler(Looper.getMainLooper())
+
     // ---------------------------------------------------------------- ciclo di vita
 
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        prefs.migrateStartPath(resources.configuration.smallestScreenWidthDp)
+        // DevTools remoto (chrome://inspect) solo nelle build debuggable, mai in release.
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            WebView.setWebContentsDebuggingEnabled(true)
+        }
+        Notifications.ensureChannels(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_main)
         setupImmersive()
@@ -84,12 +109,41 @@ class MainActivity : AppCompatActivity() {
         if (restored != null && restored.size > 0) {
             loadedHome = savedInstanceState.getString(STATE_HOME)
         }
+        if (savedInstanceState == null) pendingPath = pathFrom(intent)
         // Setup e caricamento iniziale avvengono in onResume (stesso percorso del ritorno dal setup).
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pathFrom(intent)?.let { pendingPath = it } // onResume segue subito dopo
+    }
+
+    private fun pathFrom(intent: Intent?): String? =
+        Notifications.safePath(intent?.getStringExtra(Notifications.EXTRA_PATH))
+
+    override fun onStart() {
+        super.onStart()
+        visible = true
+    }
+
+    override fun onStop() {
+        visible = false
+        super.onStop()
+    }
+
+    /*
+     * Background: qui NON si chiamano né webView.pauseTimers() (ferma JavaScript in tutte le WebView
+     * del processo) né webView.onPause()/onResume(). La documentazione dice che onPause "does not
+     * pause JavaScript", ma sull'emulatore (API 30, WebView 83) con onPause a schermo spento i timer
+     * della pagina si fermano: un setTimeout di 5 min non è mai partito e un setInterval di 10 s si è
+     * bloccato, ripartendo solo al ritorno in primo piano. Senza onPause, a schermo spento, il
+     * setInterval continua e un setTimeout di 4 min chiama TrattoriaAndroid.notify come previsto.
+     * Serve la pagina viva per la connessione realtime della chat, quindi niente onPause: animazioni
+     * e simili si fermano comunque perché la finestra non è visibile.
+     */
     override fun onResume() {
         super.onResume()
-        webView.onResume()
         hideSystemBars()
         val home = prefs.homeUrl
         if (home == null) {
@@ -98,7 +152,15 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, SetupActivity::class.java))
             return
         }
-        if (home != loadedHome) {
+        if (prefs.backgroundNotifications) KeepAliveService.start(this) else KeepAliveService.stop(this)
+        requestNotificationPermissionOnce()
+        val path = pendingPath
+        if (path != null) {
+            pendingPath = null
+            loadedHome = home
+            stopRetry()
+            webView.loadUrl(prefs.serverUrl + path)
+        } else if (home != loadedHome) {
             loadedHome = home
             stopRetry()
             clearHistoryOnFinish = true
@@ -109,7 +171,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
-        webView.onPause()
         main.removeCallbacksAndMessages(null)
         probing = false
         super.onPause()
@@ -122,6 +183,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        // Senza WebView il servizio non riceverebbe nulla: niente "ricezione messaggi" falsa.
+        KeepAliveService.stop(this)
+        bridgeHandler.removeCallbacksAndMessages(null)
         main.removeCallbacksAndMessages(null)
         io.shutdownNow()
         webView.destroy()
@@ -173,6 +237,41 @@ class MainActivity : AppCompatActivity() {
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = ShellClient()
         webView.addJavascriptInterface(OfflineBridge(), "RMS")
+        webView.addJavascriptInterface(AndroidBridge(), "TrattoriaAndroid")
+    }
+
+    /** Android 13+: chiede una volta sola il permesso notifiche (sotto API 33 non serve). */
+    private fun requestNotificationPermissionOnce() {
+        if (Build.VERSION.SDK_INT < 33 || prefs.notificationPermissionAsked) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) return
+        prefs.notificationPermissionAsked = true
+        try {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
+        } catch (e: Exception) {
+            // es. bloccato in kiosk: le notifiche restano spente, l'app funziona
+        }
+    }
+
+    /**
+     * `window.TrattoriaAndroid` nella webapp. I metodi arrivano su un thread di Binder: si passa al
+     * main thread prima di leggere l'URL della WebView o lo stato dell'activity.
+     */
+    private inner class AndroidBridge {
+        @JavascriptInterface
+        fun notify(title: String?, body: String?, path: String?) {
+            val t = title.orEmpty()
+            val b = body.orEmpty()
+            bridgeHandler.post {
+                if (isDestroyed) return@post
+                // Solo pagine del nostro server possono generare notifiche.
+                val current = webView.url ?: return@post
+                if (!isServerHost(Uri.parse(current))) return@post
+                if (visible) return@post // l'utente sta già guardando l'app
+                Notifications.showChat(this@MainActivity, t, b, Notifications.safePath(path))
+            }
+        }
     }
 
     private fun versionName(): String = try {
@@ -344,6 +443,7 @@ class MainActivity : AppCompatActivity() {
         private const val HOLD_MS = 3_000L
         private const val STATE_HOME = "loaded_home"
         private const val PROBE_TIMEOUT_MS = 3_000
+        private const val REQ_NOTIF = 42
 
         /** Il server risponde (qualsiasi codice sotto 500)? Da chiamare fuori dal main thread. */
         fun isReachable(url: String): Boolean = try {
