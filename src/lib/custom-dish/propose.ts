@@ -24,6 +24,10 @@ export interface DishData {
   categories: Category[];
   items: MenuItemView[];
   variations: VariationData;
+  /** every dish's own ingredients, variation-enabled or not. Server only: with
+   * it a category without variation dishes still gets a "fuori menù" proposal
+   * and ingredients found only on such dishes resolve. */
+  itemIngredients?: Record<string, VariationOption[]>;
 }
 
 /** Pizze and bruschette list their base among the ingredients (checked in
@@ -48,6 +52,9 @@ function ingredientPool(data: DishData): VariationOption[] {
   };
   data.variations.pantry.forEach(push);
   Object.values(data.variations.byItem).forEach((list) => list.forEach(push));
+  if (data.itemIngredients) {
+    Object.values(data.itemIngredients).forEach((list) => list.forEach(push));
+  }
   return pool;
 }
 
@@ -110,8 +117,9 @@ export function variationFor(
   item: MenuItemView,
   asked: AskedIngredient[],
   data: DishData,
+  ownIngredients?: VariationOption[],
 ): { modifiers: SelectedModifier[]; price: number } {
-  const own = data.variations.byItem[item.id] ?? [];
+  const own = ownIngredients ?? data.variations.byItem[item.id] ?? [];
   const askedIds = new Set(asked.flatMap((a) => (a.ingredientId ? [a.ingredientId] : [])));
   const ownIds = new Set(own.map((i) => i.id));
   const removedIds = own.filter((i) => !askedIds.has(i.id)).map((i) => i.id);
@@ -196,6 +204,51 @@ export function rankCandidates(
   );
 }
 
+/**
+ * Fallback when no dish in scope allows variations: every dish with known
+ * ingredients, by overlap, then the more expensive, then id. Priced like a
+ * variation of the dish's own ingredients, but always fuori menù.
+ */
+function fallbackCandidates(
+  phrases: string[],
+  removed: string[],
+  categoryIds: string[] | null,
+  data: DishData,
+  opts: { bianca?: boolean },
+): Candidate[] {
+  const all = data.itemIngredients;
+  if (!all) return [];
+  const wanted = categoryIds ? new Set(categoryIds) : null;
+  const categories = new Map(data.categories.map((c) => [c.id, c]));
+  const out: Candidate[] = [];
+  for (const item of data.items) {
+    const own = all[item.id];
+    if (!own || own.length === 0) continue;
+    if (wanted && !wanted.has(item.category_id)) continue;
+    const category = categories.get(item.category_id);
+    if (!category) continue;
+    const asked = askedIngredients(phrases, removed, category, data, opts);
+    const { modifiers, price } = variationFor(item, asked, data, own);
+    out.push({
+      item,
+      category,
+      asked,
+      overlap: overlapWith(asked, own.map((i) => i.id)),
+      modifiers,
+      price,
+      lines: modifiers.length,
+      unsatisfiable: 0,
+      drift: Math.abs(toCents(price) - toCents(Number(item.price))),
+    });
+  }
+  return out.sort(
+    (a, b) =>
+      b.overlap - a.overlap ||
+      b.price - a.price ||
+      (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0),
+  );
+}
+
 /** Rows that add up to the price: what each addition is charged after swaps
  * and the taper (addedIngredientsCharges), cent-rounded so they sum exactly */
 function breakdownRows(
@@ -252,9 +305,11 @@ export function proposeCustomDish(
   data: DishData,
   minOverlap: number,
 ): CustomDishProposal | null {
-  const ranked = rankCandidates(input.phrases, input.removed ?? [], input.categoryIds, data, {
-    bianca: input.bianca,
-  });
+  const opts = { bianca: input.bianca };
+  const removed = input.removed ?? [];
+  let ranked = rankCandidates(input.phrases, removed, input.categoryIds, data, opts);
+  const fallback = ranked.length === 0;
+  if (fallback) ranked = fallbackCandidates(input.phrases, removed, input.categoryIds, data, opts);
   if (ranked.length === 0) return null;
   const best = ranked[0];
   const asked = best.asked;
@@ -290,13 +345,13 @@ export function proposeCustomDish(
       ingredientId: a.ingredientId,
       implied: a.implied,
     })),
-    mode: best.unsatisfiable === 0 && best.overlap >= minOverlap ? "variation" : "custom",
+    mode: !fallback && best.unsatisfiable === 0 && best.overlap >= minOverlap ? "variation" : "custom",
     base: {
       menuItemId: best.item.id,
       name: label.title,
       caption: label.ingredients,
       price: Number(best.item.price),
-      allowsVariations: true,
+      allowsVariations: !fallback,
     },
     overlap: round2(best.overlap),
     modifiers: best.modifiers,

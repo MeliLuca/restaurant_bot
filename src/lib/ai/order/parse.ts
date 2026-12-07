@@ -243,16 +243,11 @@ export async function priceDish(
   // the plain form needs no model; anything else is read like an order
   const direct = readDishText(text, data);
   const pick = (cats: { id: string }[], phrases: string[], extra = {}) => {
-    let best: CustomDishProposal | null = null;
-    cats.forEach((c) => {
-      const p = proposeCustomDish(
-        { categoryIds: [c.id], phrases, sourceText: text, name: input.name, ...extra },
-        data,
-        min,
-      );
-      if (p && (!best || p.overlap > best.overlap)) best = p;
-    });
-    return best as CustomDishProposal | null;
+    return proposeCustomDish(
+      { categoryIds: cats.map((c) => c.id), phrases, sourceText: text, name: input.name, ...extra },
+      data,
+      min,
+    );
   };
   if (direct && direct.phrases.length > 0) {
     const p = pick(direct.categories, direct.phrases);

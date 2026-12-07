@@ -19,8 +19,10 @@ const item = (id: string, cat_id: string, name: string, price: number) =>
 function data(
   items: MenuItemView[],
   byItem: Record<string, ReturnType<typeof ing>[]>,
+  itemIngredients?: Record<string, ReturnType<typeof ing>[]>,
 ): DishData {
   return {
+    ...(itemIngredients ? { itemIngredients } : {}),
     categories: [cat("c-pizze", "Pizze"), cat("c-piadine", "Piadine")],
     items,
     variations: {
@@ -147,5 +149,37 @@ describe("rankCandidates / proposeCustomDish", () => {
     expect(at.mode).toBe("variation");
     const above = proposeCustomDish({ categoryIds: ["c-pizze"], phrases: ["burrata"] }, d, o + 0.01)!;
     expect(above.mode).toBe("custom");
+  });
+
+  it("several categories: the global ranking decides, not the best overlap per category", () => {
+    // pizza P overlaps more (0.75) but needs 2 lines; piadina X overlaps 0.5 with 1 line
+    const d = data(
+      [item("p", "c-pizze", "P", 8), item("x", "c-piadine", "X", 7)],
+      { p: [...base, burrata, salame], x: [burrata] },
+    );
+    const phrases = ["burrata", "crudo"];
+    const one = (id: string) =>
+      proposeCustomDish({ categoryIds: [id], phrases }, d, 0.1)!;
+    expect(one("c-pizze").overlap).toBeGreaterThan(one("c-piadine").overlap);
+    const both = proposeCustomDish({ categoryIds: ["c-pizze", "c-piadine"], phrases }, d, 0.1)!;
+    expect(both.base.menuItemId).toBe("x");
+  });
+
+  it("no variation dish in scope: fuori menù from the closest dish when itemIngredients is given", () => {
+    const own = { a: [...base, burrata], b: [...base, salame] };
+    const d = data([item("a", "c-pizze", "A", 8), item("b", "c-pizze", "B", 9)], {}, own);
+    const p = proposeCustomDish({ categoryIds: ["c-pizze"], phrases: ["burrata", "crudo"] }, d, 0.1)!;
+    expect(p.mode).toBe("custom");
+    expect(p.base.menuItemId).toBe("a");
+    expect(p.base.allowsVariations).toBe(false);
+    expect(p.price).toBeGreaterThan(8);
+    expect(p.similar.length).toBe(2);
+  });
+
+  it("same input without itemIngredients: null", () => {
+    const d = data([item("a", "c-pizze", "A", 8)], {});
+    expect(
+      proposeCustomDish({ categoryIds: ["c-pizze"], phrases: ["burrata", "crudo"] }, d, 0.1),
+    ).toBeNull();
   });
 });

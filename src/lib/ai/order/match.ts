@@ -484,22 +484,18 @@ export function matchItem(ex: ExtractedItem, ctx: MatchContext): MatchResult {
   }
 
   if (res.kind === "description") {
-    let best: CustomDishProposal | null = null;
-    res.categories.forEach((c) => {
-      const p = proposeCustomDish(
-        {
-          categoryIds: [c.id],
-          phrases: res.kind === "description" ? res.phrases : [],
-          removed: senza,
-          quantity,
-          sourceText,
-          bianca: res.kind === "description" && res.bianca,
-        },
-        ctx.data,
-        ctx.minOverlap,
-      );
-      if (p && (!best || p.overlap > best.overlap)) best = p;
-    });
+    const best = proposeCustomDish(
+      {
+        categoryIds: res.categories.map((c) => c.id),
+        phrases: res.phrases,
+        removed: senza,
+        quantity,
+        sourceText,
+        bianca: res.bianca,
+      },
+      ctx.data,
+      ctx.minOverlap,
+    );
     if (best) {
       const p: CustomDishProposal = best;
       // the very dish after all ("pizza con tonno e cipolla" = 1208)
