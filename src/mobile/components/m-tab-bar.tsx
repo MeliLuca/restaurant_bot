@@ -78,9 +78,16 @@ export function MTabBar() {
           }
         : null;
 
-  const visible = TABS.filter(
+  const allowed = TABS.filter(
     (tab) => !tab.permission || permissions.includes(tab.permission),
   );
+  // The Menù sits in the middle of whatever tabs this role has (user's
+  // request, 2026-12-07): Tavoli · Conti · Menù · Asporti · Chat, or
+  // Tavoli · Conti · Menù · Chat without take-away.
+  const others = allowed.filter((tab) => !tab.accent);
+  const accent = allowed.filter((tab) => tab.accent);
+  const mid = Math.ceil(others.length / 2);
+  const visible = [...others.slice(0, mid), ...accent, ...others.slice(mid)];
 
   return (
     <nav className="flex shrink-0 border-t bg-card pb-[env(safe-area-inset-bottom)]">
