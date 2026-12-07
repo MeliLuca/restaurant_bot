@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Minus, Plus } from "lucide-react";
 import { formatMoney } from "@/lib/constants";
 import { useT, type TFn } from "@/lib/i18n/use-translation";
 import { cn } from "@/lib/utils";
@@ -25,11 +26,15 @@ import { useLongPress } from "@/hooks/use-long-press";
 /** Rough section heights for content-visibility; the browser corrects them. */
 const ROW_HEIGHT = 68;
 const CARD_HEIGHT = 112;
-const HEADER_HEIGHT = 44;
+const HEADER_HEIGHT = 48;
 /** Mid-breakpoint guess: the grid is 2/3/4 columns depending on width. */
 const GRID_COLUMNS_ESTIMATE = 3;
 /** Frames a category jump will re-aim for before accepting where it landed. */
-const MAX_SCROLL_CORRECTIONS = 10;
+const MAX_SCROLL_CORRECTIONS = 30;
+/** Frames the target must hold still before the jump counts as landed: the
+ * sections it scrolled into view only get their real height a frame or two
+ * after the scroll, so one matching frame is not enough. */
+const STABLE_FRAMES = 3;
 
 export type MenuListVariant = "grid" | "rows";
 
@@ -43,6 +48,10 @@ interface MenuListProps {
   query: string;
   variant: MenuListVariant;
   onAdd: (item: MenuItemView) => void;
+  /** Rows variant: a "−" beside a dish already on the round takes one off,
+   * so a waiter can undo a tap without opening the review sheet. Absent = no
+   * stepper (the read-only menu, the till's grid). */
+  onRemove?: (item: MenuItemView) => void;
   /** Hold on a dish (phone): open it for variations/notes before adding.
    * Absent = no long press at all, a tap is the only gesture (desktop). */
   onLongPress?: (item: MenuItemView) => void;
@@ -62,6 +71,7 @@ export function MenuList({
   query,
   variant,
   onAdd,
+  onRemove,
   onLongPress,
   scrollToCategoryId,
   onScrolledToCategory,
@@ -72,15 +82,29 @@ export function MenuList({
   const scrollRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef(new Map<string, HTMLElement>());
 
-  const sections = useMemo(
-    () => groupByCategory(items, categories),
-    [items, categories],
-  );
-
   const categoryName = useMemo(
     () => new Map(categories.map((c) => [c.id, c.name])),
     [categories],
   );
+
+  // Categories keep the listino's order; the dishes inside each one are
+  // alphabetical by what the row shows (user's request, 2026-12-07) — so a
+  // pizza sorts by its number, not by the topping list under it.
+  const sections = useMemo(() => {
+    const collator = new Intl.Collator("it", {
+      sensitivity: "base",
+      numeric: true,
+    });
+    return groupByCategory(items, categories).map((section) => {
+      const name = section.category.name;
+      const keyed = section.items.map((item) => ({
+        item,
+        key: menuLabel(item, name).title,
+      }));
+      keyed.sort((a, b) => collator.compare(a.key, b.key));
+      return { ...section, items: keyed.map((k) => k.item) };
+    });
+  }, [items, categories]);
 
   // Rows are memoised, so the add handler has to keep a stable identity or
   // every tap would re-render all 1,000 of them.
@@ -92,10 +116,17 @@ export function MenuList({
   const handleLongPress = useCallback((item: MenuItemView) => {
     onLongPressRef.current?.(item);
   }, []);
+  const onRemoveRef = useRef(onRemove);
+  onRemoveRef.current = onRemove;
+  const hasRemove = !!onRemove;
   const lastAdded = useRef<{ id: string; title: string } | null>(null);
   const handleAdd = useCallback((item: MenuItemView, title: string) => {
     lastAdded.current = { id: item.id, title };
     onAddRef.current(item);
+  }, []);
+  const handleRemove = useCallback((item: MenuItemView, title: string) => {
+    lastAdded.current = { id: item.id, title };
+    onRemoveRef.current?.(item);
   }, []);
 
   // Announced once, in one live region — never per row. Keyed off the counts
@@ -105,9 +136,8 @@ export function MenuList({
     const last = lastAdded.current;
     if (!last) return;
     const n = counts.get(last.id) ?? 0;
-    if (n > 0) {
-      setAnnouncement(`${last.title} · ${t("pos.orderedCount", { count: n })}`);
-    }
+    // 0 is announced too: it is what a "−" down to nothing sounds like
+    setAnnouncement(`${last.title} · ${t("pos.orderedCount", { count: n })}`);
   }, [counts, t]);
 
   useEffect(() => {
@@ -123,12 +153,16 @@ export function MenuList({
     // header anywhere but the top is the one thing this button must not do.
     let frame = 0;
     let attempts = 0;
+    let stable = 0;
     const settle = () => {
+      if (attempts++ >= MAX_SCROLL_CORRECTIONS) return;
       const top = section.offsetTop;
-      if (Math.abs(container.scrollTop - top) < 1 || attempts++ >= MAX_SCROLL_CORRECTIONS) {
-        return;
+      if (Math.abs(container.scrollTop - top) < 1) {
+        if (++stable >= STABLE_FRAMES) return;
+      } else {
+        stable = 0;
+        container.scrollTop = top;
       }
-      container.scrollTop = top;
       frame = requestAnimationFrame(settle);
     };
     container.scrollTop = section.offsetTop;
@@ -165,7 +199,9 @@ export function MenuList({
             containIntrinsicSize: `auto ${estimateHeight(section.items.length, variant)}px`,
           }}
         >
-          <h2 className="sticky top-0 z-10 flex items-baseline justify-between gap-3 border-b bg-background px-4 py-2 text-sm font-semibold">
+          {/* text-lg: two points over the dishes' text-base, so the
+              category reads as a heading, not as another dish */}
+          <h2 className="sticky top-0 z-10 flex items-baseline justify-between gap-3 border-b bg-background px-4 py-2 text-lg font-semibold">
             <span className="truncate">{section.category.name}</span>
             <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">
               {t("pos.categoryCount", { count: section.items.length })}
@@ -191,6 +227,7 @@ export function MenuList({
                 count={counts.get(item.id) ?? 0}
                 variant={variant}
                 onAdd={handleAdd}
+                onRemove={hasRemove && !item.is_coperto ? handleRemove : undefined}
                 onLongPress={hasLongPress ? handleLongPress : undefined}
                 t={t}
               />
@@ -216,6 +253,7 @@ interface MenuRowProps {
   count: number;
   variant: MenuListVariant;
   onAdd: (item: MenuItemView, title: string) => void;
+  onRemove?: (item: MenuItemView, title: string) => void;
   onLongPress?: (item: MenuItemView) => void;
   t: TFn;
 }
@@ -231,6 +269,7 @@ const MenuRow = memo(function MenuRow({
   count,
   variant,
   onAdd,
+  onRemove,
   onLongPress,
   t,
 }: MenuRowProps) {
@@ -285,16 +324,47 @@ const MenuRow = memo(function MenuRow({
     );
   }
 
+  // The stepper takes the badge's job once a dish is on the round: the number
+  // on the left, between the "−" and "+" that change it.
+  const stepper = ordered && onRemove;
+
   return (
-    <li>
+    <li className={cn("flex items-stretch", ordered && "bg-muted")}>
+      {stepper && (
+        <div className="flex shrink-0 items-center gap-0.5 pl-2">
+          <button
+            type="button"
+            onClick={() => onRemove(item, label.title)}
+            aria-label={t("m.decreaseItem", { name: label.title })}
+            className="flex h-11 w-10 items-center justify-center rounded-lg border bg-background text-foreground active:bg-accent"
+          >
+            <Minus className="h-5 w-5" />
+          </button>
+          <span
+            key={count}
+            aria-hidden
+            className="min-w-7 text-center text-base font-semibold tabular-nums animate-in zoom-in-50 duration-150"
+          >
+            {count}
+          </span>
+          <button
+            type="button"
+            onClick={() => onAdd(item, label.title)}
+            aria-label={t("m.increaseItem", { name: label.title })}
+            className="flex h-11 w-10 items-center justify-center rounded-lg border bg-background text-foreground active:bg-accent"
+          >
+            <Plus className="h-5 w-5" />
+          </button>
+        </div>
+      )}
       <button
         type="button"
         {...handlers}
         aria-label={ariaLabel}
         className={cn(
           longPressClass,
-          "flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-accent",
-          ordered && "bg-muted",
+          "flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition-colors active:bg-accent",
+          stepper && "pl-3",
         )}
       >
         {pressFill}
@@ -306,7 +376,7 @@ const MenuRow = memo(function MenuRow({
             </span>
           )}
         </span>
-        {ordered && <OrderedBadge count={count} />}
+        {ordered && !stepper && <OrderedBadge count={count} />}
         <span className="shrink-0 text-base font-semibold tabular-nums">
           {formatMoney(item.price)}
         </span>

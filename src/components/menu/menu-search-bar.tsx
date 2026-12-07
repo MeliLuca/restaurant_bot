@@ -20,8 +20,10 @@ interface MenuSearchBarProps {
   onQueryChange: (query: string) => void;
   /** Shown while a query is active, so a wide match reads as a number */
   resultCount: number;
-  /** Opens the category jump; hidden while searching, where it has no job */
-  onBrowse: () => void;
+  /** Opens the category jump; hidden while searching, where it has no job.
+   * Absent on the phone, where the categories are the menu's own landing
+   * page and a second way to reach them is just chrome. */
+  onBrowse?: () => void;
   className?: string;
 }
 
@@ -74,7 +76,7 @@ export function MenuSearchBar({
           )}
         </div>
 
-        {!searching && (
+        {!searching && onBrowse && (
           <button
             type="button"
             onClick={onBrowse}

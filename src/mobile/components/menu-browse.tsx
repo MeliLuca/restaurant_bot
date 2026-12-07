@@ -1,6 +1,7 @@
 "use client";
 
-import { CategoryJump } from "@/components/menu/category-jump";
+import { useEffect } from "react";
+import { CategoryPickList } from "@/components/menu/category-pick-list";
 import { MenuList } from "@/components/menu/menu-list";
 import { MenuSearchBar } from "@/components/menu/menu-search-bar";
 import { useMenuData } from "@/hooks/use-menu-data";
@@ -8,6 +9,7 @@ import { useMenuSearch } from "@/hooks/use-menu-search";
 import { useT } from "@/lib/i18n/use-translation";
 import { useKeyboardInset } from "@/mobile/hooks/use-keyboard-inset";
 import { MHeader } from "./m-header";
+import { MENU_HOME_EVENT } from "./m-tab-bar";
 
 const NO_COUNTS = new Map<string, number>();
 const noop = () => {};
@@ -15,7 +17,7 @@ const noop = () => {};
 /**
  * The listino to look things up in — "what is in the Sfiziosa?", "how much is
  * the IPA?" — away from any table, so nothing here can add to an order. Same
- * list, search and category jump as order taking, minus the cart.
+ * categories landing page, list and search as order taking, minus the cart.
  */
 export function MenuBrowse() {
   const t = useT();
@@ -25,13 +27,18 @@ export function MenuBrowse() {
     setQuery,
     results,
     categoryCounts,
-    jumpOpen,
-    setJumpOpen,
     scrollToCategoryId,
-    jumpTo,
     onScrolledToCategory,
+    showCategories,
+    openCategory,
+    backToCategories,
   } = useMenuSearch(items, categories);
   const keyboardInset = useKeyboardInset();
+
+  useEffect(() => {
+    window.addEventListener(MENU_HOME_EVENT, backToCategories);
+    return () => window.removeEventListener(MENU_HOME_EVENT, backToCategories);
+  }, [backToCategories]);
 
   return (
     <>
@@ -39,12 +46,25 @@ export function MenuBrowse() {
         className="flex min-h-0 flex-1 flex-col"
         style={keyboardInset ? { paddingBottom: keyboardInset } : undefined}
       >
-        <MHeader title={t("m.menuTitle")} />
+        <MHeader
+          title={t("m.menuTitle")}
+          onBack={showCategories ? undefined : backToCategories}
+          backLabel={t("m.backToCategories")}
+        />
         {error && (
           <p className="p-4 text-sm text-destructive">{t("m.loadFailed")}</p>
         )}
         {loading ? (
           <p className="p-4 text-muted-foreground">{t("common.loading")}</p>
+        ) : showCategories ? (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <CategoryPickList
+              categories={categories}
+              counts={categoryCounts}
+              onPick={openCategory}
+              variant="rows"
+            />
+          </div>
         ) : (
           <MenuList
             categories={categories}
@@ -61,17 +81,8 @@ export function MenuBrowse() {
           query={query}
           onQueryChange={setQuery}
           resultCount={results.length}
-          onBrowse={() => setJumpOpen(true)}
         />
       </div>
-      <CategoryJump
-        open={jumpOpen}
-        onOpenChange={setJumpOpen}
-        categories={categories}
-        counts={categoryCounts}
-        onPick={jumpTo}
-        variant="sheet"
-      />
     </>
   );
 }

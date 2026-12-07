@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ReceiptText, TriangleAlert } from "lucide-react";
 import { CoversChip, CoversPrompt } from "@/components/order/covers-prompt";
-import { CategoryJump } from "@/components/menu/category-jump";
+import { CategoryPickList } from "@/components/menu/category-pick-list";
 import { MenuList } from "@/components/menu/menu-list";
 import { MenuSearchBar } from "@/components/menu/menu-search-bar";
 import { updateOrderCovers } from "@/lib/api";
@@ -91,6 +91,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
   const setDraftCovers = useTicketStore((s) => s.setDraftCovers);
   const setCopertoLine = useTicketStore((s) => s.setCopertoLine);
   const addLines = useTicketStore((s) => s.addLines);
+  const setQuantity = useTicketStore((s) => s.setQuantity);
 
   const [ticketOpen, setTicketOpen] = useState(false);
   const [editLine, setEditLine] = useState<TicketLine | null>(null);
@@ -103,11 +104,11 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
     setQuery,
     results,
     categoryCounts,
-    jumpOpen,
-    setJumpOpen,
     scrollToCategoryId,
-    jumpTo,
     onScrolledToCategory,
+    showCategories,
+    openCategory,
+    backToCategories,
   } = useMenuSearch(items, categories);
   const orderedCounts = useOrderedCounts();
   const keyboardInset = useKeyboardInset();
@@ -170,6 +171,18 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
     addItem({ ...item, name: label.title, ingredients: label.ingredients });
   }
 
+  /** "−" next to a dish in the list: one fewer, without opening Rivedi. Takes
+   * it off the plain line a tap would have added to; failing that, off the
+   * most recent line of that dish (one with variations or a note). */
+  function handleRemove(item: MenuItemView) {
+    const ofItem = lines.filter((l) => l.menuItemId === item.id);
+    const plain = ofItem.filter(
+      (l) => l.modifiers.length === 0 && !l.notes?.length && !l.customName,
+    );
+    const line = plain.at(-1) ?? ofItem.at(-1);
+    if (line) setQuantity(line.lineId, line.quantity - 1);
+  }
+
   /** Long press → editor → "Aggiungi". Anything changed makes its own line,
    * never merged into a plain one; nothing changed is just N plain taps. */
   function handleCompose(
@@ -224,6 +237,8 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
                 : (table?.name ?? "…")
           }
           backHref={backHref}
+          onBack={showCategories ? undefined : backToCategories}
+          backLabel={t("m.backToCategories")}
           action={
             takeaway ? (
               <PickupTimeControl
@@ -256,6 +271,15 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
         )}
         {loading ? (
           <p className="p-4 text-muted-foreground">{t("common.loading")}</p>
+        ) : showCategories ? (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <CategoryPickList
+              categories={categories}
+              counts={categoryCounts}
+              onPick={openCategory}
+              variant="rows"
+            />
+          </div>
         ) : (
           <MenuList
             categories={categories}
@@ -264,6 +288,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
             query={query}
             variant="rows"
             onAdd={handleAdd}
+            onRemove={handleRemove}
             onLongPress={setComposeItem}
             scrollToCategoryId={scrollToCategoryId}
             onScrolledToCategory={onScrolledToCategory}
@@ -309,19 +334,9 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
           query={query}
           onQueryChange={setQuery}
           resultCount={results.length}
-          onBrowse={() => setJumpOpen(true)}
           className="pb-[env(safe-area-inset-bottom)]"
         />
       </div>
-
-      <CategoryJump
-        open={jumpOpen}
-        onOpenChange={setJumpOpen}
-        categories={categories}
-        counts={categoryCounts}
-        onPick={jumpTo}
-        variant="sheet"
-      />
 
       {ticketOpen && (
         <TicketLinesSheet

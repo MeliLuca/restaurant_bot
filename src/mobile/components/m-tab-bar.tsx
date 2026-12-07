@@ -48,6 +48,9 @@ const TABS: {
   { href: mRoutes.menu(), labelKey: "m.tabMenu", icon: BookOpen, accent: true },
 ];
 
+/** Fired when the Menù tab is tapped while already open */
+export const MENU_HOME_EVENT = "m:menu-home";
+
 /** Focused flows own the whole screen: the tabs would both steal room from
  *  the cart bar and invite a stray tap that abandons a half-built round. */
 export function isFocusedFlow(pathname: string): boolean {
@@ -99,6 +102,11 @@ export function MTabBar() {
             <Link
               key={href}
               href={href}
+              // already on the Menù, deep in a category: tapping it again goes
+              // back to the categories, like re-tapping a tab does elsewhere
+              onClick={() => {
+                if (active) window.dispatchEvent(new Event(MENU_HOME_EVENT));
+              }}
               aria-current={active ? "page" : undefined}
               className="flex min-h-14 flex-1 items-center justify-center px-1 py-1.5"
             >
