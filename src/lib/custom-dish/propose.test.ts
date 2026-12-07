@@ -32,8 +32,9 @@ describe("rankCandidates / proposeCustomDish", () => {
 
   it("tie on lines and drift: more expensive wins", () => {
     const d = data(
+      // different dishes (same ingredients would be sizes of one dish)
       [item("p", "c-pizze", "P", 7), item("q", "c-pizze", "Q", 9)],
-      { p: [...base, burrata], q: [...base, burrata] },
+      { p: [...base, burrata, salame], q: [...base, burrata, ing("olive", "Olive", 2)] },
     );
     const r = rankCandidates(["burrata", "crudo"], [], ["c-pizze"], d);
     expect(r[0].lines).toBe(r[1].lines);
@@ -152,5 +153,26 @@ describe("rankCandidates / proposeCustomDish", () => {
     expect(
       proposeCustomDish({ categoryIds: ["c-pizze"], phrases: ["burrata", "crudo"] }, d, 0.1),
     ).toBeNull();
+  });
+});
+
+describe("sizes of the same dish", () => {
+  it("same category and ingredients: only the cheapest size is a candidate", () => {
+    const own = [...base, crudo];
+    const d = data(
+      [item("big", "c-pizze", "Crudo — maxi", 12), item("small", "c-pizze", "Crudo — normale", 8)],
+      { big: own, small: own },
+    );
+    const r = rankCandidates(["crudo", "burrata"], [], ["c-pizze"], d);
+    expect(r.map((c) => c.item.id)).toEqual(["small"]);
+  });
+
+  it("different dishes tied are still ranked more expensive first", () => {
+    const d = data(
+      [item("p", "c-pizze", "P", 8), item("q", "c-pizze", "Q", 9)],
+      { p: [...base, salame], q: [...base, salame, burrata] },
+    );
+    // both are kept: different ingredient sets are different dishes
+    expect(rankCandidates(["crudo"], [], ["c-pizze"], d)).toHaveLength(2);
   });
 });

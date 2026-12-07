@@ -5,7 +5,7 @@
 
 import { normalize } from "@/lib/menu-search";
 import type { CustomDishProposal } from "@/lib/ai/contracts/order";
-import { ingredientPool, proposeCustomDish, type DishData } from "./propose";
+import { ingredientPool, proposeCustomDish, sizeWords, type DishData } from "./propose";
 import { mentionedCategories, resolvePhrases, splitPhrases } from "./text";
 
 export function suggestFromQuery(
@@ -38,7 +38,19 @@ export function suggestFromQuery(
     removedText.push(seg.slice(0, at));
     if (m) askedText += `, ${seg.slice(at + m[0].length)}`;
   });
-  const phrases = splitPhrases(dropCategoryWords(askedText));
+  // size words ("maxi", "normale") pick the size of a dish, never an ingredient
+  const sizes = sizeWords(data);
+  const size: string[] = [];
+  const dropSizeWords = (s: string) =>
+    s
+      .split(/\s+/)
+      .filter((tok) => {
+        if (!sizes.has(normalize(tok))) return true;
+        size.push(normalize(tok));
+        return false;
+      })
+      .join(" ");
+  const phrases = splitPhrases(dropSizeWords(dropCategoryWords(askedText)));
   const removed = splitPhrases(dropCategoryWords(removedText.join(",")));
 
   // cheap exit before any ranking: is enough of the text a known ingredient?
@@ -49,7 +61,7 @@ export function suggestFromQuery(
   if (!enough) return null;
 
   const proposal = proposeCustomDish(
-    { categoryIds, phrases, removed, sourceText: text, bianca },
+    { categoryIds, phrases, removed, sourceText: text, bianca, size },
     data,
     minOverlap,
   );

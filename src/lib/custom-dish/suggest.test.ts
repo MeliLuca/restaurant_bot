@@ -56,3 +56,32 @@ describe("suggestFromQuery", () => {
     expect(p.modifiers.some((m) => m.isRemoval && /burrata/i.test(m.name))).toBe(false);
   });
 });
+
+describe("suggestFromQuery: sizes of the same dish", () => {
+  // the real house case: Saporita normale €6.50 and maxi €10, same ingredients
+  const formaggio = { id: "formaggio", name: "Formaggio", price: 1.5 };
+  const peperoni = { id: "peperoni", name: "Peperoni", price: 1.5 };
+  const own = [formaggio, peperoni, crudo];
+  const d = data(
+    [
+      item("sap-n", "c-piadine", "Saporita + salsa rosa — normale", 6.5),
+      item("sap-m", "c-piadine", "Saporita + salsa rosa — maxi", 10),
+    ],
+    { "sap-n": own, "sap-m": own },
+  );
+
+  it("without a size word the smaller size wins", () => {
+    const p = suggestFromQuery("piadina con crudo", d, 0.3)!;
+    expect(p).not.toBeNull();
+    expect(p.base.menuItemId).toBe("sap-n");
+    expect(p.price).toBe(6.5);
+  });
+
+  it("a size word picks that size and is not an unknown ingredient", () => {
+    const p = suggestFromQuery("piadina maxi con crudo", d, 0.3)!;
+    expect(p).not.toBeNull();
+    expect(p.base.menuItemId).toBe("sap-m");
+    expect(p.mode).toBe("variation");
+    expect(p.ingredients.some((x) => !x.ingredientId)).toBe(false);
+  });
+});

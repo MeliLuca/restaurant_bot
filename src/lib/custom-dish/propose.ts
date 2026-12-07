@@ -6,6 +6,8 @@
 // The base dish is chosen among the dishes that allow variations: fewest
 // variation lines first (the kitchen reads few lines), then the price that
 // moves least from the dish's own price (coherent), then the most expensive.
+// Sizes of one dish (same category, same ingredients) count once: the size
+// the text names, else the smallest.
 // Every amount is a menu or pantry price or the result of lib/money.ts.
 
 import type { Category } from "@/lib/database.types";
@@ -128,6 +130,67 @@ export function variationFor(
   return { modifiers, price: unitPriceWithModifiers(Number(item.price), modifiers) };
 }
 
+const nameWords = (name: string) => normalize(name).split(" ").filter(Boolean);
+const sizeKey = (item: MenuItemView, ownIds: string[]) =>
+  `${item.category_id}|${Array.from(new Set(ownIds)).sort().join(",")}`;
+
+/** The dishes of one category with the same ingredients: the sizes of one dish
+ * (e.g. "Saporita — normale" / "Saporita — maxi"), keyed by sizeKey */
+function sizeGroups(data: DishData): MenuItemView[][] {
+  const groups = new Map<string, MenuItemView[]>();
+  for (const item of data.items) {
+    const own = data.variations.byItem[item.id] ?? data.itemIngredients?.[item.id];
+    if (!own || own.length === 0) continue;
+    const key = sizeKey(item, own.map((i) => i.id));
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  return Array.from(groups.values()).filter((g) => g.length > 1);
+}
+
+/** Words that tell the sizes of one dish apart ("maxi", "normale"): in some
+ * names of a size group, not in all of them */
+export function sizeWords(data: DishData): Set<string> {
+  const out = new Set<string>();
+  for (const group of sizeGroups(data)) {
+    const sets = group.map((i) => new Set(nameWords(i.name)));
+    sets.forEach((set) =>
+      set.forEach((w) => {
+        if (!sets.every((s) => s.has(w))) out.add(w);
+      }),
+    );
+  }
+  return out;
+}
+
+/**
+ * Sizes of one dish are one candidate, never a tie the most expensive wins:
+ * the size the text names ("maxi"), else the smallest (cheapest). A bigger
+ * size the guest did not ask for is not a coherent price.
+ */
+function keepOneSize(
+  cands: Candidate[],
+  ownIdsOf: (c: Candidate) => string[],
+  size: string[],
+): Candidate[] {
+  const wanted = new Set(size.map((w) => normalize(w)));
+  const groups = new Map<string, Candidate[]>();
+  cands.forEach((c) => {
+    const key = sizeKey(c.item, ownIdsOf(c));
+    groups.set(key, [...(groups.get(key) ?? []), c]);
+  });
+  const keep = new Set<Candidate>();
+  groups.forEach((group) => {
+    const named = group.filter((c) => nameWords(c.item.name).some((w) => wanted.has(w)));
+    const pool = named.length > 0 ? named : group;
+    const pick = pool.reduce((best, c) => {
+      const d = Number(c.item.price) - Number(best.item.price);
+      return d < 0 || (d === 0 && c.item.id < best.item.id) ? c : best;
+    });
+    keep.add(pick);
+  });
+  return cands.filter((c) => keep.has(c));
+}
+
 export interface Candidate {
   item: MenuItemView;
   category: Category;
@@ -154,7 +217,7 @@ export function rankCandidates(
   removed: string[],
   categoryIds: string[] | null,
   data: DishData,
-  opts: { bianca?: boolean } = {},
+  opts: { bianca?: boolean; size?: string[] } = {},
 ): Candidate[] {
   const wanted = categoryIds ? new Set(categoryIds) : null;
   const categories = new Map(data.categories.map((c) => [c.id, c]));
@@ -195,7 +258,8 @@ export function rankCandidates(
       drift: Math.abs(toCents(price) - toCents(Number(item.price))),
     });
   }
-  return out.sort(
+  const ownIdsOf = (c: Candidate) => data.variations.byItem[c.item.id].map((i) => i.id);
+  return keepOneSize(out, ownIdsOf, opts.size ?? []).sort(
     (a, b) =>
       a.lines - b.lines ||
       a.drift - b.drift ||
@@ -214,7 +278,7 @@ function fallbackCandidates(
   removed: string[],
   categoryIds: string[] | null,
   data: DishData,
-  opts: { bianca?: boolean },
+  opts: { bianca?: boolean; size?: string[] },
 ): Candidate[] {
   const all = data.itemIngredients;
   if (!all) return [];
@@ -241,7 +305,7 @@ function fallbackCandidates(
       drift: Math.abs(toCents(price) - toCents(Number(item.price))),
     });
   }
-  return out.sort(
+  return keepOneSize(out, (c) => all[c.item.id].map((i) => i.id), opts.size ?? []).sort(
     (a, b) =>
       b.overlap - a.overlap ||
       b.price - a.price ||
@@ -301,11 +365,13 @@ export function proposeCustomDish(
     sourceText?: string;
     name?: string;
     bianca?: boolean;
+    /** size words from the text ("maxi"): which size of a dish to build on */
+    size?: string[];
   },
   data: DishData,
   minOverlap: number,
 ): CustomDishProposal | null {
-  const opts = { bianca: input.bianca };
+  const opts = { bianca: input.bianca, size: input.size };
   const removed = input.removed ?? [];
   let ranked = rankCandidates(input.phrases, removed, input.categoryIds, data, opts);
   const fallback = ranked.length === 0;
