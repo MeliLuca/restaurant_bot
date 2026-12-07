@@ -43,7 +43,9 @@ describe("suggestFromQuery", () => {
     const p = suggestFromQuery("pizza bianca burrata crudo", d, 0.3)!;
     expect(p).not.toBeNull();
     expect(p.ingredients.some((x) => !x.ingredientId)).toBe(false);
-    expect(p.name).not.toMatch(/bianca/i);
+    // the kitchen must read it: "bianca" belongs to the dish name, once
+    expect(p.name).toMatch(/^Pizza bianca con /);
+    expect(p.name.match(/bianca/gi)).toHaveLength(1);
     expect(p.modifiers.some((m) => /bianca/i.test(m.name))).toBe(false);
   });
 

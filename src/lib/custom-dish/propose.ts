@@ -329,8 +329,10 @@ export function proposeCustomDish(
   const prices = similar.map((s) => s.price);
 
   const written = asked.filter((a) => !a.implied).map((a) => a.name);
-  const name =
-    input.name?.trim() || `${singularCategory(category.name)} con ${joinList(written)}`;
+  // "bianca" is read as "no pomodoro", never as a word: the free name says
+  // it, or the kitchen would make it rossa
+  const dish = `${singularCategory(category.name)}${input.bianca ? " bianca" : ""}`;
+  const name = input.name?.trim() || `${dish} con ${joinList(written)}`;
 
   return {
     kind: "custom",
