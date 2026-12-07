@@ -23,6 +23,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -95,6 +96,10 @@ class MainActivity : AppCompatActivity() {
         webView = findViewById(R.id.webview)
         configureWebView()
         findViewById<View>(R.id.maintenance_corner).setOnTouchListener(CornerGesture())
+        // Stesso percorso del gesto: in kiosk chiede il PIN, altrimenti apre la configurazione.
+        findViewById<View>(R.id.change_server).setOnClickListener {
+            KioskController.onMaintenanceGesture(this)
+        }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -152,6 +157,8 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, SetupActivity::class.java))
             return
         }
+        findViewById<TextView>(R.id.server_label).text =
+            getString(R.string.server_label, prefs.serverUrl.removePrefix("http://"))
         if (prefs.backgroundNotifications) KeepAliveService.start(this) else KeepAliveService.stop(this)
         requestNotificationPermissionOnce()
         val path = pendingPath

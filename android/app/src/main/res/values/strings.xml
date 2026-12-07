@@ -28,6 +28,10 @@
     <string name="setup_webview_old">WebView di sistema vecchia (v%1$d): alcune schermate potrebbero non funzionare bene. Aggiornala dal Play Store.</string>
     <string name="setup_webview_update">Aggiorna WebView</string>
 
+    <!-- Barra in alto -->
+    <string name="change_server">Cambia server</string>
+    <string name="server_label">Server: %1$s</string>
+
     <!-- Notifiche -->
     <string name="channel_chat">Messaggi chat</string>
     <string name="channel_keepalive">Servizio in background</string>
