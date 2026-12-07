@@ -127,8 +127,11 @@ export interface Candidate {
   overlap: number;
   modifiers: SelectedModifier[];
   price: number;
-  /** variation lines: removals + additions */
+  /** variation lines (removals + additions) plus the unsatisfiable asks */
   lines: number;
+  /** asked ingredients (known) that are neither in the dish nor in the pantry:
+   * no modifier can add them, so they count as a line each for ranking */
+  unsatisfiable: number;
   /** |final − base| in cents */
   drift: number;
 }
@@ -158,6 +161,7 @@ export function rankCandidates(
     }
     return a;
   };
+  const pantryIds = new Set(data.variations.pantry.map((i) => i.id));
   const out: Candidate[] = [];
   for (const item of data.items) {
     if (!(item.id in data.variations.byItem)) continue;
@@ -167,6 +171,10 @@ export function rankCandidates(
     const asked = askedFor(category);
     const ownIds = data.variations.byItem[item.id].map((i) => i.id);
     const { modifiers, price } = variationFor(item, asked, data);
+    const ownSet = new Set(ownIds);
+    const unsatisfiable = asked.filter(
+      (a) => a.ingredientId && !ownSet.has(a.ingredientId) && !pantryIds.has(a.ingredientId),
+    ).length;
     out.push({
       item,
       category,
@@ -174,7 +182,8 @@ export function rankCandidates(
       overlap: overlapWith(asked, ownIds),
       modifiers,
       price,
-      lines: modifiers.length,
+      lines: modifiers.length + unsatisfiable,
+      unsatisfiable,
       drift: Math.abs(toCents(price) - toCents(Number(item.price))),
     });
   }
@@ -281,7 +290,7 @@ export function proposeCustomDish(
       ingredientId: a.ingredientId,
       implied: a.implied,
     })),
-    mode: best.overlap >= minOverlap ? "variation" : "custom",
+    mode: best.unsatisfiable === 0 && best.overlap >= minOverlap ? "variation" : "custom",
     base: {
       menuItemId: best.item.id,
       name: label.title,

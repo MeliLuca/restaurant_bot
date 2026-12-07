@@ -46,14 +46,11 @@ describe("rankCandidates / proposeCustomDish", () => {
   });
 
   it("tie on lines: smaller drift wins", () => {
-    // both need one line (add salame); asked is a pizza: pomodoro mozzarella salame
-    // x (price 8) → +2 = 10 drift 200 ; y (price 9.5) → +2 = 11.5 drift 200 ... use removal-free
-    // make drift differ: z has a free addition? use a different pantry price via asked crudo (2.5)
+    // both need one line; asked burrata+crudo: x adds crudo (2.5), y adds burrata (3)
     const d = data(
       [item("x", "c-pizze", "X", 8), item("y", "c-pizze", "Y", 8)],
       { x: [...base, burrata], y: [...base, crudo] },
     );
-    // asked burrata+crudo: x adds crudo (2.5), y adds burrata (3) → x drift smaller
     const r = rankCandidates(["burrata", "crudo"], [], ["c-pizze"], d);
     expect(r.map((c) => c.lines)).toEqual([1, 1]);
     expect(r[0].drift).toBeLessThan(r[1].drift);
@@ -117,5 +114,38 @@ describe("rankCandidates / proposeCustomDish", () => {
     const d = data([item("a", "c-pizze", "A", 6)], { a: base });
     expect(proposeCustomDish({ categoryIds: ["c-pizze"], phrases: ["xyz"] }, d, 0)).toBeNull();
     expect(proposeCustomDish({ categoryIds: ["c-piadine"], phrases: ["burrata"] }, d, 0)).toBeNull();
+  });
+
+  it("ingredient only in another dish's list counts as a line and forces fuori menù", () => {
+    const tartufo = ing("tartufo", "Tartufo", 0);
+    const d = data(
+      [item("t", "c-pizze", "T", 9), item("u", "c-pizze", "U", 9)],
+      { t: [...base, tartufo], u: base },
+    );
+    const r = rankCandidates(["tartufo"], [], ["c-pizze"], d);
+    expect(r[0].item.id).toBe("t");
+    expect(r[0].unsatisfiable).toBe(0);
+    expect(r[1].unsatisfiable).toBe(1);
+    expect(r[1].lines).toBe(1);
+
+    // tartufo exists only in a piadina, outside the asked category
+    const only = data(
+      [item("u", "c-pizze", "U", 9), item("w", "c-piadine", "W", 5)],
+      { u: base, w: [tartufo] },
+    );
+    const p = proposeCustomDish({ categoryIds: ["c-pizze"], phrases: ["tartufo"] }, only, 0)!;
+    expect(p.mode).toBe("custom");
+    expect(p.price).toBe(9);
+  });
+
+  it("variation at exactly overlap === minOverlap", () => {
+    const d = data([item("a", "c-pizze", "A", 6)], { a: [...base, salame] });
+    const o = rankCandidates(["burrata"], [], ["c-pizze"], d)[0].overlap;
+    expect(o).toBeGreaterThan(0);
+    expect(o).toBeLessThan(1);
+    const at = proposeCustomDish({ categoryIds: ["c-pizze"], phrases: ["burrata"] }, d, o)!;
+    expect(at.mode).toBe("variation");
+    const above = proposeCustomDish({ categoryIds: ["c-pizze"], phrases: ["burrata"] }, d, o + 0.01)!;
+    expect(above.mode).toBe("custom");
   });
 });
