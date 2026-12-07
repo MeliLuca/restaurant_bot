@@ -59,12 +59,8 @@ export async function POST(request: Request) {
       ctx.meta,
       "PARZIALE",
     );
-    if (!payload) {
-      return NextResponse.json(
-        { error: "No active CASSA printer configured" },
-        { status: 409 },
-      );
-    }
+    // no active CASSA printer (switched off on purpose): nothing to print
+    if (!payload) return NextResponse.json({ jobs: [], noPrinter: true });
     const jobs = await dispatchPayloads(ctx.order.id, [payload], "conto");
     return NextResponse.json({ jobs });
   } catch (e) {

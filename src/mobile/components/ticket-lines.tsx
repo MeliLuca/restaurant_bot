@@ -49,7 +49,7 @@ export function TicketLinesSheet({
         >
           <X className="h-6 w-6" />
         </button>
-        <h2 className="flex-1 text-lg font-semibold">{t("pos.viewTicket")}</h2>
+        <h2 className="flex-1 text-lg font-semibold">{t("m.reviewRound")}</h2>
       </header>
 
       <ul className="min-h-0 flex-1 divide-y overflow-y-auto">

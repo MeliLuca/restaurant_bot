@@ -54,7 +54,11 @@ export function sampleTicket(opts: {
     meta,
     company: opts.company,
     variant: opts.variant ?? "CONTO",
-    lines: SAMPLE_LINES,
+    // the conto prints variations only — kitchen notes stay on the comanda
+    lines: SAMPLE_LINES.map((l) => ({
+      ...l,
+      modifiers: l.modifiers.filter((m) => /^[+-] /.test(m)),
+    })),
     subtotal,
     taxRate,
     tax,

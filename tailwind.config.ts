@@ -66,6 +66,17 @@ const config: Config = {
   			lg: 'var(--radius)',
   			md: 'calc(var(--radius) - 2px)',
   			sm: 'calc(var(--radius) - 4px)'
+  		},
+  		// phone menu long press: waits 120ms (a tap or a scroll never shows
+  		// it), then fills the row so it is full exactly at the 500ms trigger
+  		keyframes: {
+  			'long-press-fill': {
+  				from: { transform: 'scaleX(0)' },
+  				to: { transform: 'scaleX(1)' }
+  			}
+  		},
+  		animation: {
+  			'long-press-fill': 'long-press-fill 380ms linear 120ms both'
   		}
   	}
   },

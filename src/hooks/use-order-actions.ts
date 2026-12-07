@@ -303,7 +303,10 @@ export function useOrderActions({
         printPreReceipt(openOrder.order.id),
       ]);
       warnOnPrintFailure(jobs);
-      if (jobs.status === "fulfilled" && jobs.value.every((j) => j.ok)) {
+      if (jobs.status === "fulfilled" && jobs.value.length === 0) {
+        // every CASSA printer is switched off in Settings
+        toast.info(t("pos.noActiveCassa"));
+      } else if (jobs.status === "fulfilled" && jobs.value.every((j) => j.ok)) {
         toast.success(t("pos.preReceiptPrinted"));
       }
     } finally {

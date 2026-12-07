@@ -45,6 +45,20 @@ export function useMenuSearch(items: MenuItemView[], categories: Category[]) {
     [],
   );
 
+  // Phone only: the menu lands on its categories, and the dish list opens on
+  // the one picked. A query always shows the list (results keep their
+  // section headers); clearing it from the landing page goes back there.
+  const [listOpen, setListOpen] = useState(false);
+  const showCategories = !listOpen && deferredQuery.trim().length === 0;
+  const openCategory = useCallback((categoryId: string) => {
+    setListOpen(true);
+    setScrollToCategoryId(categoryId);
+  }, []);
+  const backToCategories = useCallback(() => {
+    setListOpen(false);
+    setQuery("");
+  }, []);
+
   return {
     query,
     setQuery,
@@ -55,6 +69,9 @@ export function useMenuSearch(items: MenuItemView[], categories: Category[]) {
     scrollToCategoryId,
     jumpTo: setScrollToCategoryId,
     onScrolledToCategory,
+    showCategories,
+    openCategory,
+    backToCategories,
   };
 }
 

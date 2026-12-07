@@ -34,11 +34,17 @@ export async function POST(request: Request) {
       ctx.meta,
       preconto ? "PRECONTO" : "CONTO",
     );
+    // No active CASSA printer (switched off in Impostazioni → Stampanti, e.g.
+    // while it is unplugged): nothing to print, and that is not an error —
+    // checkout must stay quiet. The pre-conto is still stamped below.
     if (!payload) {
-      return NextResponse.json(
-        { error: "No active CASSA printer configured" },
-        { status: 409 },
-      );
+      if (preconto) {
+        await getSupabase()
+          .from("orders")
+          .update({ preconto_at: new Date().toISOString() })
+          .eq("id", ctx.order.id);
+      }
+      return NextResponse.json({ jobs: [], noPrinter: true });
     }
     if (preconto) {
       // best effort: a missed stamp must never cost the customer their bill

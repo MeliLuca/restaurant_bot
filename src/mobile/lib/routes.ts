@@ -31,5 +31,7 @@ export const mRoutes = {
   hostStand: (tab: HostStandTab = "find") =>
     `${MOBILE_ROOT}/sala` + (tab === "find" ? "" : `?tab=${tab}`),
   chat: () => `${MOBILE_ROOT}/chat`,
+  /** The listino, read-only */
+  menu: () => `${MOBILE_ROOT}/menu`,
   thread: (conversationId: string) => `${MOBILE_ROOT}/chat/${conversationId}`,
 };

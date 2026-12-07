@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { Link2, Maximize, Minus, Plus, RotateCw } from "lucide-react";
+import { useLongPress } from "@/hooks/use-long-press";
 import { Button } from "@/components/ui/button";
 import type {
   FloorMap,
@@ -88,6 +89,8 @@ interface FloorMapViewProps {
   /** Tables filtered out by search/status/tags: drawn faded, not clickable */
   dimmed: Set<string>;
   onSelect: (table: RestaurantTable) => void;
+  /** Phone: hold a table for its actions sheet. Absent = taps only. */
+  onLongPress?: (table: RestaurantTable) => void;
   /** Extra controls shown left of the zoom buttons (e.g. room picker) */
   toolbar?: ReactNode;
   /** Table outlined as selected (Settings → Mappe sala) */
@@ -111,6 +114,7 @@ export function FloorMapView({
   linkedByTable,
   dimmed,
   onSelect,
+  onLongPress,
   toolbar,
   selectedId = null,
   neutral = false,
@@ -276,6 +280,7 @@ export function FloorMapView({
                   selected={tb.id === selectedId}
                   viewRotation={rotation}
                   onSelect={onSelect}
+                  onLongPress={onLongPress}
                   neutral={neutral}
                   mark={marks?.get(tb.id)}
                   paidOnline={paidOnline?.has(tb.id) ?? false}
@@ -409,6 +414,8 @@ interface MapTableProps {
   /** How far the whole map is turned: labels counter-rotate to stay upright */
   viewRotation?: number;
   onSelect: (table: RestaurantTable) => void;
+  /** Phone: hold a table for its actions sheet. Absent = taps only. */
+  onLongPress?: (table: RestaurantTable) => void;
   neutral?: boolean;
   mark?: TableMark;
   paidOnline?: boolean;
@@ -422,6 +429,7 @@ function MapTable({
   selected = false,
   viewRotation = 0,
   onSelect,
+  onLongPress,
   neutral = false,
   mark,
   paidOnline = false,
@@ -453,6 +461,10 @@ function MapTable({
     setPathCenter({ x: sx / n, y: sy / n });
   }, [table.path]);
 
+  const longPress = useLongPress(
+    () => onSelect(table),
+    onLongPress ? () => onLongPress(table) : undefined,
+  );
   const status = STATUS_CONFIG[displayStatus(table.status, splits.length > 0)];
   const shapeClass = cn(
     "table-shape transition-colors",
@@ -492,10 +504,11 @@ function MapTable({
         rotate ? `rotate(${rotate} ${x + w / 2} ${y + h / 2})` : undefined
       }
       className={cn(
-        "group cursor-pointer outline-none [&:focus-visible_.table-shape]:stroke-[3.5px]",
+        "group cursor-pointer select-none outline-none [-webkit-touch-callout:none] [&:focus-visible_.table-shape]:stroke-[3.5px]",
+        longPress.pressing && "opacity-60",
         dimmed && "pointer-events-none opacity-20",
       )}
-      onClick={() => onSelect(table)}
+      {...longPress.handlers}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ReceiptText, TriangleAlert } from "lucide-react";
 import { CoversChip, CoversPrompt } from "@/components/order/covers-prompt";
-import { CategoryJump } from "@/components/menu/category-jump";
+import { CategoryPickList } from "@/components/menu/category-pick-list";
 import { MenuList } from "@/components/menu/menu-list";
 import { MenuSearchBar } from "@/components/menu/menu-search-bar";
 import { updateOrderCovers } from "@/lib/api";
@@ -23,6 +23,7 @@ import { usePermission } from "@/stores/auth-store";
 import {
   lineUnitPrice,
   useTicketStore,
+  type SelectedModifier,
   type TicketLine,
 } from "@/stores/ticket-store";
 import { mRoutes } from "@/mobile/lib/routes";
@@ -91,9 +92,13 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
   const setLinePrice = useTicketStore((s) => s.setLinePrice);
   const setDraftCovers = useTicketStore((s) => s.setDraftCovers);
   const setCopertoLine = useTicketStore((s) => s.setCopertoLine);
+  const addLines = useTicketStore((s) => s.addLines);
+  const setQuantity = useTicketStore((s) => s.setQuantity);
 
   const [ticketOpen, setTicketOpen] = useState(false);
   const [editLine, setEditLine] = useState<TicketLine | null>(null);
+  // long press on a dish: the editor opens before the line exists
+  const [composeItem, setComposeItem] = useState<MenuItemView | null>(null);
   const [coversOpen, setCoversOpen] = useState(false);
 
   const {
@@ -101,11 +106,11 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
     setQuery,
     results,
     categoryCounts,
-    jumpOpen,
-    setJumpOpen,
     scrollToCategoryId,
-    jumpTo,
     onScrolledToCategory,
+    showCategories,
+    openCategory,
+    backToCategories,
   } = useMenuSearch(items, categories);
   const orderedCounts = useOrderedCounts();
   const suggestion = useCustomDishSuggestion(query, {
@@ -125,12 +130,9 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
   // have no ingredients of its own (chips, a dessert) — it offers nothing to
   // remove but the whole pantry to add.
   const hasVariations = (menuItemId: string) => menuItemId in variations.byItem;
-  // Same rule as the POS: the editor is offered when the user can change
-  // something here — ingredients, notes, the price.
-  const canEditLine = (menuItemId: string) =>
-    hasVariations(menuItemId) ||
-    variations.quickNotes.length > 0 ||
-    canOverridePrice;
+  // Every line has something to change on the phone: the custom note is
+  // offered on every dish, whatever its variations and the user's permissions.
+  const canEditLine = () => true;
 
   if (!canTakeOrders) {
     return (
@@ -176,6 +178,46 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
     addItem({ ...item, name: label.title, ingredients: label.ingredients });
   }
 
+  /** "−" next to a dish in the list: one fewer, without opening Rivedi. Takes
+   * it off the plain line a tap would have added to; failing that, off the
+   * most recent line of that dish (one with variations or a note). */
+  function handleRemove(item: MenuItemView) {
+    const ofItem = lines.filter((l) => l.menuItemId === item.id);
+    const plain = ofItem.filter(
+      (l) => l.modifiers.length === 0 && !l.notes?.length && !l.customName,
+    );
+    const line = plain.at(-1) ?? ofItem.at(-1);
+    if (line) setQuantity(line.lineId, line.quantity - 1);
+  }
+
+  /** Long press → editor → "Aggiungi". Anything changed makes its own line,
+   * never merged into a plain one; nothing changed is just N plain taps. */
+  function handleCompose(
+    item: MenuItemView,
+    modifiers: SelectedModifier[],
+    basePrice: number | null,
+    notes: string[],
+    quantity: number,
+  ) {
+    if (modifiers.length === 0 && notes.length === 0 && basePrice === null) {
+      for (let i = 0; i < quantity; i++) handleAdd(item);
+      return;
+    }
+    const label = labelOf(item);
+    addLines([
+      {
+        menuItemId: item.id,
+        name: label.title,
+        ingredients: label.ingredients ?? null,
+        unitPrice: basePrice ?? item.price,
+        quantity,
+        modifiers,
+        notes,
+        ...(basePrice !== null ? { priceOverridden: true } : {}),
+      },
+    ]);
+  }
+
   async function handleSend() {
     const ok = await send();
     if (ok) {
@@ -202,6 +244,8 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
                 : (table?.name ?? "…")
           }
           backHref={backHref}
+          onBack={showCategories ? undefined : backToCategories}
+          backLabel={t("m.backToCategories")}
           action={
             takeaway ? (
               <PickupTimeControl
@@ -234,6 +278,15 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
         )}
         {loading ? (
           <p className="p-4 text-muted-foreground">{t("common.loading")}</p>
+        ) : showCategories ? (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <CategoryPickList
+              categories={categories}
+              counts={categoryCounts}
+              onPick={openCategory}
+              variant="rows"
+            />
+          </div>
         ) : (
           <>
             {suggestion && canTakeOrders && (
@@ -251,6 +304,8 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
               query={query}
               variant="rows"
               onAdd={handleAdd}
+              onRemove={handleRemove}
+              onLongPress={setComposeItem}
               scrollToCategoryId={scrollToCategoryId}
               onScrolledToCategory={onScrolledToCategory}
             />
@@ -276,13 +331,17 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
                   {formatMoney(pendingTotal)}
                 </span>
               </button>
+              {/* Not a send: from the menu, "Rivedi" opens the round for a last
+                  look, and the sheet's own button is what sends it — a double
+                  confirmation the user asked for (2026-12-07), so a waiter
+                  sees every line before the kitchen does. */}
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void handleSend()}
+                onClick={() => setTicketOpen(true)}
                 className="min-h-14 rounded-xl bg-primary px-6 text-base font-semibold text-primary-foreground disabled:opacity-50"
               >
-                {t("m.sendRound")}
+                {t("m.reviewBtn")}
               </button>
             </div>
           </div>
@@ -292,19 +351,9 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
           query={query}
           onQueryChange={setQuery}
           resultCount={results.length}
-          onBrowse={() => setJumpOpen(true)}
           className="pb-[env(safe-area-inset-bottom)]"
         />
       </div>
-
-      <CategoryJump
-        open={jumpOpen}
-        onOpenChange={setJumpOpen}
-        categories={categories}
-        counts={categoryCounts}
-        onPick={jumpTo}
-        variant="sheet"
-      />
 
       {ticketOpen && (
         <TicketLinesSheet
@@ -352,6 +401,23 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
             setLineModifiers(editLine.lineId, mods, notes);
             if (basePrice !== null) setLinePrice(editLine.lineId, basePrice);
           }}
+        />
+      )}
+
+      {composeItem && (
+        <VariationScreen
+          mode="add"
+          itemName={labelOf(composeItem).title}
+          basePrice={composeItem.price}
+          dishIngredients={variations.byItem[composeItem.id] ?? []}
+          pantry={variations.pantry}
+          variationsAllowed={hasVariations(composeItem.id)}
+          canEditPrice={canOverridePrice}
+          quickNotes={variations.quickNotes}
+          onClose={() => setComposeItem(null)}
+          onConfirm={(mods, basePrice, notes, quantity) =>
+            handleCompose(composeItem, mods, basePrice, notes, quantity)
+          }
         />
       )}
     </>

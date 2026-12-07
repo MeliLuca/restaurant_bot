@@ -251,6 +251,8 @@ export const useTicketStore = create<TicketState>((set) => ({
           l.menuItemId === item.id &&
           !l.notes?.length &&
           !l.customName &&
+          // a hand-priced line is its own: the next tap is at list price
+          !l.priceOverridden &&
           sameModifiers(l.modifiers, modifiers),
       );
       if (existing) {

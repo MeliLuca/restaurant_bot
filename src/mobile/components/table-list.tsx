@@ -33,7 +33,10 @@ import { cn } from "@/lib/utils";
 import { usePermission } from "@/stores/auth-store";
 import { useSmartFloor } from "@/stores/smart-floor-store";
 import { mRoutes } from "@/mobile/lib/routes";
+import { useLongPress } from "@/hooks/use-long-press";
+import type { RestaurantTable } from "@/lib/database.types";
 import { MHeader, DesktopSwitch } from "./m-header";
+import { TableActionsSheet } from "./table-actions-sheet";
 
 /**
  * The floor, phone-shaped.
@@ -45,7 +48,11 @@ import { MHeader, DesktopSwitch } from "./m-header";
 export function TableList() {
   const t = useT();
   const router = useRouter();
-  const { tables, reservations, openOrders, links, maps, loading, error } = useFloorData();
+  const { tables, reservations, openOrders, links, maps, loading, error, refresh } =
+    useFloorData();
+  /** Long press on a table: its actions sheet */
+  const [actionsFor, setActionsFor] = useState<string | null>(null);
+  const actionsTable = tables.find((tb) => tb.id === actionsFor) ?? null;
   // The door ("Accoglienza") is one tap away: today's arrivals for whoever
   // handles bookings, plus walk-ins and the waitlist with Gestione Sala Smart
   const { enabled: smartFloor } = useSmartFloor();
@@ -188,6 +195,7 @@ export function TableList() {
           loading={loading}
           error={error}
           onOpen={(id) => router.push(mRoutes.table(id))}
+          onLongPress={setActionsFor}
         />
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -207,13 +215,11 @@ export function TableList() {
             const status =
               STATUS_CONFIG[displayStatus(table.status, (open?.splits ?? 0) > 0)];
             return (
-              <Link
+              <TableCard
                 key={table.id}
-                href={mRoutes.table(table.id)}
-                className={cn(
-                  "relative flex min-h-[104px] flex-col items-center justify-center gap-1 rounded-xl border-2 p-3 transition-colors",
-                  status.card,
-                )}
+                table={table}
+                onLongPress={setActionsFor}
+                className={status.card}
               >
                 {linked && (
                   <span
@@ -248,13 +254,64 @@ export function TableList() {
                   </span>
                 )}
                 {paidOnline.has(table.id) && <PaidOnlineBadge />}
-              </Link>
+              </TableCard>
               );
             })}
           </div>
         </div>
       )}
+
+      {actionsTable && (
+        <TableActionsSheet
+          table={actionsTable}
+          orders={openOrders.filter(
+            (o) => o.table_id === actionsTable.id && o.order_type === "dine_in",
+          )}
+          tables={tables}
+          links={links}
+          onClose={() => setActionsFor(null)}
+          onChanged={refresh}
+        />
+      )}
     </>
+  );
+}
+
+/** A grid card: a tap opens the table, a long press its actions sheet. */
+function TableCard({
+  table,
+  onLongPress,
+  className,
+  children,
+}: {
+  table: RestaurantTable;
+  onLongPress: (tableId: string) => void;
+  className: string;
+  children: React.ReactNode;
+}) {
+  // the Link navigates by itself; the hook only swallows the click after a
+  // long press
+  const { pressing, handlers } = useLongPress(
+    () => {},
+    () => onLongPress(table.id),
+  );
+  return (
+    <Link
+      href={mRoutes.table(table.id)}
+      {...handlers}
+      className={cn(
+        "relative flex min-h-[104px] select-none flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-2 p-3 transition-colors [-webkit-touch-callout:none]",
+        className,
+      )}
+    >
+      {pressing && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 origin-left animate-long-press-fill bg-primary/15"
+        />
+      )}
+      {children}
+    </Link>
   );
 }
 
@@ -277,6 +334,7 @@ function MapPane({
   loading,
   error,
   onOpen,
+  onLongPress,
 }: {
   maps: FloorMap[];
   activeMapId: string;
@@ -291,6 +349,7 @@ function MapPane({
   loading: boolean;
   error: string | null;
   onOpen: (tableId: string) => void;
+  onLongPress: (tableId: string) => void;
 }) {
   const t = useT();
   const map = maps.find((m) => m.id === activeMapId)!;
@@ -321,6 +380,7 @@ function MapPane({
         linkedByTable={linkedByTable}
         dimmed={new Set(onMap.filter((tb) => !visibleIds.has(tb.id)).map((tb) => tb.id))}
         onSelect={(tb) => onOpen(tb.id)}
+        onLongPress={(tb) => onLongPress(tb.id)}
         marks={layer.marks}
         paidOnline={paidOnline}
         underlay={layer.underlay}
