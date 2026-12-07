@@ -3,7 +3,7 @@
 // The "su misura" card above the menu search results: the dish the waiter
 // described, as a variation of a menu dish or an off-menu line, with its price.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,7 @@ export function CustomDishCard({
   const t = useT();
   const canTakeOrders = usePermission("take_orders");
   const [busy, setBusy] = useState(false);
+  const adding = useRef(false);
   if (!canTakeOrders) return null;
 
   // a base that takes no variations can only go off menu
@@ -42,8 +43,11 @@ export function CustomDishCard({
   };
   const price = draftUnitPrice(draft);
   const offMenu = mode === "custom";
+  const unknownWords = proposal.ingredients.filter((i) => !i.ingredientId).map((i) => i.name);
 
   async function add() {
+    if (adding.current) return;
+    adding.current = true;
     setBusy(true);
     try {
       const placeholders: Record<string, string> = {};
@@ -65,6 +69,7 @@ export function CustomDishCard({
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     } finally {
+      adding.current = false;
       setBusy(false);
     }
   }
@@ -95,12 +100,17 @@ export function CustomDishCard({
           {formatMoney(price)}
         </div>
       </div>
-      {!offMenu && proposal.modifiers.length > 0 && (
+      {!offMenu && (proposal.modifiers.length > 0 || unknownWords.length > 0) && (
         <ul className="mt-1 space-y-0.5 text-sm">
           {proposal.modifiers.map((m) => (
             <li key={`${m.isRemoval ? "-" : "+"}${m.ingredientId}`} className="break-words">
               {m.isRemoval ? "− " : "+ "}
               {m.name}
+            </li>
+          ))}
+          {unknownWords.map((w) => (
+            <li key={`note-${w}`} className="break-words text-muted-foreground">
+              + {w} ({t("customDish.note")})
             </li>
           ))}
         </ul>

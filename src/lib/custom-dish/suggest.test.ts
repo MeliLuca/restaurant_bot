@@ -38,4 +38,19 @@ describe("suggestFromQuery", () => {
   it("empty query is null", () => {
     expect(suggestFromQuery("  ", d, 0.3)).toBeNull();
   });
+
+  it("bianca is a flag, not an unknown ingredient", () => {
+    const p = suggestFromQuery("pizza bianca burrata crudo", d, 0.3)!;
+    expect(p).not.toBeNull();
+    expect(p.ingredients.some((x) => !x.ingredientId)).toBe(false);
+    expect(p.name).not.toMatch(/bianca/i);
+    expect(p.modifiers.some((m) => /bianca/i.test(m.name))).toBe(false);
+  });
+
+  it("a senza segment ends at con: what follows is asked again", () => {
+    const p = suggestFromQuery("pizza crudo senza pomodoro con burrata", d, 0.3)!;
+    expect(p).not.toBeNull();
+    expect(p.modifiers.some((m) => m.isRemoval && /pomodoro/i.test(m.name))).toBe(true);
+    expect(p.modifiers.some((m) => m.isRemoval && /burrata/i.test(m.name))).toBe(false);
+  });
 });

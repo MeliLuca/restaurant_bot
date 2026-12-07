@@ -25,10 +25,21 @@ export function suggestFromQuery(
       .filter((tok) => !categoryWords.has(normalize(tok)))
       .join(" ");
 
-  const [before, ...after] = text.split(/\bsenza\b/i);
-  const phrases = splitPhrases(dropCategoryWords(before));
-  const removed = splitPhrases(dropCategoryWords(after.join(",")));
-  const bianca = /\bbianca\b/i.test(text);
+  // "bianca" is a flag, not an ingredient (as in the AI matcher)
+  const bianca = /\bbianc[ah]e?\b/i.test(text);
+  const clean = text.replace(/\bbianc[ah]e?\b/gi, " ");
+  // a "senza" segment ends at con/col/with/+/comma: what follows is asked again
+  const [first, ...segments] = clean.split(/\bsenza\b/i);
+  let askedText = first;
+  const removedText: string[] = [];
+  segments.forEach((seg) => {
+    const m = seg.match(/\s+(?:con|col|with)\s+|[+,]/i);
+    const at = m?.index ?? seg.length;
+    removedText.push(seg.slice(0, at));
+    if (m) askedText += `, ${seg.slice(at + m[0].length)}`;
+  });
+  const phrases = splitPhrases(dropCategoryWords(askedText));
+  const removed = splitPhrases(dropCategoryWords(removedText.join(",")));
 
   // cheap exit before any ranking: is enough of the text a known ingredient?
   const pool = ingredientPool(data);

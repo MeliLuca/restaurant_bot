@@ -236,7 +236,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
           <p className="p-4 text-muted-foreground">{t("common.loading")}</p>
         ) : (
           <>
-            {suggestion && (
+            {suggestion && canTakeOrders && (
               <div className="max-h-[45%] shrink-0 overflow-y-auto border-b p-2">
                 <CustomDishCard
                   proposal={suggestion}

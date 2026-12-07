@@ -484,6 +484,24 @@ export function matchItem(ex: ExtractedItem, ctx: MatchContext): MatchResult {
   }
 
   if (res.kind === "description") {
+    // a category that mixes dishes with and without variations never reaches
+    // the fallback: an existing dish written by its ingredients is still it
+    const sameDish = res.categories.flatMap((c) => {
+      const asked = askedIngredients(res.phrases, senza, c, ctx.data, { bianca: res.bianca });
+      if (asked.some((a) => !a.ingredientId)) return [];
+      return ctx.data.items
+        .filter((i) => i.category_id === c.id && ctx.data.itemIngredients[i.id])
+        .filter((i) => overlapWith(asked, ctx.data.itemIngredients[i.id].map((x) => x.id)) >= 0.999)
+        .map((i) => ({ item: i, category: c }));
+    });
+    if (sameDish.length > 0) {
+      const { item, category } = sameDish[0];
+      const choice = buildChoice(item, category, { note: ex.note }, ctx.data);
+      return {
+        kind: "menu",
+        line: { kind: "menu", sourceText, quantity, confidence: choice.flagged ? "low" : "high", alternatives: [], ...strip(choice) },
+      };
+    }
     const best = proposeCustomDish(
       {
         categoryIds: res.categories.map((c) => c.id),
