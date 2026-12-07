@@ -9,6 +9,12 @@
       "autoPort": true
     },
     {
+      "name": "tavola",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "-w", "tavola"],
+      "port": 3100
+    },
+    {
       "name": "serve",
       "runtimeExecutable": "npx",
       "runtimeArgs": ["next", "start", "-H", "0.0.0.0", "-p", "3000"],
