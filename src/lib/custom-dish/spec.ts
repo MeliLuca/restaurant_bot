@@ -30,6 +30,10 @@ export interface CustomSpec {
   overlap: number;
   /** the suggester's price per unit — reference only; revenue is unit_price */
   proposedPrice: number;
+  /** set only on the shares of a line divided into fractions: how many dishes
+   * one unit of this row stands for (a 2× line divided by 2 → 1 per share).
+   * fraction_of alone can't tell, since it is per row, not per dish. */
+  dishesPerUnit?: number;
 }
 
 export function buildCustomSpec(
@@ -59,4 +63,25 @@ export function buildCustomSpec(
     overlap: p.overlap,
     proposedPrice: p.price,
   };
+}
+
+/** How many dishes an order row holding this snapshot stands for */
+export function dishesOf(
+  spec: CustomSpec,
+  quantity: number,
+  fractionOf: number | null,
+): number {
+  return quantity * (spec.dishesPerUnit ?? 1 / (fractionOf ?? 1));
+}
+
+/** The snapshot for each of `parts` one-unit shares of a row being divided
+ * (splitItemIntoFractions): the request stays as it was, only the dishes
+ * each share stands for are recorded. */
+export function splitShare(
+  spec: CustomSpec,
+  quantity: number,
+  fractionOf: number | null,
+  parts: number,
+): CustomSpec {
+  return { ...spec, dishesPerUnit: dishesOf(spec, quantity, fractionOf) / parts };
 }

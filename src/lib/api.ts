@@ -43,6 +43,7 @@ import type {
 import type { MenuItemView } from "@/lib/menu-display";
 import type { HoldReason } from "@/lib/printing/dispatch";
 import type { PrinterQueue, ReprintResult } from "@/lib/printing/queue";
+import { splitShare } from "@/lib/custom-dish/spec";
 
 export async function fetchTables(): Promise<RestaurantTable[]> {
   const { data, error } = await getSupabase()
@@ -1170,7 +1171,9 @@ export async function splitItemIntoFractions(
       fraction_of: parts,
       // a "Fuori menù" share keeps its name, and a su misura one its request
       custom_name: item.custom_name,
-      custom_spec: item.custom_spec,
+      custom_spec: item.custom_spec
+        ? splitShare(item.custom_spec, item.quantity, item.fraction_of, parts)
+        : null,
     })),
   );
   if (insertError) throw new Error(insertError.message);

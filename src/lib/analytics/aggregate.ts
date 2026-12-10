@@ -3,6 +3,7 @@ import type { AnalyticsOrder } from "@/lib/analytics-api";
 import { rankItems, serviceDayEnd, type ItemStat } from "@/lib/stats-api";
 import { addedIngredientsCharges, toCents } from "@/lib/money";
 import { normalize } from "@/lib/menu-search";
+import { dishesOf } from "@/lib/custom-dish/spec";
 import {
   previousPeriod,
   serviceDayOf,
@@ -258,7 +259,8 @@ export interface CustomDishStat {
   categoryName: string;
   /** non-implied ingredient names, first-seen order and spelling */
   ingredients: string[];
-  /** dishes: Σ quantity, a fraction row as quantity / fraction_of */
+  /** dishes: Σ quantity; a fraction share counts its part of a dish
+   * (rounded to 2 decimals, so six sixths are 1, not 0.999…) */
   count: number;
   /** euros: Σ unit_price × quantity (what was actually charged) */
   revenue: number;
@@ -312,7 +314,7 @@ export function customDishStats(orders: AnalyticsOrder[]): CustomDishStat[] {
         };
         groups.set(key, g);
       }
-      const dishes = it.quantity / (it.fraction_of ?? 1);
+      const dishes = dishesOf(spec, it.quantity, it.fraction_of);
       g.count += dishes;
       if (spec.mode === "custom") g.customCount += dishes;
       else g.variationCount += dishes;
@@ -350,8 +352,12 @@ export function customDishStats(orders: AnalyticsOrder[]): CustomDishStat[] {
         }
       });
       const top = best as Base | null;
+      const round2 = (n: number) => Math.round(n * 100) / 100;
       return {
         ...g,
+        count: round2(g.count),
+        customCount: round2(g.customCount),
+        variationCount: round2(g.variationCount),
         revenue: cents / 100,
         closest: top ? { name: top.name, lines: top.lines } : null,
       };

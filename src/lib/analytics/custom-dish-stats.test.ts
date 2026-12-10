@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { customDishStats } from "./aggregate";
 import type { AnalyticsOrder } from "@/lib/analytics-api";
-import type { CustomSpec } from "@/lib/custom-dish/spec";
+import { splitShare, type CustomSpec } from "@/lib/custom-dish/spec";
 
 type Ing = CustomSpec["ingredients"][number];
 const crudo: Ing = { id: "crudo", name: "Prosciutto crudo", implied: false };
@@ -130,5 +130,22 @@ describe("customDishStats", () => {
       ]),
     ]);
     expect(r.map((g) => g.categoryName)).toEqual(["Piadina", "Pizza", "Bruschetta"]);
+  });
+  it("a 2× line divided by 2 still counts 2 dishes", () => {
+    const share = splitShare(spec(), 2, null, 2);
+    const r = customDishStats([
+      order([line(share, { fraction: 2, price: 6.5 }), line(share, { fraction: 2, price: 6.5 })]),
+    ]);
+    expect(r[0].count).toBe(2);
+    expect(r[0].revenue).toBe(13);
+  });
+
+  it("six sixths add up to exactly one dish", () => {
+    const share = splitShare(spec(), 1, null, 6);
+    const r = customDishStats([
+      order(Array.from({ length: 6 }, () => line(share, { fraction: 6, price: 1.08 }))),
+    ]);
+    expect(r[0].count).toBe(1);
+    expect(r[0].customCount).toBe(1);
   });
 });
