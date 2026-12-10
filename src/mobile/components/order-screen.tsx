@@ -184,7 +184,8 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
   function handleRemove(item: MenuItemView) {
     const ofItem = lines.filter((l) => l.menuItemId === item.id);
     const plain = ofItem.filter(
-      (l) => l.modifiers.length === 0 && !l.notes?.length && !l.customName,
+      (l) =>
+        l.modifiers.length === 0 && !l.notes?.length && !l.customName && !l.customSpec,
     );
     const line = plain.at(-1) ?? ofItem.at(-1);
     if (line) setQuantity(line.lineId, line.quantity - 1);
