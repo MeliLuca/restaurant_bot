@@ -378,9 +378,14 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
             busy={busy}
             onConfirm={(n) => void handleCovers(n)}
             onCancel={
-              coversOpen
-                ? () => setCoversOpen(false)
-                : () => router.push(mRoutes.table(tableId))
+              // the automatic prompt would reopen at once if merely closed:
+              // while the table is unanswered, cancel leaves the screen
+              needsCovers
+                ? () => {
+                    setCoversOpen(false);
+                    router.push(mRoutes.table(tableId));
+                  }
+                : () => setCoversOpen(false)
             }
           />
         </div>

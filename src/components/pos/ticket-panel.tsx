@@ -145,6 +145,14 @@ export function TicketPanel({
   } = useOrderActions({ openOrder, openOrderLoaded, onOrderChanged });
 
   const [coversOpen, setCoversOpen] = useState(false);
+  // "Annulla" on the automatic prompt: don't ask again for this table until
+  // the waiter moves to another one (needsCovers alone would reopen it at once)
+  const coversKey = `${tableId ?? ""}|${subtable ?? ""}`;
+  const [coversDismissedKey, setCoversDismissedKey] = useState<string | null>(null);
+  const closeCovers = () => {
+    setCoversOpen(false);
+    setCoversDismissedKey(coversKey);
+  };
 
   async function handleCovers(next: number) {
     // No order yet on a table being opened, so the answer waits in the ticket
@@ -428,9 +436,9 @@ export function TicketPanel({
           rather than trapping the till — the send is what actually requires a
           count, and it says so. */}
       <Dialog
-        open={coversOpen || needsCovers}
+        open={coversOpen || (needsCovers && coversDismissedKey !== coversKey)}
         onOpenChange={(o) => {
-          if (!o) setCoversOpen(false);
+          if (!o) closeCovers();
         }}
       >
         <DialogContent className="max-w-sm gap-0 border-0 bg-transparent p-0 shadow-none">
@@ -446,7 +454,7 @@ export function TicketPanel({
             }
             busy={busy}
             onConfirm={(n) => void handleCovers(n)}
-            onCancel={() => setCoversOpen(false)}
+            onCancel={closeCovers}
           />
         </DialogContent>
       </Dialog>
