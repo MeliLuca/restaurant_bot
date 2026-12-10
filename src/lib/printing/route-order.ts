@@ -21,6 +21,7 @@ import { resolveTemplate } from "./template";
 
 // One structured modifier on an order line (order_item_modifiers snapshot).
 export interface RoutableModifier {
+  ingredient_id?: string | null;
   name: string;
   price_adjustment: number;
   is_removal: boolean;
@@ -34,6 +35,81 @@ export interface RoutableItem {
   modifiers: RoutableModifier[];
   name: string;
   target_printer_id: string | null;
+  /** Menu category ("Pizze"); null for a "Fuori menù" line */
+  category?: string | null;
+  /** The menu item's own name, without the "(1/3)" fraction suffix */
+  dishName?: string | null;
+  fractionOf?: number | null;
+  /** The dish's own ingredients (menu_item_ingredients) */
+  recipe?: { id: string; name: string }[];
+}
+
+// Pizzeria slips (user request 2026-12-10, live pilot): a pizza prints "BASE"
+// and then only the ingredients to put on it — variations folded in. Dishes
+// whose name doesn't start with "Base" (the bianche) print no BASE line: their
+// whole recipe is listed. The margherita ("Pomodoro, mozzarella") is BASE.
+const PIZZA_CATEGORIES = new Set(["pizze", "bruschette"]);
+const BASE_INGREDIENTS = ["pomodoro", "mozzarella"];
+
+const norm = (s: string) => s.trim().toLowerCase();
+
+/** Where an ingredient appears in the dish name ("Base, speck saurius, noci"),
+ * so the list follows the menu's order; unmatched ones go last. */
+function namePosition(dishName: string, ingredient: string): number {
+  const tokens = dishName.split(",").map(norm);
+  const ing = norm(ingredient);
+  const words = ing.split(/\s+/).filter((w) => w.length > 3);
+  let i = tokens.findIndex((t) => t === ing);
+  if (i < 0) i = tokens.findIndex((t) => t.includes(ing) || ing.includes(t));
+  if (i < 0) i = tokens.findIndex((t) => words.some((w) => t.includes(w)));
+  return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+}
+
+/** The pizza layout of a slip line, or null to keep the standard layout */
+export function pizzaLine(
+  item: RoutableItem,
+): { name: string; ingredients: string[]; modifiers: string[] } | null {
+  if (!item.category || !PIZZA_CATEGORIES.has(norm(item.category))) return null;
+  if (!item.dishName || !item.recipe || item.recipe.length === 0) return null;
+
+  // dedupe the recipe (by id, then by name)
+  const recipe: { id: string; name: string }[] = [];
+  for (const r of item.recipe) {
+    if (!recipe.some((x) => x.id === r.id || norm(x.name) === norm(r.name))) recipe.push(r);
+  }
+  const removals = item.modifiers.filter((m) => m.is_removal);
+  const additions = item.modifiers.filter((m) => !m.is_removal);
+  const isRemoved = (r: { id: string; name: string }) =>
+    removals.some((m) => (m.ingredient_id && m.ingredient_id === r.id) || norm(m.name) === norm(r.name));
+
+  // "Base, …" dishes, and the margherita whose whole recipe IS the base
+  const hasBase =
+    /^\s*base\b/i.test(item.dishName) ||
+    (recipe.length === BASE_INGREDIENTS.length &&
+      BASE_INGREDIENTS.every((b) => recipe.some((r) => norm(r.name) === b)));
+  const listed = recipe
+    .filter((r) => !(hasBase && BASE_INGREDIENTS.includes(norm(r.name))))
+    .sort((a, b) => namePosition(item.dishName!, a.name) - namePosition(item.dishName!, b.name));
+
+  const ingredients = [
+    ...listed.filter((r) => !isRemoved(r)).map((r) => r.name),
+    ...additions.map((m) => m.name),
+  ];
+  // a removal that isn't simply dropped from the list (a BASE ingredient, or
+  // one that matches nothing) must still reach the pizzaiolo explicitly
+  const silent = listed.filter(isRemoved);
+  const modifiers = [
+    ...removals
+      .filter((m) => !silent.some((r) => (m.ingredient_id && m.ingredient_id === r.id) || norm(m.name) === norm(r.name)))
+      .map((m) => `NO ${m.name}`),
+    ...parseModifiers(item.notes),
+  ];
+  const fraction = item.fractionOf ? ` (1/${item.fractionOf})` : "";
+  if (hasBase) return { name: `BASE${fraction}`, ingredients, modifiers };
+  // no BASE: the first ingredient heads the line, the rest follow
+  if (ingredients.length === 0) return null;
+  const [head, ...rest] = ingredients;
+  return { name: `${head}${fraction}`, ingredients: rest, modifiers };
 }
 
 // order_items.notes holds comma-separated modifiers ("NO BASILICO, ben cotta")
@@ -118,11 +194,15 @@ export function buildProductionPayloads(
       // production slips show the variation, not its price — the kitchen only
       // needs WHAT to make. modifierLabel signs paid additions/removals
       // (+ Bufala / - Acciughe); the renderer uppercases + asterisks them.
-      lines: group.map((i) => ({
-        quantity: i.quantity,
-        name: i.name,
-        modifiers: itemModifiers(i, modifierLabel),
-      })),
+      lines: group.map((i) => {
+        const pizza = pizzaLine(i);
+        if (pizza) return { quantity: i.quantity, ...pizza };
+        return {
+          quantity: i.quantity,
+          name: i.name,
+          modifiers: itemModifiers(i, modifierLabel),
+        };
+      }),
     };
     return { printer, ticket, template: resolveTemplate(printer, "COMANDA", templates) };
   });

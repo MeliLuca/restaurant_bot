@@ -303,8 +303,8 @@ export function standardTemplate(
   if (kind === "COMANDA") {
     blocks.push(
       b({ type: "text", label: "Intestazione", text: opts.header_text, style: center }),
-      b({ type: "row", left: "{destinazione}", right: "", style: style({ align: "center", ...BIG }) }),
-      b({ type: "row", left: "{tavolo}", right: "", style: style({ align: "center", ...BIG }) }),
+      // no station name, table left-aligned (user request 2026-12-10)
+      b({ type: "row", left: "{tavolo}", right: "", style: style({ align: "left", ...BIG }) }),
       b({ type: "row", left: "#{numero} · {data}, {ora}[ · {operatore}]", right: "", style: center }),
       b({ type: "separator", char: "=", style: style() }),
       createBlock("items", "COMANDA"),

@@ -85,9 +85,9 @@ function formatTime(iso: string): string {
 
 export function targetLabel(meta: TicketMeta): string {
   if (meta.tableName !== null) {
-    return `TAVOLO ${meta.tableName}${meta.subtable ? `/${meta.subtable}` : ""}`;
+    return `Tavolo ${meta.tableName}${meta.subtable ? `/${meta.subtable}` : ""}`;
   }
-  return `ASPORTO ${meta.customerName ?? ""}`.trim();
+  return `Asporto ${meta.customerName ?? ""}`.trim();
 }
 
 export function placeholderValues(
@@ -257,6 +257,12 @@ function layoutItems(
     for (const cont of nameLines.slice(1)) b.push(`   ${cont}`, style, block.id);
 
     const indent = " ".repeat(Math.min(block.modifierIndent, cols - 1));
+    for (const raw of line.ingredients ?? []) {
+      const ing = block.uppercase ? raw.toUpperCase() : raw;
+      for (const ingLine of wrap(ing, cols - indent.length)) {
+        b.push(`${indent}${ingLine}`, style, block.id);
+      }
+    }
     for (const raw of line.modifiers) {
       let mod = block.modifierUppercase ? raw.toUpperCase() : raw;
       if (block.modifierAsterisks) mod = `* ${mod} *`;
