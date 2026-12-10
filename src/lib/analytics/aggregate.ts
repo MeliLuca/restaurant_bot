@@ -2,6 +2,7 @@ import type { MenuItem, ReservationRow } from "@/lib/database.types";
 import type { AnalyticsOrder } from "@/lib/analytics-api";
 import { rankItems, serviceDayEnd, type ItemStat } from "@/lib/stats-api";
 import { addedIngredientsCharges, toCents } from "@/lib/money";
+import { normalize } from "@/lib/menu-search";
 import {
   previousPeriod,
   serviceDayOf,
@@ -245,6 +246,117 @@ export function modifierStats(orders: AnalyticsOrder[]): ModifierStat[] {
     attachRate: totalQuantity > 0 ? e.attached / totalQuantity : 0,
     chargedRevenue: Math.round(e.revenueCents) / 100,
   })).sort((a, b) => b.chargedRevenue - a.chargedRevenue || b.attachedQuantity - a.attachedQuantity);
+}
+
+// ---------------------------------------------------------------------------
+// "Su misura" requests (order_items.custom_spec): which off-menu combinations
+// are asked for, to decide whether one deserves a place on the menu.
+
+export interface CustomDishStat {
+  /** categoryId|sorted ingredient keys */
+  key: string;
+  categoryName: string;
+  /** non-implied ingredient names, first-seen order and spelling */
+  ingredients: string[];
+  /** dishes: Σ quantity, a fraction row as quantity / fraction_of */
+  count: number;
+  /** euros: Σ unit_price × quantity (what was actually charged) */
+  revenue: number;
+  customCount: number;
+  variationCount: number;
+  /** most recent line, order_items.created_at */
+  lastAt: string;
+  /** most frequent base dish (ties: the most recent); lines = variations it
+   * needs, from its latest snapshot */
+  closest: { name: string; lines: number } | null;
+}
+
+/**
+ * Su misura lines grouped by category + asked ingredients (the pizza base the
+ * waiter didn't write is left out, and size never reaches the ingredients).
+ * Every order but cancelled ones counts, like the rest of the Menù tab: an
+ * open order's lines already went to the kitchen.
+ */
+export function customDishStats(orders: AnalyticsOrder[]): CustomDishStat[] {
+  type Base = { name: string; n: number; lastAt: string; lines: number };
+  type Acc = Omit<CustomDishStat, "revenue" | "closest"> & {
+    cents: number;
+    bases: Map<string, Base>;
+  };
+  const groups = new Map<string, Acc>();
+
+  for (const o of orders) {
+    if (o.status === "cancelled") continue;
+    for (const it of o.order_items) {
+      const spec = it.custom_spec;
+      if (!spec) continue;
+      const asked = spec.ingredients.filter((i) => !i.implied);
+      const keyOf = (i: (typeof asked)[number]) => i.id ?? `?${normalize(i.name)}`;
+      const key = `${spec.categoryId}|${Array.from(new Set(asked.map(keyOf))).sort().join(",")}`;
+      let g = groups.get(key);
+      if (!g) {
+        const first = new Map<string, string>();
+        asked.forEach((i) => {
+          if (!first.has(keyOf(i))) first.set(keyOf(i), i.name.trim());
+        });
+        g = {
+          key,
+          categoryName: spec.categoryName,
+          ingredients: Array.from(first.values()),
+          count: 0,
+          customCount: 0,
+          variationCount: 0,
+          lastAt: it.created_at,
+          cents: 0,
+          bases: new Map(),
+        };
+        groups.set(key, g);
+      }
+      const dishes = it.quantity / (it.fraction_of ?? 1);
+      g.count += dishes;
+      if (spec.mode === "custom") g.customCount += dishes;
+      else g.variationCount += dishes;
+      g.cents += toCents(it.unit_price) * it.quantity;
+      if (it.created_at > g.lastAt) g.lastAt = it.created_at;
+
+      const b = g.bases.get(spec.base.menuItemId);
+      const lines = spec.added.length + spec.removed.length;
+      if (!b) {
+        g.bases.set(spec.base.menuItemId, {
+          name: spec.base.name, n: dishes, lastAt: it.created_at, lines,
+        });
+      } else {
+        b.n += dishes;
+        if (it.created_at >= b.lastAt) {
+          b.lastAt = it.created_at;
+          b.name = spec.base.name;
+          b.lines = lines;
+        }
+      }
+    }
+  }
+
+  const EPS = 1e-9;
+  return Array.from(groups.values())
+    .map(({ cents, bases, ...g }): CustomDishStat => {
+      let best: Base | null = null;
+      bases.forEach((b: Base) => {
+        if (
+          !best ||
+          b.n > best.n + EPS ||
+          (Math.abs(b.n - best.n) <= EPS && b.lastAt > best.lastAt)
+        ) {
+          best = b;
+        }
+      });
+      const top = best as Base | null;
+      return {
+        ...g,
+        revenue: cents / 100,
+        closest: top ? { name: top.name, lines: top.lines } : null,
+      };
+    })
+    .sort((a, b) => b.count - a.count || b.revenue - a.revenue);
 }
 
 export interface DeadItem {
