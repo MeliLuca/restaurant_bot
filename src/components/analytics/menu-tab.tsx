@@ -24,6 +24,7 @@ import {
 } from "@/components/analytics/chart-card";
 import type { AnalyticsOrder } from "@/lib/analytics-api";
 import {
+  customDishStats,
   deadItems,
   engineerMenu,
   modifierStats,
@@ -32,9 +33,10 @@ import {
 import { rankItems } from "@/lib/stats-api";
 import type { Category, MenuItem } from "@/lib/database.types";
 import { formatMoney } from "@/lib/constants";
-import { useT } from "@/lib/i18n/use-translation";
+import { useLangStore, useT } from "@/lib/i18n/use-translation";
 
 const SCATTER_CAP = 300;
+const CUSTOM_CAP = 20;
 const QUADRANTS: { key: Quadrant; color: string }[] = [
   { key: "star", color: CHART_COLORS[0] },
   { key: "workhorse", color: CHART_COLORS[1] },
@@ -57,6 +59,20 @@ export function MenuTab({
   const ranked = useMemo(() => rankItems(orders), [orders]);
   const engineering = useMemo(() => engineerMenu(ranked), [ranked]);
   const modifiers = useMemo(() => modifierStats(orders), [orders]);
+  const custom = useMemo(() => customDishStats(orders), [orders]);
+  const [showAllCustom, setShowAllCustom] = useState(false);
+  const lang = useLangStore((s) => s.lang);
+  const fmtDay = useMemo(
+    () =>
+      new Intl.DateTimeFormat(lang === "it" ? "it-IT" : "en-US", {
+        day: "numeric",
+        month: "short",
+      }),
+    [lang],
+  );
+  // a split line counts as its share of one dish
+  const fmtCount = (n: number) =>
+    Number.isInteger(n) ? String(n) : n.toFixed(1);
   const dead = useMemo(() => {
     const all = deadItems(menu, ranked);
     return includeUnavailable ? all : all.filter((d) => d.isAvailable);
@@ -245,6 +261,79 @@ export function MenuTab({
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-medium">
+            {t("analytics.menu.customTitle")}
+          </CardTitle>
+          <p className="text-xs text-muted-foreground">
+            {t("analytics.menu.customHint")}
+          </p>
+        </CardHeader>
+        <CardContent>
+          {custom.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("analytics.menu.customEmpty")}
+            </p>
+          ) : (
+            <div className="flex flex-col">
+              {(showAllCustom ? custom : custom.slice(0, CUSTOM_CAP)).map((g) => (
+                <div
+                  key={g.key}
+                  className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-t border-border py-2 text-sm first:border-t-0"
+                >
+                  <span className="min-w-0 flex-1 basis-56 break-words">
+                    <span className="text-muted-foreground">{g.categoryName} · </span>
+                    {g.ingredients.join(", ")}
+                  </span>
+                  <span className="shrink-0 font-medium tabular-nums">
+                    ×{fmtCount(g.count)}
+                  </span>
+                  <span className="shrink-0 tabular-nums">{formatMoney(g.revenue)}</span>
+                  <span className="flex basis-full flex-wrap gap-x-3 text-xs text-muted-foreground">
+                    {g.customCount > 0 && (
+                      <span>
+                        {t("analytics.menu.customOffMenu", { count: fmtCount(g.customCount) })}
+                      </span>
+                    )}
+                    {g.variationCount > 0 && (
+                      <span>
+                        {t("analytics.menu.customVariation", {
+                          count: fmtCount(g.variationCount),
+                        })}
+                      </span>
+                    )}
+                    {g.closest && (
+                      <span>
+                        {t("analytics.menu.customClosest", {
+                          name: g.closest.name,
+                          lines: g.closest.lines,
+                        })}
+                      </span>
+                    )}
+                    <span>
+                      {t("analytics.menu.customLast", {
+                        date: fmtDay.format(new Date(g.lastAt)),
+                      })}
+                    </span>
+                  </span>
+                </div>
+              ))}
+              {!showAllCustom && custom.length > CUSTOM_CAP && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2 self-start"
+                  onClick={() => setShowAllCustom(true)}
+                >
+                  {t("analytics.menu.customShowAll", { count: custom.length })}
+                </Button>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

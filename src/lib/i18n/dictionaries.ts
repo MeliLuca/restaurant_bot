@@ -784,6 +784,15 @@ export const it = {
       deadEmpty: "Tutte le voci hanno venduto almeno una volta.",
       includeUnavailable: "Includi non disponibili",
       soldCount: "{count} vendute",
+      customTitle: "Su misura",
+      customHint:
+        "Richieste fuori dal menù raggruppate per categoria e ingredienti: le più frequenti sono candidate a diventare un piatto.",
+      customEmpty: "Nessuna richiesta su misura nel periodo.",
+      customOffMenu: "fuori menù {count}",
+      customVariation: "variazione {count}",
+      customClosest: "più vicina: {name} (+{lines})",
+      customLast: "ultima: {date}",
+      customShowAll: "Mostra tutte ({count})",
     },
     hours: {
       heatmapTitle: "Mappa oraria (giorno × ora)",
@@ -2553,6 +2562,15 @@ export const en: typeof it = {
       deadEmpty: "Every item sold at least once.",
       includeUnavailable: "Include unavailable",
       soldCount: "{count} sold",
+      customTitle: "Made to order",
+      customHint:
+        "Off-menu requests grouped by category and ingredients — the most frequent are candidates for a new dish.",
+      customEmpty: "No made-to-order requests in this period.",
+      customOffMenu: "off-menu {count}",
+      customVariation: "variation {count}",
+      customClosest: "closest: {name} (+{lines})",
+      customLast: "last: {date}",
+      customShowAll: "Show all ({count})",
     },
     hours: {
       heatmapTitle: "Heatmap (day × hour)",
