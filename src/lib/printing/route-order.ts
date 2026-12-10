@@ -112,6 +112,7 @@ export function buildProductionPayloads(
     const printer = active.get(printerId)!;
     const ticket: ProductionTicket = {
       kind: printer.printer_type === "BAR" ? "BAR" : "CUCINA",
+      destination: printer.name,
       meta,
       company,
       // production slips show the variation, not its price — the kitchen only

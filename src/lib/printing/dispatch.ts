@@ -156,11 +156,41 @@ function hostOf(printer: Printer): string {
 }
 
 /**
+ * One TCP session at a time per physical printer (host:port). A LAN thermal
+ * serves a single connection: when several printer rows point at the same
+ * device (e.g. Cassa, Cucina, Pizzeria, Bar on one printer) the parallel
+ * dispatch would open overlapping sessions, the waiting ones would miss the
+ * status answer and be sent blind. Kept on globalThis so every route bundle
+ * in the server process shares the same queue.
+ */
+const g = globalThis as typeof globalThis & { __rmsPrinterLocks?: Map<string, Promise<void>> };
+const printerLocks = (g.__rmsPrinterLocks ??= new Map<string, Promise<void>>());
+
+function withPrinterLock<T>(printer: Printer, fn: () => Promise<T>): Promise<T> {
+  const key = `${hostOf(printer)}:${printer.port}`;
+  const previous = printerLocks.get(key) ?? Promise.resolve();
+  const run = previous.then(fn);
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  printerLocks.set(key, tail);
+  void tail.then(() => {
+    if (printerLocks.get(key) === tail) printerLocks.delete(key);
+  });
+  return run;
+}
+
+/**
  * Send one buffer with status checks around it. printed: false covers both
  * "never sent" and "sent but paper ran out" — either way the slip must be
  * printed again in full.
  */
-export async function sendWithChecks(printer: Printer, data: Buffer): Promise<SendOutcome> {
+export function sendWithChecks(printer: Printer, data: Buffer): Promise<SendOutcome> {
+  return withPrinterLock(printer, () => sendWithChecksUnlocked(printer, data));
+}
+
+async function sendWithChecksUnlocked(printer: Printer, data: Buffer): Promise<SendOutcome> {
   let session: PrinterSession;
   try {
     session = await PrinterSession.open(hostOf(printer), printer.port);
@@ -196,7 +226,11 @@ export async function sendWithChecks(printer: Printer, data: Buffer): Promise<Se
  * Ask a printer whether it could print right now, without printing.
  * Printers that don't answer status queries count as ready once reachable.
  */
-export async function probePrinter(printer: Printer): Promise<HoldReason | null> {
+export function probePrinter(printer: Printer): Promise<HoldReason | null> {
+  return withPrinterLock(printer, () => probePrinterUnlocked(printer));
+}
+
+async function probePrinterUnlocked(printer: Printer): Promise<HoldReason | null> {
   let session: PrinterSession;
   try {
     session = await PrinterSession.open(hostOf(printer), printer.port);
@@ -285,7 +319,8 @@ async function dispatchOne(
   };
 }
 
-/** Render and fire each payload to its printer in parallel (distinct hosts). */
+/** Render and fire each payload; slips for the same physical printer go one
+ * after another (withPrinterLock), different printers in parallel. */
 export function dispatchPayloads(
   orderId: string | null,
   payloads: PrintPayload[],

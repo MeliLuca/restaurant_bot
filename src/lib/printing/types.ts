@@ -66,6 +66,10 @@ export interface CassaTicket {
 // Stripped production slip for CUCINA/BAR: no money, ever.
 export interface ProductionTicket {
   kind: "CUCINA" | "BAR";
+  /** Station printed in {destinazione}: the target printer's name (e.g.
+   * "Pizzeria"), so several stations sharing one physical printer still get
+   * slips that say where they go. Falls back to kind. */
+  destination?: string;
   meta: TicketMeta;
   company: RestaurantSettings; // for company placeholders on the slip
   lines: Array<Pick<TicketLine, "quantity" | "name" | "modifiers">>;

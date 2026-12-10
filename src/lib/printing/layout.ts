@@ -118,7 +118,7 @@ export function placeholderValues(
     values.aliquota = `${(ticket.taxRate * 100).toFixed(0)}%`;
     values.totale = formatEuro(ticket.total);
   } else {
-    values.destinazione = ticket.kind;
+    values.destinazione = (ticket.destination?.trim() || ticket.kind).toUpperCase();
   }
   return values;
 }
