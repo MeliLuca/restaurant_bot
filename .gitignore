@@ -11,6 +11,7 @@
 
 # next.js
 /.next/
+/.next-prod-*/
 /out/
 
 # production
@@ -42,3 +43,6 @@ next-env.d.ts
 /apps/*/.next/
 /apps/*/node_modules/
 /packages/*/node_modules/
+
+# backup dei database (./rms prod backup, copie di sicurezza)
+/backups/

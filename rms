@@ -2,6 +2,10 @@
 #
 # Avvia/ferma l'intero stack di Trattoria RMS (Supabase locale + Next.js).
 #
+# ⚠️ Questi comandi sono lo SVILUPPO (DB supabase/, porte 543xx, app su :3001).
+# La PRODUZIONE (serata vera, DB separato, app su :3000) è ./rms prod …
+# — vedi scripts/rms-prod e docs/serata-pilota.md
+#
 # Uso:
 #   ./rms start     Avvia Supabase e il server Next.js in PRODUZIONE: prima compila
 #                   (next build, 2-3 minuti), poi next start. Veloce sui telefoni.
@@ -23,7 +27,8 @@
 # NEXT_PUBLIC_SUPABASE_URL) vengono scritte nel codice durante la compilazione:
 # dopo averle cambiate serve ./rms restart (che ricompila), non basta ricaricare.
 #
-# La porta si può cambiare con RMS_PORT (o PORT), es. RMS_PORT=3100 ./rms dev
+# La porta (default 3001: la 3000 è della produzione) si può cambiare con
+# RMS_PORT (o PORT), es. RMS_PORT=3100 ./rms dev
 #
 set -euo pipefail
 
@@ -34,7 +39,7 @@ PID_FILE="$RUN_DIR/next.pid"
 LOG_FILE="$RUN_DIR/next.log"
 BUILD_LOG_FILE="$RUN_DIR/build.log"
 MODE_FILE="$RUN_DIR/mode"
-PORT="${RMS_PORT:-${PORT:-3000}}"
+PORT="${RMS_PORT:-${PORT:-3001}}"
 # node diretto (niente npx): il PID salvato è quello del server Next stesso.
 # Con npx il PID era quello di npx, e un server poteva restare orfano.
 NEXT_BIN="node_modules/next/dist/bin/next"
@@ -331,6 +336,10 @@ cmd_bridge() {
 }
 
 case "${1:-}" in
+  prod)
+    shift
+    exec "$(pwd)/scripts/rms-prod" "$@"
+    ;;
   start)
     cmd_start prod
     ;;
@@ -356,7 +365,7 @@ case "${1:-}" in
     cmd_bridge "${2:-}"
     ;;
   *)
-    echo "Uso: ./rms {start|dev|stop|restart|status|logs [build|bridge]|bridge {start|stop|restart}}"
+    echo "Uso: ./rms {prod …|start|dev|stop|restart|status|logs [build|bridge]|bridge {start|stop|restart}}"
     exit 1
     ;;
 esac

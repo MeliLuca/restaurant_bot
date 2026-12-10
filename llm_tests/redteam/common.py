@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 
 DB_URL = os.environ.get("REDTEAM_DB", "postgresql://postgres:postgres@127.0.0.1:54322/postgres")
-BASE = os.environ.get("REDTEAM_BASE", "http://localhost:3000")
+BASE = os.environ.get("REDTEAM_BASE", "http://localhost:3001")
 TIMEOUT = 900  # su un portatile solo-CPU una chiamata col modello può superare il minuto
 
 # Il proxy di sistema fa dare 502 verso localhost (vedi ../bot.py)

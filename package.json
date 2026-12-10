@@ -10,7 +10,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "serve": "next build && next start -H 0.0.0.0 -p 3000",
+    "serve": "next build && next start -H 0.0.0.0 -p 3001",
     "lint": "next lint",
     "test": "vitest run",
     "bridge": "node scripts/bridge/run.cjs"

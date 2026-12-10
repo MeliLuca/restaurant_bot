@@ -1,0 +1,596 @@
+#!/usr/bin/env bash
+#
+# PRODUZIONE di Trattoria RMS, separata dallo sviluppo. Si usa con ./rms prod …
+#
+#   ./rms prod start      Accende DB di produzione + app (porta 3000). Compila solo
+#                         se serve (prima volta, o IP del Mac cambiato).
+#   ./rms prod deploy     Aggiornamento al volo: backup, migrazioni nuove, compila
+#                         mentre la versione attuale continua a servire, poi scambia
+#                         (pochi secondi di stop). Se la compilazione fallisce non
+#                         tocca niente; se la nuova non parte torna alla precedente.
+#   ./rms prod rollback   Torna alla versione compilata prima dell'ultimo deploy
+#   ./rms prod restart    Riavvia solo l'app (stessa versione)
+#   ./rms prod stop       Backup finale, poi spegne app e DB di produzione
+#   ./rms prod status     Stato, versione in servizio, IP, ultimo backup
+#   ./rms prod check      Controlli prima del servizio (rete, stampanti, corrente…)
+#   ./rms prod backup     Backup manuale adesso (backups/prod/)
+#   ./rms prod restore F  Ripristina il DB di produzione da un backup
+#   ./rms prod migrate    Applica solo le migrazioni nuove (con backup prima)
+#   ./rms prod logs [build|backup]   Log live dell'app (o compilazione / backup)
+#   ./rms prod psql       Console SQL sul DB di produzione
+#
+# Separazione dallo sviluppo:
+#   - DB: stack Supabase "rms_prod" in deploy/prod (porte 553xx), mai il seed demo.
+#     Lo sviluppo resta su supabase/ (porte 543xx): un "db reset" lì non tocca questo.
+#   - App: compilata in .next-prod-a / .next-prod-b (a turno), lo sviluppo usa .next
+#   - Variabili: deploy/prod/prod.env ha la precedenza su .env.local
+#   - File di stato in .rms/prod/, backup in backups/prod/
+#
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+ROOT="$(pwd)"
+SELF="$ROOT/scripts/rms-prod"
+
+WORKDIR="deploy/prod"
+ENV_FILE="$WORKDIR/prod.env"
+RUN_DIR=".rms/prod"
+PID_FILE="$RUN_DIR/next.pid"
+LOG_FILE="$RUN_DIR/next.log"
+BUILD_LOG="$RUN_DIR/build.log"
+ACTIVE_FILE="$RUN_DIR/active"
+BACKUP_PID_FILE="$RUN_DIR/backup.pid"
+BACKUP_LOG="$RUN_DIR/backup.log"
+CAFF_PID_FILE="$RUN_DIR/caffeinate.pid"
+BACKUP_DIR="backups/prod"
+DB_CONTAINER="supabase_db_rms_prod"
+DEV_DB_CONTAINER="supabase_db_order_system"
+API_PORT=55321
+NEXT_BIN="node_modules/next/dist/bin/next"
+
+mkdir -p "$RUN_DIR" "$BACKUP_DIR"
+
+# Tutte le variabili di prod.env vengono esportate, anche quelle vuote: una
+# variabile vuota nell'ambiente impedisce a Next di prenderla da .env.local.
+set -a
+# shellcheck disable=SC1090
+source "$ENV_FILE"
+set +a
+PORT="${RMS_PROD_PORT:-3000}"
+BACKUP_MIN="${RMS_PROD_BACKUP_MIN:-15}"
+
+# ---------------------------------------------------------------- utilità
+
+load_nvm() {
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  if [ -s "$NVM_DIR/nvm.sh" ]; then
+    set +u
+    # shellcheck disable=SC1091
+    source "$NVM_DIR/nvm.sh"
+    nvm use 18 >/dev/null 2>&1 || nvm use --lts >/dev/null 2>&1 || true
+    set -u
+  fi
+}
+
+sb() { npx supabase "$@" --workdir "$WORKDIR"; }
+
+# IP del Mac sulla rete del locale: prima la scheda della rotta di default
+# (quella che esce in rete), poi Wi-Fi/Ethernet. RMS_PROD_IP in prod.env vince.
+lan_ip() {
+  if [ -n "${RMS_PROD_IP:-}" ]; then echo "$RMS_PROD_IP"; return; fi
+  local def i ip
+  def="$(route -n get default 2>/dev/null | awk '/interface:/{print $2}' || true)"
+  for i in $def en0 en1 $(ifconfig -l 2>/dev/null); do
+    case "$i" in en*) ;; *) continue ;; esac
+    ip="$(ipconfig getifaddr "$i" 2>/dev/null || true)"
+    case "$ip" in ""|169.254.*) continue ;; esac
+    echo "$ip"; return
+  done
+  echo ""
+}
+
+kill_tree() {
+  local pid="$1" sig="${2:-TERM}" child
+  for child in $(pgrep -P "$pid" 2>/dev/null || true); do
+    kill_tree "$child" "$sig"
+  done
+  kill -"$sig" "$pid" 2>/dev/null || true
+}
+
+pid_alive() { [ -f "$1" ] && kill -0 "$(cat "$1")" 2>/dev/null; }
+app_running() { pid_alive "$PID_FILE"; }
+db_running() { [ "$(docker inspect -f '{{.State.Running}}' "$DB_CONTAINER" 2>/dev/null || true)" = "true" ]; }
+port_pids() { lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null || true; }
+
+psql_prod() { docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 "$@"; }
+
+active_slot() { [ -f "$ACTIVE_FILE" ] && cat "$ACTIVE_FILE" || echo ""; }
+other_slot() { [ "$(active_slot)" = "a" ] && echo b || echo a; }
+slot_dir() { echo ".next-prod-$1"; }
+slot_built() { [ -f "$(slot_dir "$1")/BUILD_ID" ] && [ -f "$(slot_dir "$1")/rms-build.info" ]; }
+slot_info() { sed -n "s/^$2=//p" "$(slot_dir "$1")/rms-build.info" 2>/dev/null || true; }
+
+require_docker() {
+  if ! docker info >/dev/null 2>&1; then
+    echo "✖ Docker non è acceso. Avvialo con: open -a Docker (poi riprova)."
+    exit 1
+  fi
+}
+
+ensure_db() {
+  require_docker
+  if db_running; then return 0; fi
+  echo "→ Avvio DB di produzione (Supabase rms_prod, porte 553xx)..."
+  sb start >/dev/null
+  echo "  acceso."
+}
+
+# Esporta URL e chiavi del DB di produzione per compilazione e avvio.
+# $1 = IP da compilare dentro l'app (i telefoni parlano col DB a quell'indirizzo)
+prod_env() {
+  local ip="$1" out anon service
+  out="$(sb status -o env 2>/dev/null || true)"
+  anon="$(echo "$out" | sed -n 's/^PUBLISHABLE_KEY="\(.*\)"$/\1/p')"
+  [ -n "$anon" ] || anon="$(echo "$out" | sed -n 's/^ANON_KEY="\(.*\)"$/\1/p')"
+  service="$(echo "$out" | sed -n 's/^SERVICE_ROLE_KEY="\(.*\)"$/\1/p')"
+  if [ -z "$anon" ]; then
+    echo "✖ Non riesco a leggere le chiavi del DB di produzione (npx supabase status --workdir $WORKDIR)."
+    exit 1
+  fi
+  export NEXT_PUBLIC_SUPABASE_URL="http://$ip:$API_PORT"
+  export NEXT_PUBLIC_SUPABASE_ANON_KEY="$anon"
+  export SUPABASE_SERVICE_ROLE_KEY="$service"
+}
+
+require_ip() {
+  local ip; ip="$(lan_ip)"
+  if [ -z "$ip" ]; then
+    echo "✖ Il Mac non ha un IP di rete locale (Wi-Fi/cavo non collegati?)." >&2
+    echo "  Collegati alla rete del locale, oppure scrivi l'IP in $ENV_FILE (RMS_PROD_IP)." >&2
+    exit 1
+  fi
+  echo "$ip"
+}
+
+# --------------------------------------------------------------- backup
+
+# $1 = etichetta (auto, manuale, pre-deploy, …). Stampa il percorso del file.
+do_backup() {
+  local label="$1" f
+  f="$BACKUP_DIR/prod-$(date +%Y%m%d-%H%M%S)-$label.dump"
+  if docker exec "$DB_CONTAINER" pg_dump -U postgres -Fc -d postgres > "$f.tmp" 2>>"$BACKUP_LOG" && [ -s "$f.tmp" ]; then
+    mv "$f.tmp" "$f"
+    echo "$f"
+  else
+    rm -f "$f.tmp"
+    echo "✖ Backup fallito (dettagli: ./rms prod logs backup)" >&2
+    return 1
+  fi
+}
+
+backup_loop() {
+  echo "$(date '+%F %T') backup automatico ogni $BACKUP_MIN min (PID $$)"
+  while true; do
+    sleep $((BACKUP_MIN * 60))
+    app_running || { echo "$(date '+%F %T') app spenta, backup automatici fermati"; exit 0; }
+    if f="$(do_backup auto)"; then echo "$(date '+%F %T') ok $f"; fi
+    # tiene due settimane di backup automatici
+    find "$BACKUP_DIR" -name 'prod-*-auto.dump' -mtime +14 -delete 2>/dev/null || true
+  done
+}
+
+start_backup_loop() {
+  if pid_alive "$BACKUP_PID_FILE"; then return 0; fi
+  nohup "$SELF" _backup-loop >> "$BACKUP_LOG" 2>&1 &
+  echo $! > "$BACKUP_PID_FILE"
+}
+
+stop_backup_loop() {
+  if pid_alive "$BACKUP_PID_FILE"; then kill_tree "$(cat "$BACKUP_PID_FILE")" TERM; fi
+  rm -f "$BACKUP_PID_FILE"
+}
+
+last_backup() { ls -t "$BACKUP_DIR"/prod-*.dump 2>/dev/null | head -1 || true; }
+
+# ------------------------------------------------------------ app Next
+
+# $1 = slot (a|b), $2 = IP. La versione in servizio non viene toccata.
+build_slot() {
+  local slot="$1" ip="$2" dir commit
+  dir="$(slot_dir "$slot")"
+  rm -rf "$dir"
+  echo "→ Compilazione in $dir per l'IP $ip (2-3 minuti)..."
+  app_running && echo "  intanto la versione attuale continua a servire."
+  if ! RMS_DIST_DIR="$dir" node "$NEXT_BIN" build > "$BUILD_LOG" 2>&1; then
+    echo ""
+    echo "✖ Compilazione fallita. Ultime righe (completo: ./rms prod logs build):"
+    tail -25 "$BUILD_LOG" || true
+    rm -rf "$dir"
+    return 1
+  fi
+  commit="$(git rev-parse --short HEAD 2>/dev/null || echo '?')"
+  git diff --quiet HEAD 2>/dev/null || commit="$commit+modifiche non committate"
+  {
+    echo "IP=$ip"
+    echo "COMMIT=$commit"
+    echo "BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
+    echo "DATE=$(date '+%F %T')"
+  } > "$dir/rms-build.info"
+  echo "  compilazione completata ($commit)."
+}
+
+wait_ready() {
+  local i
+  for i in $(seq 1 60); do
+    app_running || return 1
+    if [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/" || true)" != "000" ]; then
+      return 0
+    fi
+    sleep 0.5
+  done
+  return 1
+}
+
+start_caffeinate() {
+  # Il Mac non va in stop finché l'app è accesa (a coperchio aperto / in carica)
+  if pid_alive "$CAFF_PID_FILE"; then kill "$(cat "$CAFF_PID_FILE")" 2>/dev/null || true; fi
+  nohup caffeinate -ims -w "$(cat "$PID_FILE")" >/dev/null 2>&1 &
+  echo $! > "$CAFF_PID_FILE"
+}
+
+# $1 = slot. Ritorna 1 se non parte.
+start_app() {
+  local slot="$1" busy
+  busy="$(port_pids)"
+  if [ -n "$busy" ]; then
+    echo "✖ La porta $PORT è occupata (PID $(echo $busy)): $(ps -o command= -p "$(echo $busy | cut -d' ' -f1)" 2>/dev/null | cut -c1-80)"
+    echo "  Se è lo sviluppo: ./rms stop  (lo sviluppo ora usa la porta 3001: ./rms start)"
+    return 1
+  fi
+  echo "$(date '+%F %T') ---- avvio versione $slot ($(slot_info "$slot" COMMIT))" >> "$LOG_FILE"
+  RMS_DIST_DIR="$(slot_dir "$slot")" nohup node "$NEXT_BIN" start -H 0.0.0.0 -p "$PORT" >> "$LOG_FILE" 2>&1 &
+  echo $! > "$PID_FILE"
+  echo "$slot" > "$ACTIVE_FILE"
+  if ! wait_ready; then
+    echo "✖ L'app non risponde. Ultime righe del log:"
+    tail -15 "$LOG_FILE" || true
+    stop_app >/dev/null
+    return 1
+  fi
+  start_caffeinate
+}
+
+stop_app() {
+  if app_running; then
+    local pid; pid="$(cat "$PID_FILE")"
+    kill_tree "$pid" TERM
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 0.3
+    done
+    kill_tree "$pid" KILL
+  fi
+  rm -f "$PID_FILE"
+  if pid_alive "$CAFF_PID_FILE"; then kill "$(cat "$CAFF_PID_FILE")" 2>/dev/null || true; fi
+  rm -f "$CAFF_PID_FILE"
+}
+
+print_urls() {
+  local ip; ip="$(slot_info "$(active_slot)" IP)"
+  echo "   Telefoni / tablet:  http://$ip:$PORT"
+  echo "   Su questo Mac:      http://localhost:$PORT"
+  echo "   DB (Studio):        http://localhost:55323"
+}
+
+# ------------------------------------------------------------- comandi
+
+cmd_start() {
+  load_nvm
+  [ -f "$NEXT_BIN" ] || { echo "✖ Manca node_modules: npm install"; exit 1; }
+  ensure_db
+  if app_running; then
+    echo "→ L'app di produzione è già accesa (versione $(active_slot), PID $(cat "$PID_FILE"))."
+    print_urls
+    return 0
+  fi
+  local ip slot built_ip
+  ip="$(require_ip)"
+  prod_env "$ip"
+  slot="$(active_slot)"
+  built_ip=""
+  [ -n "$slot" ] && slot_built "$slot" && built_ip="$(slot_info "$slot" IP)"
+  if [ "$built_ip" != "$ip" ]; then
+    if [ -n "$built_ip" ]; then
+      echo "→ L'IP del Mac è cambiato ($built_ip → $ip): serve ricompilare."
+    fi
+    slot="$(other_slot)"
+    build_slot "$slot" "$ip" || exit 1
+  fi
+  echo "→ Avvio app di produzione (versione $slot)..."
+  start_app "$slot" || exit 1
+  start_backup_loop
+  echo ""
+  echo "✅ PRODUZIONE accesa — $(slot_info "$slot" COMMIT), compilata $(slot_info "$slot" DATE)"
+  print_urls
+  echo "   Backup automatico ogni $BACKUP_MIN min in $BACKUP_DIR/"
+}
+
+cmd_stop() {
+  stop_backup_loop
+  echo "→ Arresto app di produzione..."
+  stop_app
+  if db_running; then
+    local f
+    if f="$(do_backup stop)"; then echo "→ Backup finale: $f"; fi
+  fi
+  if db_running; then
+    echo "→ Arresto DB di produzione (i dati restano salvati)..."
+    sb stop >/dev/null 2>&1 || true
+  fi
+  echo "🛑 Produzione spenta."
+}
+
+cmd_restart() {
+  local slot; slot="$(active_slot)"
+  [ -n "$slot" ] && slot_built "$slot" || { cmd_start; return; }
+  load_nvm
+  ensure_db
+  prod_env "$(slot_info "$slot" IP)"
+  stop_app
+  start_app "$slot" || exit 1
+  start_backup_loop
+  echo "✅ App riavviata (versione $slot)."
+}
+
+cmd_migrate() {
+  ensure_db
+  local f
+  f="$(do_backup pre-migrate)" || { echo "✖ Senza backup non applico migrazioni."; exit 1; }
+  echo "→ Backup: $f"
+  echo "→ Migrazioni nuove sul DB di produzione..."
+  sb migration up --local
+}
+
+cmd_deploy() {
+  load_nvm
+  ensure_db
+  local ip f new old t0 t1
+  ip="$(require_ip)"
+  prod_env "$ip"
+  old="$(active_slot)"
+  new="$(other_slot)"
+  # Prima si compila (il DB non viene toccato): se fallisce, niente è cambiato.
+  if ! build_slot "$new" "$ip"; then
+    echo "  La versione in servizio e il DB NON sono stati toccati."
+    echo "  (la versione precedente a quella in servizio non è più disponibile per il rollback)"
+    exit 1
+  fi
+  f="$(do_backup pre-deploy)" || { echo "✖ Senza backup non aggiorno (la versione in servizio resta quella)."; exit 1; }
+  echo "→ Backup: $f"
+  echo "→ Migrazioni nuove (se ce ne sono)..."
+  if ! sb migration up --local; then
+    echo "✖ Migrazione fallita: la versione in servizio resta quella. Backup di prima: $f"
+    exit 1
+  fi
+  if ! app_running; then
+    start_app "$new" || exit 1
+    start_backup_loop
+    echo "✅ Versione $new avviata."
+    print_urls
+    return 0
+  fi
+  echo "→ Scambio versione $old → $new..."
+  t0="$(date +%s)"
+  stop_app
+  if ! start_app "$new"; then
+    echo "✖ La nuova versione non parte: torno alla precedente ($old)."
+    prod_env "$(slot_info "$old" IP)"
+    start_app "$old" || echo "✖✖ Non riparte neanche la precedente: guarda ./rms prod logs"
+    exit 1
+  fi
+  t1="$(date +%s)"
+  start_backup_loop
+  echo "✅ Aggiornato a $(slot_info "$new" COMMIT) — app ferma per circa $((t1 - t0)) s."
+  echo "   Per tornare indietro: ./rms prod rollback"
+}
+
+cmd_rollback() {
+  load_nvm
+  ensure_db
+  local cur prev
+  cur="$(active_slot)"
+  prev="$(other_slot)"
+  if ! slot_built "$prev"; then
+    echo "✖ Non c'è una versione precedente compilata."
+    exit 1
+  fi
+  echo "→ Torno alla versione $prev ($(slot_info "$prev" COMMIT), compilata $(slot_info "$prev" DATE))."
+  echo "  Nota: le migrazioni del DB NON vengono annullate."
+  prod_env "$(slot_info "$prev" IP)"
+  stop_app
+  if ! start_app "$prev"; then
+    echo "✖ Non parte: riavvio la versione $cur."
+    prod_env "$(slot_info "$cur" IP)"
+    start_app "$cur" || true
+    exit 1
+  fi
+  start_backup_loop
+  echo "✅ Tornato alla versione $prev."
+}
+
+cmd_status() {
+  local slot ip built lb
+  slot="$(active_slot)"
+  ip="$(lan_ip)"
+  if app_running; then
+    built="$(slot_info "$slot" IP)"
+    echo "App:      ✅ accesa (PID $(cat "$PID_FILE"), versione $slot: $(slot_info "$slot" COMMIT) su $(slot_info "$slot" BRANCH), compilata $(slot_info "$slot" DATE))"
+    print_urls
+    if [ -n "$ip" ] && [ "$built" != "$ip" ]; then
+      echo "          ⚠️  IP del Mac ora $ip, ma l'app è compilata per $built: i telefoni non vedranno i dati → ./rms prod deploy"
+    fi
+  else
+    echo "App:      🛑 spenta"
+    [ -n "$(port_pids)" ] && echo "          (porta $PORT occupata da un altro processo: $(echo $(port_pids)))"
+  fi
+  if db_running; then echo "DB:       ✅ acceso (rms_prod, porta $API_PORT)"; else echo "DB:       🛑 spento"; fi
+  if pid_alive "$BACKUP_PID_FILE"; then echo "Backup:   ✅ automatico ogni $BACKUP_MIN min"; else echo "Backup:   — automatico spento"; fi
+  lb="$(last_backup)"
+  [ -n "$lb" ] && echo "          ultimo: $lb"
+  if pid_alive "$CAFF_PID_FILE"; then echo "Stop Mac: ✅ impedito (caffeinate)"; fi
+  echo "IP Mac:   ${ip:-nessuno}"
+}
+
+ok() { echo "  ✅ $*"; }
+ko() { echo "  ❌ $*"; FAILS=$((FAILS + 1)); }
+warn() { echo "  ⚠️  $*"; WARNS=$((WARNS + 1)); }
+
+cmd_check() {
+  FAILS=0; WARNS=0
+  local ip slot built code anon lb age name host port active
+  echo "Controlli prima del servizio"
+  echo ""
+  echo "Server"
+  docker info >/dev/null 2>&1 && ok "Docker acceso" || ko "Docker spento (open -a Docker)"
+  db_running && ok "DB di produzione acceso" || ko "DB di produzione spento (./rms prod start)"
+  app_running && ok "App di produzione accesa" || ko "App di produzione spenta (./rms prod start)"
+  ip="$(lan_ip)"
+  slot="$(active_slot)"
+  built="$(slot_info "$slot" IP)"
+  if [ -z "$ip" ]; then ko "Il Mac non ha un IP di rete"
+  elif [ "$built" = "$ip" ]; then ok "App compilata per l'IP attuale ($ip)"
+  else ko "App compilata per ${built:-?} ma il Mac ora è $ip → ./rms prod deploy"; fi
+  if [ -n "$ip" ]; then
+    code="$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://$ip:$PORT/" || true)"
+    [ "$code" != "000" ] && ok "App raggiungibile in rete: http://$ip:$PORT (HTTP $code)" || ko "App non raggiungibile su http://$ip:$PORT"
+    anon="$(sb status -o env 2>/dev/null | sed -n 's/^PUBLISHABLE_KEY="\(.*\)"$/\1/p' || true)"
+    code="$(curl -s -o /dev/null -m 5 -w '%{http_code}' -H "apikey: $anon" "http://$ip:$API_PORT/rest/v1/restaurant_settings?select=id" || true)"
+    [ "$code" = "200" ] && ok "DB raggiungibile in rete dai telefoni (porta $API_PORT)" || ko "DB non raggiungibile su http://$ip:$API_PORT (HTTP $code)"
+  fi
+  if /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate 2>/dev/null | grep -qi enabled; then
+    warn "Firewall di macOS acceso: se i telefoni non si collegano, consenti 'node' e Docker"
+  fi
+
+  # lo sviluppo (.env.local) punta al DB con un IP scritto a mano: se non è più
+  # quello del Mac, l'app di sviluppo non carica dati e non si possono provare correzioni
+  local dev_url dev_ip
+  dev_url="$(sed -n 's/^NEXT_PUBLIC_SUPABASE_URL=//p' .env.local 2>/dev/null | tail -1)"
+  dev_ip="$(echo "$dev_url" | sed -E 's#^https?://([^:/]+).*#\1#')"
+  if [ -n "$ip" ] && [ -n "$dev_ip" ] && [ "$dev_ip" != "$ip" ] && [ "$dev_ip" != "127.0.0.1" ] && [ "$dev_ip" != "localhost" ]; then
+    warn "Sviluppo: .env.local punta a $dev_ip ma il Mac ora è $ip → correggi NEXT_PUBLIC_SUPABASE_URL e ./rms restart (altrimenti non puoi provare le correzioni su :3001)"
+  elif [ -n "$dev_ip" ]; then
+    ok "Sviluppo: .env.local punta all'IP giusto ($dev_ip)"
+  fi
+
+  echo ""
+  echo "Stampanti (DB di produzione)"
+  if db_running; then
+    local rows
+    rows="$(docker exec "$DB_CONTAINER" psql -U postgres -d postgres -Atc "select name||'|'||host(local_ip)||'|'||port||'|'||is_active||'|'||printer_type from printers order by name" 2>/dev/null || true)"
+    if [ -z "$rows" ]; then ko "Nessuna stampante configurata"; fi
+    local any_active=0
+    while IFS='|' read -r name host port active ptype; do
+      [ -n "$name" ] || continue
+      if [ "$active" != "t" ]; then
+        warn "$name ($ptype, $host:$port) è DISATTIVATA: attivala in Impostazioni → Stampanti"
+        continue
+      fi
+      any_active=1
+      if nc -z -G 2 "$host" "$port" >/dev/null 2>&1; then ok "$name ($ptype) risponde su $host:$port"
+      else ko "$name ($ptype) NON risponde su $host:$port (accesa? cavo? IP giusto?)"; fi
+    done <<< "$rows"
+    [ "$any_active" = 1 ] || ko "Nessuna stampante attiva: le comande non usciranno"
+    # lo sviluppo non deve stampare sulle stampanti vere della serata
+    if docker inspect "$DEV_DB_CONTAINER" >/dev/null 2>&1; then
+      local dev_active
+      dev_active="$(docker exec "$DEV_DB_CONTAINER" psql -U postgres -d postgres -Atc "select string_agg(name||' '||host(local_ip),', ') from printers where is_active" 2>/dev/null || true)"
+      if [ -n "$dev_active" ]; then warn "Il DB di SVILUPPO ha stampanti attive ($dev_active): le prove in sviluppo stamperebbero in cucina"
+      else ok "Il DB di sviluppo non ha stampanti attive"; fi
+    fi
+  fi
+
+  echo ""
+  echo "Mac"
+  if pmset -g ps 2>/dev/null | head -1 | grep -q "AC Power"; then ok "Collegato alla corrente"
+  else ko "A batteria: collegalo alla corrente ($(pmset -g batt 2>/dev/null | grep -o '[0-9]*%' | head -1))"; fi
+  pid_alive "$CAFF_PID_FILE" && ok "Stop automatico del Mac impedito mentre l'app è accesa (tieni il coperchio aperto)" || warn "caffeinate non attivo"
+  local free_gb
+  free_gb="$(df -g / | awk 'NR==2{print $4}')"
+  [ "${free_gb:-0}" -ge 5 ] && ok "Spazio disco libero: ${free_gb} GB" || ko "Spazio disco basso: ${free_gb} GB"
+  if ifconfig 2>/dev/null | grep -q "^utun.*" && scutil --nc list 2>/dev/null | grep -q Connected; then
+    warn "Una VPN risulta collegata: meglio spegnerla durante il servizio"
+  fi
+
+  echo ""
+  echo "Backup"
+  pid_alive "$BACKUP_PID_FILE" && ok "Backup automatico attivo (ogni $BACKUP_MIN min)" || ko "Backup automatico spento (./rms prod restart)"
+  lb="$(last_backup)"
+  if [ -n "$lb" ]; then
+    age=$(( ( $(date +%s) - $(stat -f %m "$lb") ) / 60 ))
+    ok "Ultimo backup $age min fa: $lb"
+  else
+    warn "Nessun backup ancora: ./rms prod backup"
+  fi
+
+  echo ""
+  if [ "$FAILS" -eq 0 ]; then echo "✅ Tutto pronto ($WARNS avvisi)."; else echo "❌ $FAILS problemi da sistemare, $WARNS avvisi."; fi
+  [ "$FAILS" -eq 0 ]
+}
+
+cmd_restore() {
+  local file="${1:-}" was_running=0 f answer
+  if [ -z "$file" ] || [ ! -f "$file" ]; then
+    echo "Uso: ./rms prod restore backups/prod/<file>.dump"
+    echo "Ultimi backup:"
+    ls -t "$BACKUP_DIR"/prod-*.dump 2>/dev/null | head -10 | sed 's/^/  /'
+    exit 1
+  fi
+  echo "⚠️  Il DB di PRODUZIONE tornerà com'era in: $file"
+  echo "   Tutto quello fatto dopo (ordini, conti…) sparisce. Prima faccio comunque un backup di adesso."
+  printf "   Scrivi RIPRISTINA per confermare: "
+  read -r answer
+  [ "$answer" = "RIPRISTINA" ] || { echo "Annullato."; exit 1; }
+  ensure_db
+  f="$(do_backup pre-restore)" || { echo "✖ Senza backup non ripristino."; exit 1; }
+  echo "→ Backup di adesso: $f"
+  if app_running; then was_running=1; stop_backup_loop; stop_app; fi
+  echo "→ Ripristino..."
+  docker exec -i "$DB_CONTAINER" pg_restore -U supabase_admin -d postgres --clean --if-exists \
+    -n public -n supabase_migrations < "$file"
+  echo "  fatto."
+  if [ "$was_running" = 1 ]; then
+    load_nvm
+    prod_env "$(slot_info "$(active_slot)" IP)"
+    start_app "$(active_slot)" && start_backup_loop && echo "✅ App riavviata."
+  fi
+}
+
+cmd_logs() {
+  local file="$LOG_FILE"
+  case "${1:-}" in
+    build) cat "$BUILD_LOG" 2>/dev/null || echo "Nessuna compilazione registrata."; return 0 ;;
+    backup) file="$BACKUP_LOG" ;;
+  esac
+  touch "$file"
+  tail -f "$file"
+}
+
+case "${1:-}" in
+  start) cmd_start ;;
+  stop) cmd_stop ;;
+  restart) cmd_restart ;;
+  deploy) cmd_deploy ;;
+  rollback) cmd_rollback ;;
+  migrate) cmd_migrate ;;
+  status) cmd_status ;;
+  check) cmd_check ;;
+  backup) ensure_db; f="$(do_backup manuale)" && echo "✅ $f" ;;
+  restore) cmd_restore "${2:-}" ;;
+  logs) cmd_logs "${2:-}" ;;
+  psql) docker exec -it "$DB_CONTAINER" psql -U postgres -d postgres ;;
+  _backup-loop) backup_loop ;;
+  *)
+    echo "Uso: ./rms prod {start|deploy|rollback|restart|stop|status|check|backup|restore <file>|migrate|logs [build|backup]|psql}"
+    exit 1
+    ;;
+esac

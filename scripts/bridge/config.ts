@@ -49,7 +49,7 @@ export function loadConfig(root = path.resolve(__dirname, "../..")): BridgeConfi
     guestAppUrl: env.QR_GUEST_APP_URL!.replace(/\/+$/, ""),
     bridgeToken: env.QR_BRIDGE_TOKEN!,
     bridgeSecret: env.QR_BRIDGE_SECRET!,
-    printUrl: (env.QR_PRINT_URL || "http://127.0.0.1:3000").replace(/\/+$/, ""),
+    printUrl: (env.QR_PRINT_URL || "http://127.0.0.1:3001").replace(/\/+$/, ""),
     pollMs: Number(env.QR_BRIDGE_POLL_MS) || 0,
   };
 }

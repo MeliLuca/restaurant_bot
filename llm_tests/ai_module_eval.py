@@ -170,7 +170,7 @@ CASI = [
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", default="http://localhost:3000")
+    ap.add_argument("--base", default="http://localhost:3001")
     ap.add_argument("--reps", type=int, default=1)
     ap.add_argument("--only", default="")
     args = ap.parse_args()

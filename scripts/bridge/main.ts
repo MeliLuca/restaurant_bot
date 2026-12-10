@@ -7,7 +7,8 @@
 //   BRIDGE_SUPABASE_URL           default http://127.0.0.1:54321 (same machine)
 //   QR_GUEST_APP_URL              e.g. https://ordina.example.com
 //   QR_BRIDGE_TOKEN / QR_BRIDGE_SECRET   shared with the guest app
-//   QR_PRINT_URL                  default http://127.0.0.1:3000 (print API)
+//   QR_PRINT_URL                  default http://127.0.0.1:3001 (print API dello sviluppo;
+//                                 la produzione ./rms prod è su :3000)
 //   QR_BRIDGE_POLL_MS             optional, default BRIDGE_POLL_MS (2 s)
 //
 // The bridge only connects OUT: to the guest app over HTTPS, to the local
