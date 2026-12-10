@@ -157,8 +157,10 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, SetupActivity::class.java))
             return
         }
+        val env = Prefs.environmentLabel(prefs.serverUrl)
+        val server = prefs.serverUrl.removePrefix("http://")
         findViewById<TextView>(R.id.server_label).text =
-            getString(R.string.server_label, prefs.serverUrl.removePrefix("http://"))
+            getString(R.string.server_label, if (env.isEmpty()) server else "$server $env")
         if (prefs.backgroundNotifications) KeepAliveService.start(this) else KeepAliveService.stop(this)
         requestNotificationPermissionOnce()
         val path = pendingPath

@@ -81,6 +81,16 @@ class Prefs(context: Context) {
         const val DEFAULT_PORT = 3000
 
         /**
+         * Ambiente del server, dalla porta: sul Mac la produzione (./rms prod) è su 3000,
+         * lo sviluppo (./rms dev) su 3001. Vuoto per qualsiasi altra porta.
+         */
+        fun environmentLabel(serverUrl: String): String = when (Uri.parse(serverUrl).port) {
+            3000 -> "PROD"
+            3001 -> "DEV"
+            else -> ""
+        }
+
+        /**
          * `192.168.1.20` → `http://192.168.1.20:3000`
          * `http://192.168.1.20:8080/qualcosa` → `http://192.168.1.20:8080`
          * Restituisce null se l'indirizzo non è valido.
