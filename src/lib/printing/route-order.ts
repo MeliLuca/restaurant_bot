@@ -46,8 +46,8 @@ export interface RoutableItem {
 
 // Pizzeria slips (user request 2026-12-10, live pilot): a pizza prints "BASE"
 // and then only the ingredients to put on it — variations folded in. Dishes
-// whose name doesn't start with "Base" (the bianche) print no BASE line: their
-// whole recipe is listed. The margherita ("Pomodoro, mozzarella") is BASE.
+// without the full base print "* BIANCA *" (no pomodoro) or "* ROSSA *" (no
+// mozzarella) instead. The margherita ("Pomodoro, mozzarella") is BASE.
 const PIZZA_CATEGORIES = new Set(["pizze", "bruschette"]);
 const BASE_INGREDIENTS = ["pomodoro", "mozzarella"];
 
@@ -82,20 +82,28 @@ export function pizzaLine(
   const isRemoved = (r: { id: string; name: string }) =>
     removals.some((m) => (m.ingredient_id && m.ingredient_id === r.id) || norm(m.name) === norm(r.name));
 
-  // "Base, …" dishes, and the margherita whose whole recipe IS the base
-  const hasBase =
+  // Head of the line: "Base, …" dishes and the margherita (whole recipe IS the
+  // base) → BASE; mozzarella without pomodoro → * BIANCA *; pomodoro without
+  // mozzarella → * ROSSA *. The head's own ingredients aren't listed again.
+  const has = (n: string) => recipe.some((r) => norm(r.name) === n);
+  const head: { label: string; covers: string[] } | null =
     /^\s*base\b/i.test(item.dishName) ||
-    (recipe.length === BASE_INGREDIENTS.length &&
-      BASE_INGREDIENTS.every((b) => recipe.some((r) => norm(r.name) === b)));
+    (recipe.length === BASE_INGREDIENTS.length && BASE_INGREDIENTS.every(has))
+      ? { label: "BASE", covers: BASE_INGREDIENTS }
+      : has("mozzarella") && !has("pomodoro")
+        ? { label: "* BIANCA *", covers: ["mozzarella"] }
+        : has("pomodoro") && !has("mozzarella")
+          ? { label: "* ROSSA *", covers: ["pomodoro"] }
+          : null;
   const listed = recipe
-    .filter((r) => !(hasBase && BASE_INGREDIENTS.includes(norm(r.name))))
+    .filter((r) => !head?.covers.includes(norm(r.name)))
     .sort((a, b) => namePosition(item.dishName!, a.name) - namePosition(item.dishName!, b.name));
 
   const ingredients = [
     ...listed.filter((r) => !isRemoved(r)).map((r) => r.name),
     ...additions.map((m) => m.name),
   ];
-  // a removal that isn't simply dropped from the list (a BASE ingredient, or
+  // a removal that isn't simply dropped from the list (a head ingredient, or
   // one that matches nothing) must still reach the pizzaiolo explicitly
   const silent = listed.filter(isRemoved);
   const modifiers = [
@@ -105,11 +113,11 @@ export function pizzaLine(
     ...parseModifiers(item.notes),
   ];
   const fraction = item.fractionOf ? ` (1/${item.fractionOf})` : "";
-  if (hasBase) return { name: `BASE${fraction}`, ingredients, modifiers };
-  // no BASE: the first ingredient heads the line, the rest follow
+  if (head) return { name: `${head.label}${fraction}`, ingredients, modifiers };
+  // no head: the first ingredient heads the line, the rest follow
   if (ingredients.length === 0) return null;
-  const [head, ...rest] = ingredients;
-  return { name: `${head}${fraction}`, ingredients: rest, modifiers };
+  const [first, ...rest] = ingredients;
+  return { name: `${first}${fraction}`, ingredients: rest, modifiers };
 }
 
 // order_items.notes holds comma-separated modifiers ("NO BASILICO, ben cotta")
