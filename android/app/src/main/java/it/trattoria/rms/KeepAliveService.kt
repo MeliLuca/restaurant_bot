@@ -31,7 +31,7 @@ class KeepAliveService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val n = NotificationCompat.Builder(this, Notifications.CHANNEL_KEEPALIVE)
-            .setSmallIcon(R.drawable.ic_stat_chat)
+            .setSmallIcon(R.drawable.ic_stat_logo)
             .setContentTitle(getString(R.string.keepalive_title))
             .setOngoing(true)
             .setShowWhen(false)

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icona monocromatica del logo (arco con aureola) per la barra di stato -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M4,22.5V10A8,8 0,0 1,20 10V22.5Z M8.7,9.5a3.3,3.3 0,1 0,6.6 0a3.3,3.3 0,1 0,-6.6 0Z M7.5,22.5a4.5,4.5 0,0 1,9 0Z" />
+</vector>
