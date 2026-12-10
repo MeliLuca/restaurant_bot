@@ -59,6 +59,7 @@ import type {
 } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
 import { buildHaystack, normalize, tokenize } from "@/lib/menu-search";
+import { CategoryPicker } from "./category-picker";
 import { cn } from "@/lib/utils";
 
 interface MenuManagerProps {
@@ -1343,18 +1344,11 @@ function MenuItemDialog({
             </div>
             <div className="grid gap-2">
               <Label>{t("menu.category")}</Label>
-              <Select value={categoryId} onValueChange={setCategoryId}>
-                <SelectTrigger className="h-12">
-                  <SelectValue placeholder={t("menu.pickCategory")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <CategoryPicker
+                categories={categories}
+                value={categoryId}
+                onChange={setCategoryId}
+              />
             </div>
           </div>
 
