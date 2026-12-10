@@ -152,13 +152,19 @@ function itemModifiers(
   return [...item.modifiers.map(label), ...parseModifiers(item.notes)];
 }
 
+// "Birra a rotazione — cl 0,20": the printers' code page has no long dash and
+// prints "?" — dropped on CASSA and BAR (user request 2026-12-10).
+function dropDash(name: string): string {
+  return name.replace(/\s*[—–]\s*/g, " ").trim();
+}
+
 // The conto is for the guest: variations (they change what is charged) but
 // none of the kitchen notes — note rapide and the waiter's free text are
 // instructions for the cook only (user decision, 2026-12-07).
 function toTicketLine(item: RoutableItem): TicketLine {
   return {
     quantity: item.quantity,
-    name: item.name,
+    name: dropDash(item.name),
     modifiers: item.modifiers.map(cassaModifierLabel),
     unitPrice: item.unit_price,
     // integer-cent math, same convention as lib/money.ts
@@ -207,7 +213,7 @@ export function buildProductionPayloads(
         if (pizza) return { quantity: i.quantity, ...pizza };
         return {
           quantity: i.quantity,
-          name: i.name,
+          name: printer.printer_type === "BAR" ? dropDash(i.name) : i.name,
           modifiers: itemModifiers(i, modifierLabel),
         };
       }),
