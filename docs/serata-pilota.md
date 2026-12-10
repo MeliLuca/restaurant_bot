@@ -21,6 +21,15 @@ categorie, ingredienti, tavoli (anche 901–916 del Giardino), mappe, regole di 
 impostazioni, stampante, staff. Niente ordini, conti, prenotazioni, chat o code di stampa; tutti i
 tavoli liberi.
 
+## Branch git
+
+- **`dev`**: si lavora qui (è il vecchio `feat/suggeritore-variazioni`).
+- **`prod`**: il commit in servizio. Lo sposta da solo `./rms prod start/deploy/rollback`; se in servizio ci
+  sono modifiche non committate resta dov'è e lo dice. Il push è a mano: `git push origin dev prod`.
+- L'app Android si compila da `feat/android-shell`.
+- Restano **solo in locale**: `feat/qr-ordering`, `claude/qr-*` e le correzioni Fase 0 (`claude/fase0-*`).
+  Il codice QR è già dentro `dev`/`prod`, spento.
+
 ## Prima della serata, al locale
 
 1. **Rete**: collega il Mac alla rete **dello staff** del locale (mai il Wi-Fi ospiti: DB e Studio sono

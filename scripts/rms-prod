@@ -19,6 +19,10 @@
 #   ./rms prod logs [build|backup]   Log live dell'app (o compilazione / backup)
 #   ./rms prod psql       Console SQL sul DB di produzione
 #
+# Branch git: si lavora su "dev"; il branch "prod" lo sposta questo script sul
+# commit messo in servizio (start/deploy/rollback), se non ci sono modifiche
+# non committate. Il push resta a mano.
+#
 # Separazione dallo sviluppo:
 #   - DB: stack Supabase "rms_prod" in deploy/prod (porte 553xx), mai il seed demo.
 #     Lo sviluppo resta su supabase/ (porte 543xx): un "db reset" lì non tocca questo.
@@ -213,6 +217,8 @@ build_slot() {
   {
     echo "IP=$ip"
     echo "COMMIT=$commit"
+    echo "SHA=$(git rev-parse HEAD 2>/dev/null || echo '')"
+    if git diff --quiet HEAD 2>/dev/null; then echo "CLEAN=1"; else echo "CLEAN=0"; fi
     echo "BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
     echo "DATE=$(date '+%F %T')"
   } > "$dir/rms-build.info"
@@ -275,6 +281,29 @@ stop_app() {
   rm -f "$CAFF_PID_FILE"
 }
 
+# Il branch git "prod" segue la versione in servizio: dopo start/deploy/rollback
+# punta al commit compilato. Se la versione in servizio ha modifiche non
+# committate non c'è un commit da indicare: prod resta dov'è e lo diciamo.
+# $1 = slot in servizio
+mark_prod_branch() {
+  local slot="$1" sha clean cur
+  sha="$(slot_info "$slot" SHA)"
+  clean="$(slot_info "$slot" CLEAN)"
+  [ -n "$sha" ] || return 0
+  cur="$(git rev-parse --verify -q refs/heads/prod 2>/dev/null || true)"
+  if [ "$clean" != "1" ]; then
+    echo "   ⚠️  In servizio ci sono modifiche non committate: il branch prod resta su ${cur:0:7}."
+    echo "      Quando hai fatto il commit su dev: ./rms prod deploy (oppure git branch -f prod <commit>)"
+    return 0
+  fi
+  [ "$cur" = "$sha" ] && return 0
+  if git branch -f prod "$sha" >/dev/null 2>&1; then
+    echo "   Branch prod → ${sha:0:7} (ricordati di fare il push: git push origin prod)"
+  else
+    echo "   ⚠️  Non riesco a spostare il branch prod su ${sha:0:7} (è aperto in un worktree?)"
+  fi
+}
+
 print_urls() {
   local ip; ip="$(slot_info "$(active_slot)" IP)"
   echo "   Telefoni / tablet:  http://$ip:$PORT"
@@ -312,6 +341,7 @@ cmd_start() {
   echo ""
   echo "✅ PRODUZIONE accesa — $(slot_info "$slot" COMMIT), compilata $(slot_info "$slot" DATE)"
   print_urls
+  mark_prod_branch "$slot"
   echo "   Backup automatico ogni $BACKUP_MIN min in $BACKUP_DIR/"
 }
 
@@ -377,6 +407,7 @@ cmd_deploy() {
     start_backup_loop
     echo "✅ Versione $new avviata."
     print_urls
+    mark_prod_branch "$new"
     return 0
   fi
   echo "→ Scambio versione $old → $new..."
@@ -392,6 +423,7 @@ cmd_deploy() {
   start_backup_loop
   echo "✅ Aggiornato a $(slot_info "$new" COMMIT) — app ferma per circa $((t1 - t0)) s."
   echo "   Per tornare indietro: ./rms prod rollback"
+  mark_prod_branch "$new"
 }
 
 cmd_rollback() {
@@ -416,6 +448,7 @@ cmd_rollback() {
   fi
   start_backup_loop
   echo "✅ Tornato alla versione $prev."
+  mark_prod_branch "$prev"
 }
 
 cmd_status() {
