@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { calcTotals, unitPriceWithModifiers } from "@/lib/money";
 import type { MenuItem } from "@/lib/database.types";
+import type { CustomSpec } from "@/lib/custom-dish/spec";
 
 /** One variation on a cart line — name/price snapshotted from the pantry */
 export interface SelectedModifier {
@@ -40,6 +41,10 @@ export interface TicketLine {
    * order_items.custom_name and printed instead of the placeholder item's.
    * Such a line is never merged with another. */
   customName?: string;
+  /** "Su misura" request snapshot (search card or AI dialog), frozen when
+   * the line was added; written to order_items.custom_spec for the
+   * analytics, never shown. */
+  customSpec?: CustomSpec;
 }
 
 /** Price charged per unit of a line: base price + modifier adjustments */

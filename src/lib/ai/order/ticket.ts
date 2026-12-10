@@ -5,6 +5,7 @@
 // server's number: what the preview shows is what the ticket will charge.
 
 import { unitPriceWithModifiers } from "@/lib/money";
+import { buildCustomSpec, type CustomSpecOrigin } from "@/lib/custom-dish/spec";
 import type { TicketLine } from "@/stores/ticket-store";
 import type {
   CustomDishProposal,
@@ -76,10 +77,13 @@ export function placeholderCategories(draft: DraftLine[]): string[] {
  * The draft as TicketLine inputs (store.addLines). `unitPrice` is the BASE
  * price, modifiers carry their swap credit; an off-menu line is the
  * category's placeholder at the agreed price, named by its own name.
+ * Every su misura line (both modes) carries its request snapshot, tagged
+ * with where it came from, for the analytics.
  */
 export function draftToTicketLines(
   draft: DraftLine[],
   placeholders: Record<string, string>,
+  origin: CustomSpecOrigin,
 ): Omit<TicketLine, "lineId">[] {
   return draft.flatMap((d): Omit<TicketLine, "lineId">[] => {
     if (d.quantity < 1) return [];
@@ -97,6 +101,7 @@ export function draftToTicketLines(
       ];
     }
     const p = d.proposal;
+    const customSpec = buildCustomSpec(p, d.mode, origin);
     // what the pantry does not have still has to reach the kitchen
     const unknown = p.ingredients.filter((i) => !i.ingredientId).map((i) => `+ ${i.name}`);
     if (d.mode === "variation") {
@@ -109,6 +114,7 @@ export function draftToTicketLines(
           quantity: d.quantity,
           modifiers: p.modifiers,
           notes: unknown,
+          customSpec,
         },
       ];
     }
@@ -126,6 +132,7 @@ export function draftToTicketLines(
         // the free name already lists every ingredient, known or not
         notes: [],
         priceOverridden: true,
+        customSpec,
       },
     ];
   });

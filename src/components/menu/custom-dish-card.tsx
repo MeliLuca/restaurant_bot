@@ -62,7 +62,7 @@ export function CustomDishCard({
         if (!res.ok || !item) throw new Error(`HTTP ${res.status}`);
         placeholders[proposal.categoryId] = item.menuItemId;
       }
-      const lines = draftToTicketLines([draft], placeholders);
+      const lines = draftToTicketLines([draft], placeholders, "search");
       if (lines.length === 0) return;
       useTicketStore.getState().addLines(lines);
       onAdded?.();

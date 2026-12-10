@@ -46,7 +46,7 @@ export function OrderDialog({
       const item = await aiFetch<CustomItemResponse>("/api/ai/order/custom-item", { categoryId });
       placeholders[categoryId] = item.menuItemId;
     }
-    const lines = draftToTicketLines(draft, placeholders);
+    const lines = draftToTicketLines(draft, placeholders, "ai");
     if (lines.length === 0) return;
     useTicketStore.getState().addLines(lines);
     toast.success(t("ai.order.added", { count: lines.length }));
