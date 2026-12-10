@@ -1212,6 +1212,21 @@ function MenuItemDialog({
     return { selected, unselected };
   }, [ingredients, ingredientIds, ingredientFilter]);
 
+  // Codes are not unique in the DB (legacy register duplicates exist), but a
+  // new duplicate is almost always a typo: warn live, block on save unless the
+  // item already had this same code. "05" and "5" count as the same code.
+  const codeKey = (c: string | null | undefined) => {
+    const v = (c ?? "").trim();
+    return /^\d+$/.test(v) ? String(Number(v)) : v.toLowerCase();
+  };
+  const codeTakenBy = useMemo(() => {
+    const k = codeKey(codice);
+    if (!k) return [];
+    return items.filter((i) => i.id !== item?.id && codeKey(i.codice) === k);
+  }, [codice, items, item]);
+  const codeUnchanged = !!item && codeKey(item.codice) === codeKey(codice);
+  const codeBlocked = codeTakenBy.length > 0 && !codeUnchanged;
+
   function toggleIngredient(id: string) {
     setIngredientIds((ids) =>
       ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id],
@@ -1237,6 +1252,11 @@ function MenuItemDialog({
     const parsedCost = parseCost(cost);
     if (parsedCost === undefined) {
       toast.error(t("ai.analytics.validCost"));
+      return;
+    }
+
+    if (codeBlocked) {
+      toast.error(t("menu.codeTaken", { code: codice.trim(), name: codeTakenBy[0].name }));
       return;
     }
 
@@ -1349,6 +1369,16 @@ function MenuItemDialog({
                 placeholder={t("menu.codePlaceholder")}
                 inputMode="numeric"
               />
+              {codeTakenBy.length > 0 && (
+                <p
+                  role="alert"
+                  className={codeBlocked ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
+                >
+                  {t("menu.codeTakenInline", {
+                    names: codeTakenBy.map((i) => i.name).join(", "),
+                  })}
+                </p>
+              )}
             </div>
             <div className="grid gap-2">
               <Label htmlFor="item-cost">{t("ai.analytics.costLabel")}</Label>
