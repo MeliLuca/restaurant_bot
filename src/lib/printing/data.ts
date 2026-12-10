@@ -32,6 +32,7 @@ type ItemRow = {
   notes: string | null;
   fraction_of: number | null;
   custom_name: string | null;
+  menu_item_id: string | null;
   menu_items: {
     name: string;
     target_printer_id: string | null;
@@ -71,7 +72,7 @@ export async function loadOrderPrintContext(
   let itemQuery = sb
     .from("order_items")
     .select(
-      "quantity, unit_price, notes, fraction_of, custom_name, menu_items(name, target_printer_id, categories(name), menu_item_ingredients(ingredient_id, ingredients(name))), order_item_modifiers(ingredient_id, name, price_adjustment, is_removal)",
+      "quantity, unit_price, notes, fraction_of, custom_name, menu_item_id, menu_items(name, target_printer_id, categories(name), menu_item_ingredients(ingredient_id, ingredients(name))), order_item_modifiers(ingredient_id, name, price_adjustment, is_removal)",
     )
     .eq("order_id", orderId)
     .order("created_at");
@@ -131,6 +132,7 @@ export async function loadOrderPrintContext(
             : "Item") +
         (i.fraction_of ? ` (1/${i.fraction_of})` : ""),
       target_printer_id: i.menu_items?.target_printer_id ?? null,
+      menuItemId: i.menu_item_id,
       // pizzeria slips list what goes on the pizza (route-order pizzaLine);
       // a "Fuori menù" line has no recipe of its own
       category: i.custom_name ? null : (i.menu_items?.categories?.name ?? null),

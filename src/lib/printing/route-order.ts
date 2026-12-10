@@ -8,7 +8,6 @@ import type {
   PrintTemplateRow,
   RestaurantSettings,
 } from "@/lib/database.types";
-import { formatEuro } from "./escpos";
 import type {
   CassaTicket,
   PrintPayload,
@@ -35,6 +34,8 @@ export interface RoutableItem {
   modifiers: RoutableModifier[];
   name: string;
   target_printer_id: string | null;
+  /** The menu item ordered (conto: same item + same ingredients → one row) */
+  menuItemId?: string | null;
   /** Menu category ("Pizze"); null for a "Fuori menù" line */
   category?: string | null;
   /** The menu item's own name, without the "(1/3)" fraction suffix */
@@ -136,14 +137,6 @@ function modifierLabel(m: RoutableModifier): string {
   return `${m.is_removal ? "-" : "+"} ${m.name}`;
 }
 
-// CASSA shows each addition's list price as detail; the line's unit price
-// already carries the (diminishing-scaled) surcharge, so these are detail, not
-// extra charges. Removals never deduct, so they print without an amount.
-function cassaModifierLabel(m: RoutableModifier): string {
-  if (m.is_removal || m.price_adjustment <= 0) return modifierLabel(m);
-  return `${modifierLabel(m)} (+${formatEuro(m.price_adjustment)})`;
-}
-
 /** Structured modifiers first, then free-text notes — one print row each */
 function itemModifiers(
   item: RoutableItem,
@@ -158,18 +151,51 @@ function dropDash(name: string): string {
   return name.replace(/\s*[—–]\s*/g, " ").trim();
 }
 
-// The conto is for the guest: variations (they change what is charged) but
-// none of the kitchen notes — note rapide and the waiter's free text are
-// instructions for the cook only (user decision, 2026-12-07).
-function toTicketLine(item: RoutableItem): TicketLine {
-  return {
-    quantity: item.quantity,
-    name: dropDash(item.name),
-    modifiers: item.modifiers.map(cassaModifierLabel),
-    unitPrice: item.unit_price,
-    // integer-cent math, same convention as lib/money.ts
-    lineTotal: (Math.round(item.unit_price * 100) * item.quantity) / 100,
+/** What a varied line actually carries: the recipe minus removals, plus
+ * additions — one comma-separated row. Null when the dish wasn't varied. */
+function orderedIngredients(item: RoutableItem): string | null {
+  if (item.modifiers.length === 0) return null;
+  const removed = (r: { id: string; name: string }) =>
+    item.modifiers.some(
+      (m) => m.is_removal && ((m.ingredient_id && m.ingredient_id === r.id) || norm(m.name) === norm(r.name)),
+    );
+  const names: string[] = [];
+  const add = (n: string) => {
+    if (!names.some((x) => norm(x) === norm(n))) names.push(n);
   };
+  for (const r of item.recipe ?? []) if (!removed(r)) add(r.name);
+  for (const m of item.modifiers) if (!m.is_removal) add(m.name);
+  return names.join(", ");
+}
+
+// The conto is for the guest (user request 2026-12-10): the same dish ordered
+// with the same ingredients is ONE row with its quantity summed; a varied dish
+// prints the ingredients it was ordered with, never the "+ / -" variations.
+// No kitchen notes — they are for the cook (user decision, 2026-12-07).
+export function cassaLines(items: RoutableItem[]): TicketLine[] {
+  const rows = new Map<string, TicketLine>();
+  for (const item of items) {
+    const ingredients = orderedIngredients(item);
+    const name = dropDash(item.name);
+    const key = [item.menuItemId ?? "", name, item.unit_price, ingredients ?? ""].join("|");
+    // integer-cent math, same convention as lib/money.ts
+    const cents = Math.round(item.unit_price * 100) * item.quantity;
+    const row = rows.get(key);
+    if (row) {
+      row.quantity += item.quantity;
+      row.lineTotal = (Math.round(row.lineTotal * 100) + cents) / 100;
+      continue;
+    }
+    rows.set(key, {
+      quantity: item.quantity,
+      name,
+      modifiers: [],
+      ...(ingredients ? { ingredients: [ingredients] } : {}),
+      unitPrice: item.unit_price,
+      lineTotal: cents / 100,
+    });
+  }
+  return Array.from(rows.values());
 }
 
 /**
@@ -246,7 +272,7 @@ export function buildCassaPayload(
     meta,
     company,
     variant,
-    lines: items.map(toTicketLine),
+    lines: cassaLines(items),
     subtotal: order.subtotal,
     taxRate: order.tax_rate,
     tax: order.tax,

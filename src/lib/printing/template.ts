@@ -314,7 +314,8 @@ export function standardTemplate(
   } else {
     const items = createBlock("items", "CONTO") as ItemsBlock;
     items.showPrices = opts.print_prices;
-    items.columnHeader = opts.print_prices;
+    // no "QT DESCRIZIONE PREZZO TOTALE" header (user request 2026-12-10)
+    items.columnHeader = false;
     blocks.push(
       b({ type: "row", left: "{azienda}", right: "", style: style({ align: "center", ...BIG }) }),
       b({ type: "row", left: "{indirizzo}", right: "", style: center }),
@@ -330,7 +331,9 @@ export function standardTemplate(
       b({ type: "row", left: "{variante}", right: "", style: style({ align: "center", ...BIG }) }),
       b({ type: "separator", char: "-", style: style() }),
       b({ type: "row", left: "DOC. N. {numero}", right: "{data}, {ora}", style: style() }),
-      b({ type: "row", left: "{tavolo}", right: "[Op: {operatore}]", style: style() }),
+      // the table stands out, a step below the total (user request 2026-12-10)
+      b({ type: "row", left: "{tavolo}", right: "", style: style({ height: 2, bold: true }) }),
+      b({ type: "row", left: "[Op: {operatore}]", right: "", style: style() }),
       b({ type: "separator", char: "-", style: style() }),
       items,
     );
@@ -338,8 +341,9 @@ export function standardTemplate(
       blocks.push(b({ type: "separator", char: "-", style: style() }));
     }
     const totals = createBlock("totals", "CONTO") as TotalsBlock;
-    totals.showSubtotal = opts.print_prices;
-    totals.showTax = opts.print_prices;
+    // just the total: no imponibile / IVA lines (user request 2026-12-10)
+    totals.showSubtotal = false;
+    totals.showTax = false;
     totals.showTotal = opts.print_grand_total;
     blocks.push(
       totals,

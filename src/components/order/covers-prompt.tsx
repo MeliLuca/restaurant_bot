@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 
 /** Big enough for a long table, small enough that a fat-fingered 200 is caught */
 const MAX_COVERS = 30;
-const QUICK_PICKS = [1, 2, 3, 4, 5, 6];
+// 0: drinks only, no coperto charged (user request 2026-12-10)
+const QUICK_PICKS = [0, 1, 2, 3, 4, 5, 6];
 
 /**
  * Asks how many guests a check is for.
@@ -106,7 +107,7 @@ export function CoversPrompt({
       </div>
 
       {/* Most tables are small: one tap beats four presses of "+" */}
-      <div className="grid grid-cols-6 gap-2">
+      <div className="grid grid-cols-7 gap-2">
         {QUICK_PICKS.map((n) => (
           <button
             key={n}
