@@ -36,6 +36,8 @@ export interface RoutableItem {
   target_printer_id: string | null;
   /** The menu item ordered (conto: same item + same ingredients → one row) */
   menuItemId?: string | null;
+  /** The coperto product (conto: printed first) */
+  isCoperto?: boolean;
   /** Menu category ("Pizze"); null for a "Fuori menù" line */
   category?: string | null;
   /** The menu item's own name, without the "(1/3)" fraction suffix */
@@ -168,12 +170,35 @@ function orderedIngredients(item: RoutableItem): string | null {
   return names.join(", ");
 }
 
+// Conto order (user request 2026-12-10): coperti, caffè, liquori + long
+// drinks, birre (spina, bottiglia, giraffe), bevande, cucina, pizzeria, altro;
+// alphabetical inside each group. Cucina/pizzeria follow where the dish prints.
+const CONTO_GROUP_BY_CATEGORY: Record<string, number> = {
+  "liquori e amari": 2,
+  "long drinks": 2,
+  grappe: 2,
+  "birre alla spina": 3,
+  "birre in bottiglia": 3,
+  giraffe: 3,
+  bibite: 4,
+};
+export function contoGroup(item: RoutableItem, printers: Printer[] = []): number {
+  if (item.isCoperto) return 0;
+  if (/^\s*caff[eè](?![a-zà-ÿ])/i.test(item.dishName ?? item.name)) return 1;
+  const byCategory = CONTO_GROUP_BY_CATEGORY[norm(item.category ?? "")];
+  if (byCategory !== undefined) return byCategory;
+  const printer = printers.find((p) => p.id === item.target_printer_id);
+  if (printer && /pizz/i.test(printer.name)) return 6;
+  if (printer?.printer_type === "CUCINA") return 5;
+  return 7;
+}
+
 // The conto is for the guest (user request 2026-12-10): the same dish ordered
 // with the same ingredients is ONE row with its quantity summed; a varied dish
 // prints the ingredients it was ordered with, never the "+ / -" variations.
 // No kitchen notes — they are for the cook (user decision, 2026-12-07).
-export function cassaLines(items: RoutableItem[]): TicketLine[] {
-  const rows = new Map<string, TicketLine>();
+export function cassaLines(items: RoutableItem[], printers: Printer[] = []): TicketLine[] {
+  const rows = new Map<string, TicketLine & { group: number }>();
   for (const item of items) {
     const ingredients = orderedIngredients(item);
     const name = dropDash(item.name);
@@ -187,6 +212,7 @@ export function cassaLines(items: RoutableItem[]): TicketLine[] {
       continue;
     }
     rows.set(key, {
+      group: contoGroup(item, printers),
       quantity: item.quantity,
       name,
       modifiers: [],
@@ -195,7 +221,13 @@ export function cassaLines(items: RoutableItem[]): TicketLine[] {
       lineTotal: cents / 100,
     });
   }
-  return Array.from(rows.values());
+  return Array.from(rows.values())
+    .sort((a, b) => a.group - b.group || a.name.localeCompare(b.name, "it", { sensitivity: "base" }))
+    .map((row) => {
+      const { group, ...line } = row;
+      void group;
+      return line;
+    });
 }
 
 /**
@@ -272,7 +304,7 @@ export function buildCassaPayload(
     meta,
     company,
     variant,
-    lines: cassaLines(items),
+    lines: cassaLines(items, printers),
     subtotal: order.subtotal,
     taxRate: order.tax_rate,
     tax: order.tax,

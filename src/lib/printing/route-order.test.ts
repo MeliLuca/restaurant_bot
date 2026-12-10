@@ -104,3 +104,47 @@ describe("conto grouping", () => {
     ]);
   });
 });
+
+describe("conto order", () => {
+  const printers = [
+    { id: "k", name: "Cucina", printer_type: "CUCINA" },
+    { id: "z", name: "Pizzeria", printer_type: "CUCINA" },
+    { id: "b", name: "Bar", printer_type: "BAR" },
+  ] as unknown as Printer[];
+  const line = (name: string, over: Partial<RoutableItem> = {}): RoutableItem => ({
+    quantity: 1, unit_price: 1, notes: null, modifiers: [], name, dishName: name,
+    target_printer_id: null, menuItemId: name, ...over,
+  });
+
+  it("coperti, caffè, liquori, birre, bevande, cucina, pizzeria, altro — A→Z inside", () => {
+    const lines = cassaLines(
+      [
+        line("Servizio"),
+        line("Margherita", { category: "Pizze", target_printer_id: "z" }),
+        line("Diavola", { category: "Pizze", target_printer_id: "z" }),
+        line("Toast Normale", { category: "Toast", target_printer_id: "k" }),
+        line("COCA COLA PICCOLA", { category: "Bibite", target_printer_id: "b" }),
+        line("Spaten Media", { category: "Birre alla spina", target_printer_id: "b" }),
+        line("Corona", { category: "Birre in bottiglia", target_printer_id: "b" }),
+        line("Mojito", { category: "Long drinks", target_printer_id: "b" }),
+        line("Caffè espresso", { category: "Dolci", target_printer_id: "k" }),
+        line("Tiramisù", { category: "Dolci", target_printer_id: "k" }),
+        line("Coperto", { category: "Servizio", isCoperto: true }),
+      ],
+      printers,
+    );
+    expect(lines.map((l) => l.name)).toEqual([
+      "Coperto",
+      "Caffè espresso",
+      "Mojito",
+      "Corona",
+      "Spaten Media",
+      "COCA COLA PICCOLA",
+      "Tiramisù",
+      "Toast Normale",
+      "Diavola",
+      "Margherita",
+      "Servizio",
+    ]);
+  });
+});
