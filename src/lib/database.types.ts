@@ -1,3 +1,5 @@
+import type { CustomSpec } from "@/lib/custom-dish/spec";
+
 // Hand-written to match db/schema.sql. Once a Supabase project is linked,
 // regenerate with: npx supabase gen types typescript --linked > src/lib/database.types.ts
 
@@ -797,6 +799,8 @@ export interface Database {
           custom_name: string | null;
           /** Who put the line on the bill: staff or a guest via QR */
           source: OrderItemSource;
+          /** "Su misura" request snapshot (analytics only; null on other lines) */
+          custom_spec: CustomSpec | null;
         };
         Insert: {
           id?: string;
@@ -811,6 +815,7 @@ export interface Database {
           created_at?: string;
           custom_name?: string | null;
           source?: OrderItemSource;
+          custom_spec?: CustomSpec | null;
         };
         Update: {
           id?: string;
@@ -825,6 +830,7 @@ export interface Database {
           created_at?: string;
           custom_name?: string | null;
           source?: OrderItemSource;
+          custom_spec?: CustomSpec | null;
         };
         Relationships: [
           {

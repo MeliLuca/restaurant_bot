@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { CustomSpec } from "@/lib/custom-dish/spec";
 import { calcTotals, remainingBalanceCents, unitPriceWithModifiers } from "@/lib/money";
 import type {
   Database,
@@ -34,6 +35,8 @@ export interface TicketLineInput {
   notes?: string[];
   /** "Fuori menù" line's own name (order_items.custom_name) */
   customName?: string;
+  /** "Su misura" request snapshot (order_items.custom_spec) */
+  customSpec?: CustomSpec;
   /** Ingredients added to / removed from this line */
   modifiers?: Array<{
     ingredientId: string;
@@ -65,6 +68,7 @@ export async function insertOrderItems(
         unit_price: unitPriceWithModifiers(l.unitPrice, l.modifiers ?? []),
         notes: l.notes?.length ? l.notes.join(", ") : null,
         custom_name: l.customName?.trim() || null,
+        custom_spec: l.customSpec ?? null,
         source,
       })),
     )

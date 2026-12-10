@@ -1168,6 +1168,9 @@ export async function splitItemIntoFractions(
       unit_price: cents / 100,
       notes: item.notes,
       fraction_of: parts,
+      // a "Fuori menù" share keeps its name, and a su misura one its request
+      custom_name: item.custom_name,
+      custom_spec: item.custom_spec,
     })),
   );
   if (insertError) throw new Error(insertError.message);
