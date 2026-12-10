@@ -55,9 +55,11 @@ export function printName(name: string, category: string | null | undefined, siz
           .replace(/\s*[—–-]\s*normale\s*$/i, "")
           .replace(/\s*[—–-]\s*maxi\s*$/i, " Maxi"),
       );
-    // "Farcito + salsa rosa" → "Farcito"
-    case "toast":
-      return noSalsaRosa(name).trim();
+    // "Farcito + salsa rosa" → "Toast Farcito"
+    case "toast": {
+      const n = noSalsaRosa(name).trim();
+      return /^toast\b/i.test(n) ? n : `Toast ${n}`;
+    }
     // "Obama + patate fritte e salsa rosa" → "Obama" (the fries are part of the dish)
     case "piatti unici":
       return name.replace(/\s*\+\s*patate\b.*$/i, "").trim();

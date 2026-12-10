@@ -6,9 +6,11 @@ describe("printName", () => {
     expect(printName("Saporita + salsa rosa — normale", "Piadine")).toBe("Saporita");
     expect(printName("Gustosa + salsa rosa — maxi", "Piadine")).toBe("Gustosa Maxi");
   });
-  it("toast: no salsa rosa", () => {
-    expect(printName("Normale + salsa rosa", "Toast")).toBe("Normale");
-    expect(printName("Speciale", "Toast")).toBe("Speciale");
+  it("toast: 'Toast' in front, no salsa rosa", () => {
+    expect(printName("Normale + salsa rosa", "Toast")).toBe("Toast Normale");
+    expect(printName("Farcito + salsa rosa", "Toast")).toBe("Toast Farcito");
+    expect(printName("Speciale", "Toast")).toBe("Toast Speciale");
+    expect(printName("Toast Speciale", "Toast")).toBe("Toast Speciale");
   });
   it("piatti unici: no '+ patate…'", () => {
     expect(printName("Obama + patate fritte e salsa rosa", "Piatti unici")).toBe("Obama");
