@@ -70,6 +70,7 @@ export async function POST(request: Request) {
           : printer.printer_type === "BAR"
             ? "BAR"
             : "CUCINA",
+      destination: printer.name,
       company: settingsResult.data,
       variant,
       service,

@@ -16,6 +16,8 @@ export type SampleService = "table" | "takeaway";
 
 export function sampleTicket(opts: {
   kind: "CASSA" | "CUCINA" | "BAR";
+  /** station name on a comanda (the printer's name), see ProductionTicket */
+  destination?: string;
   company: RestaurantSettings;
   variant?: ContoVariant;
   service?: SampleService;
@@ -41,7 +43,7 @@ export function sampleTicket(opts: {
       name: l.name,
       modifiers: l.modifiers.map((m) => m.replace(/ \(\+€[\d,]+\)$/, "")),
     }));
-    return { kind: opts.kind, meta, company: opts.company, lines };
+    return { kind: opts.kind, destination: opts.destination, meta, company: opts.company, lines };
   }
   const taxRate = 0.1;
   // prices are IVA inclusa: the lines' sum is the total, IVA carved out of it
