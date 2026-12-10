@@ -10,6 +10,7 @@ import type {
 } from "@/lib/database.types";
 import type { TicketMeta } from "./types";
 import type { RoutableItem } from "./route-order";
+import { beerSizes, DRAFT_BEER_CATEGORY, printName, type DrinkSize } from "./print-names";
 
 export interface OrderPrintContext {
   order: Order;
@@ -81,6 +82,18 @@ export async function loadOrderPrintContext(
     await itemQuery.returns<ItemRow[]>();
   if (itemsError) throw new Error(itemsError.message);
 
+  // draft beers print "Piccola"/"Media", worked out from the sibling sizes
+  let sizes = new Map<string, DrinkSize>();
+  if (itemRows.some((i) => i.menu_items?.categories?.name?.trim().toLowerCase() === DRAFT_BEER_CATEGORY)) {
+    const { data: beers, error: beersError } = await sb
+      .from("menu_items")
+      .select("name, codice, categories!inner(name)")
+      .ilike("categories.name", DRAFT_BEER_CATEGORY)
+      .returns<{ name: string; codice: string | null }[]>();
+    if (beersError) throw new Error(beersError.message);
+    sizes = beerSizes(beers ?? []);
+  }
+
   const [
     { data: printers, error: printersError },
     { data: templates, error: templatesError },
@@ -109,7 +122,13 @@ export async function loadOrderPrintContext(
       name:
         (i.custom_name
           ? `FUORI MENÙ ${i.custom_name}`
-          : (i.menu_items?.name ?? "Item")) +
+          : i.menu_items
+            ? printName(
+                i.menu_items.name,
+                i.menu_items.categories?.name,
+                sizes.get(i.menu_items.name),
+              )
+            : "Item") +
         (i.fraction_of ? ` (1/${i.fraction_of})` : ""),
       target_printer_id: i.menu_items?.target_printer_id ?? null,
       // pizzeria slips list what goes on the pizza (route-order pizzaLine);
