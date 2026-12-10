@@ -2,11 +2,11 @@
 // Keys are read as "cassa.footer.<key>"; add every key to both it and en.
 
 export const it = {
-  sendCount: "Invia in cucina ({count})",
+  sendCount: "Invia",
   split: "Dividi",
 };
 
 export const en: typeof it = {
-  sendCount: "Send to kitchen ({count})",
+  sendCount: "Send",
   split: "Split",
 };

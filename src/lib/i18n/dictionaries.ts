@@ -391,7 +391,7 @@ export const it = {
     tax: "IVA",
     paidPaymentsOne: "Pagato (1 pagamento)",
     paidPaymentsMany: "Pagato ({count} pagamenti)",
-    sendToKitchenBtn: "Invia in cucina",
+    sendToKitchenBtn: "Invia",
     noActiveCassa:
       "Nessuna stampante cassa attiva: pre-conto non stampato. Si riattiva in Impostazioni → Stampanti.",
     preReceiptBtn: "Pre-conto",
@@ -2171,7 +2171,7 @@ export const en: typeof it = {
     tax: "VAT",
     paidPaymentsOne: "Paid (1 payment)",
     paidPaymentsMany: "Paid ({count} payments)",
-    sendToKitchenBtn: "Send to Kitchen",
+    sendToKitchenBtn: "Send",
     noActiveCassa:
       "No active till printer: pre-bill not printed. Turn it back on in Settings → Printers.",
     preReceiptBtn: "Pre-Receipt",
