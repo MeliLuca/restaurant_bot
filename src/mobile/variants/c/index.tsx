@@ -3,7 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Minus, ReceiptText, Search, TriangleAlert, X } from "lucide-react";
+import {
+  ChevronLeft,
+  Minus,
+  ReceiptText,
+  Search,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import { CoversChip, CoversPrompt } from "@/components/order/covers-prompt";
 import { MenuList } from "@/components/menu/menu-list";
 import { updateOrderCovers } from "@/lib/api";
@@ -17,7 +24,6 @@ import { formatMoney } from "@/lib/constants";
 import { useT } from "@/lib/i18n/use-translation";
 import { calcTotals } from "@/lib/money";
 import { makeMenuLabeller, type MenuItemView } from "@/lib/menu-display";
-import { cn } from "@/lib/utils";
 import { usePermission } from "@/stores/auth-store";
 import {
   lineUnitPrice,
@@ -348,33 +354,23 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
             </p>
           ) : null}
 
-          {/* Category chips: tap filters, tap again clears */}
-          {!searching && chipCategories.length > 0 && (
-            <div
-              role="toolbar"
-              aria-label={t("uiab.c.categories")}
-              className="-mx-2 flex gap-2 overflow-x-auto px-2 py-2"
+          {/* Picked category: one bar to get back to the grid (user's
+              request 2026-12-11: no sideways scrolling to find a category) */}
+          {!searching && chip && (
+            <button
+              type="button"
+              onClick={() => setChip(null)}
+              className="-mx-2 mt-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-1 border-y bg-muted/40 px-2 text-left"
             >
-              {chipCategories.map((c) => {
-                const active = chip === c.id;
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setChip(active ? null : c.id)}
-                    className={cn(
-                      "h-9 shrink-0 whitespace-nowrap rounded-full border px-3 text-sm",
-                      active
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "bg-background",
-                    )}
-                  >
-                    {c.name}
-                  </button>
-                );
-              })}
-            </div>
+              <ChevronLeft className="h-5 w-5 shrink-0 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">
+                {t("uiab.c.categories")}
+              </span>
+              <span className="text-sm text-muted-foreground">·</span>
+              <span className="min-w-0 truncate text-base font-semibold">
+                {chipCategories.find((c) => c.id === chip)?.name}
+              </span>
+            </button>
           )}
         </div>
 
@@ -409,6 +405,24 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
                 }
               }}
             >
+              {!searching && !chip ? (
+                <div
+                  role="toolbar"
+                  aria-label={t("uiab.c.categories")}
+                  className="grid min-h-0 flex-1 auto-rows-min grid-cols-3 gap-2 overflow-y-auto p-2"
+                >
+                  {chipCategories.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setChip(c.id)}
+                      className="flex min-h-12 items-center justify-center rounded-xl border bg-card px-1.5 text-center text-sm font-medium leading-tight active:bg-accent"
+                    >
+                      <span className="line-clamp-2">{c.name}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
               <MenuList
                 key={chip ?? "all"}
                 categories={categories}
@@ -423,6 +437,7 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
                   setComposeItem(item);
                 }}
               />
+              )}
             </div>
           </>
         )}
