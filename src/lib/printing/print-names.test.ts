@@ -45,3 +45,12 @@ describe("printName", () => {
     expect(p("Birra bionda — lt 1")).toBe("Birra bionda — lt 1");
   });
 });
+
+describe("club sandwich (2026-12-11)", () => {
+  it("drops normale and the dash", async () => {
+    const { printName } = await import("./print-names");
+    expect(printName("Club Sandwich — normale", "Club Sandwich")).toBe("Club Sandwich");
+    expect(printName("Club vegetariano — maxi", "Club Sandwich")).toBe("Club vegetariano Maxi");
+    expect(printName("Club Sandwich", "Club Sandwich")).toBe("Club Sandwich");
+  });
+});

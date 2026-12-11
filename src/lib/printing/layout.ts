@@ -241,6 +241,11 @@ function layoutItems(
 
   const modStyle = { ...style, bold: block.modifierBold };
   for (const line of lines) {
+    // "PIZZA" / "BRUSCHETTA": small, plain, aligned with the dish name
+    if (line.tag) {
+      const small = { ...style, width: 1, height: 1, bold: false, invert: false };
+      b.push(`${" ".repeat(QTY_W * Math.max(1, style.width))}${line.tag}`, small, block.id);
+    }
     const qty = String(line.quantity).padStart(2).slice(0, 2);
     const name = block.uppercase ? line.name.toUpperCase() : line.name;
     const nameLines = wrap(name, nameW);

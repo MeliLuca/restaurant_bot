@@ -55,6 +55,12 @@ export function printName(name: string, category: string | null | undefined, siz
           .replace(/\s*[—–-]\s*normale\s*$/i, "")
           .replace(/\s*[—–-]\s*maxi\s*$/i, " Maxi"),
       );
+    // "Club Sandwich — normale" → "Club Sandwich"; "— maxi" → "Club Sandwich Maxi"
+    // (user request 2026-12-11: no "normale", no dash on the Cucina slip)
+    case "club sandwich":
+      return dropDash(
+        name.replace(/\s*[—–-]\s*normale\s*$/i, "").replace(/\s*[—–-]\s*maxi\s*$/i, " Maxi"),
+      );
     // "Farcito + salsa rosa" → "Toast Farcito"
     case "toast": {
       const n = noSalsaRosa(name).trim();

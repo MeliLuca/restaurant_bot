@@ -71,7 +71,7 @@ function namePosition(dishName: string, ingredient: string): number {
 /** The pizza layout of a slip line, or null to keep the standard layout */
 export function pizzaLine(
   item: RoutableItem,
-): { name: string; ingredients: string[]; modifiers: string[] } | null {
+): { name: string; ingredients: string[]; modifiers: string[]; tag: string } | null {
   if (!item.category || !PIZZA_CATEGORIES.has(norm(item.category))) return null;
   if (!item.dishName || !item.recipe || item.recipe.length === 0) return null;
 
@@ -116,11 +116,12 @@ export function pizzaLine(
     ...parseModifiers(item.notes),
   ];
   const fraction = item.fractionOf ? ` (1/${item.fractionOf})` : "";
-  if (head) return { name: `${head.label}${fraction}`, ingredients, modifiers };
+  const tag = norm(item.category) === "bruschette" ? "BRUSCHETTA" : "PIZZA";
+  if (head) return { name: `${head.label}${fraction}`, ingredients, modifiers, tag };
   // no head: the first ingredient heads the line, the rest follow
   if (ingredients.length === 0) return null;
   const [first, ...rest] = ingredients;
-  return { name: `${first}${fraction}`, ingredients: rest, modifiers };
+  return { name: `${first}${fraction}`, ingredients: rest, modifiers, tag };
 }
 
 // order_items.notes holds comma-separated modifiers ("NO BASILICO, ben cotta")
@@ -149,6 +150,25 @@ function itemModifiers(
 
 // "Birra a rotazione — cl 0,20": the printers' code page has no long dash and
 // prints "?" — dropped on CASSA and BAR (user request 2026-12-10).
+// Conto names (user request 2026-12-11): lower case, each word capitalised —
+// "COCA COLA PICCOLA" → "Coca Cola Piccola". Small Italian connectors stay
+// lower case after the first word ("Speck di Sauris"), an elided article
+// keeps its letter small ("Petto d'Oca"), a unit after a figure stays "1Lt".
+const SMALL_WORDS = new Set(["di", "e", "ed", "con", "a", "al", "alla", "alle", "ai", "da", "del", "della", "dei", "delle", "in", "il", "la", "lo", "le", "gli", "per", "su", "o"]);
+export function titleCase(name: string): string {
+  return name
+    .toLocaleLowerCase("it")
+    .split(" ")
+    .map((w, i) => {
+      if (i > 0 && SMALL_WORDS.has(w)) return w;
+      const m = w.match(/^((?:[dl]|un|dell|dall|nell|all|sull)')(.*)$/);
+      const [pre, rest] = m && i > 0 ? [m[1], m[2]] : ["", w];
+      const cap = rest.replace(/^([^a-zà-öø-ÿ]*)([a-zà-öø-ÿ])/, (_, a: string, c: string) => a + c.toLocaleUpperCase("it"));
+      return pre + cap.replace(/(\d)([a-zà-öø-ÿ])/g, (_, d: string, c: string) => d + c.toLocaleUpperCase("it"));
+    })
+    .join(" ");
+}
+
 function dropDash(name: string): string {
   return name.replace(/\s*[—–]\s*/g, " ").trim();
 }
@@ -203,7 +223,7 @@ export function cassaLines(items: RoutableItem[], printers: Printer[] = []): Tic
   const rows = new Map<string, TicketLine & { group: number }>();
   for (const item of items) {
     const ingredients = orderedIngredients(item);
-    const name = dropDash(item.name);
+    const name = titleCase(dropDash(item.name));
     const key = [item.menuItemId ?? "", name, item.unit_price, ingredients ?? ""].join("|");
     // integer-cent math, same convention as lib/money.ts
     const cents = Math.round(item.unit_price * 100) * item.quantity;

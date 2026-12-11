@@ -143,14 +143,34 @@ describe("conto order", () => {
       "Toast Normale",
       "Corona",
       "Spaten Media",
-      "COCA COLA PICCOLA",
-      "Caffè espresso",
-      "Crema caffè",
+      "Coca Cola Piccola",
+      "Caffè Espresso",
+      "Crema Caffè",
       "Tiramisù",
       "Amaro del Capo",
-      "Grappa barricata",
+      "Grappa Barricata",
       "Mojito",
       "Servizio",
     ]);
+  });
+});
+
+describe("2026-12-11 requests", () => {
+  it("conto names: lower case, each word capitalised", async () => {
+    const { titleCase } = await import("./route-order");
+    expect(titleCase("COCA COLA PICCOLA")).toBe("Coca Cola Piccola");
+    expect(titleCase("Base, speck di Sauris, NOCI")).toBe("Base, Speck di Sauris, Noci");
+    expect(titleCase("Leffe Rossa 1Lt")).toBe("Leffe Rossa 1Lt");
+    expect(titleCase("Mozzarella, misticanza, petto d'oca")).toBe("Mozzarella, Misticanza, Petto d'Oca");
+    expect(titleCase("Tiramisù (1/3)")).toBe("Tiramisù (1/3)");
+    expect(titleCase("Acqua Frizzante")).toBe("Acqua Frizzante");
+  });
+
+  it("pizza and bruschetta slip lines carry their tag", async () => {
+    const { pizzaLine } = await import("./route-order");
+    const base = { quantity: 1, unit_price: 10, notes: null, modifiers: [], target_printer_id: null };
+    const recipe = [{ id: "p", name: "pomodoro" }, { id: "m", name: "mozzarella" }, { id: "s", name: "salsiccia" }];
+    expect(pizzaLine({ ...base, name: "Base, salsiccia", dishName: "Base, salsiccia", category: "Pizze", recipe })?.tag).toBe("PIZZA");
+    expect(pizzaLine({ ...base, name: "Base, salsiccia", dishName: "Base, salsiccia", category: "Bruschette", recipe })?.tag).toBe("BRUSCHETTA");
   });
 });

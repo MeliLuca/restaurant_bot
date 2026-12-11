@@ -35,6 +35,9 @@ export interface TicketLine {
   /** Pizzeria slips: what goes on the pizza, one plain row each, printed
    * before the modifiers */
   ingredients?: string[];
+  /** Pizzeria slips: "PIZZA" / "BRUSCHETTA", printed small above the line so
+   * the pizzaiolo tells them apart (user request 2026-12-11) */
+  tag?: string;
   unitPrice: number;
   lineTotal: number;
 }
@@ -75,7 +78,7 @@ export interface ProductionTicket {
   destination?: string;
   meta: TicketMeta;
   company: RestaurantSettings; // for company placeholders on the slip
-  lines: Array<Pick<TicketLine, "quantity" | "name" | "modifiers" | "ingredients">>;
+  lines: Array<Pick<TicketLine, "quantity" | "name" | "modifiers" | "ingredients" | "tag">>;
   /** Printed above the template, whatever the template says — e.g. the
    * "CAMBIO TAVOLO" notice, which must never be lost to a custom layout */
   banner?: string[];
