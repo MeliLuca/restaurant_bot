@@ -34,7 +34,8 @@ import {
 import { PickupTimeControl } from "@/components/takeaway/pickup-time-control";
 import { TakeawayCapacityBanner } from "@/components/takeaway/capacity-banner";
 import { MHeader } from "@/mobile/components/m-header";
-import { VariationScreen } from "@/mobile/components/variation-screen";
+// the compact bottom sheet built for B fixes the same frictions here
+import { VariationSheetB as VariationScreen } from "@/mobile/variants/b/order/variation-sheet";
 import { TicketLinesSheet } from "@/mobile/components/ticket-lines";
 import type { OrderTarget } from "@/mobile/components/order-screen";
 import { useUiTestRun } from "@/mobile/variants/ui-test";
