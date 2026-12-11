@@ -128,7 +128,7 @@ export type SearchRank = (typeof SearchRank)[keyof typeof SearchRank];
 
 // the pizza base is in the name ("Base, salsiccia, friarielli") but never
 // typed: "salsiccia friarielli" is that pizza exactly
-const IMPLIED_NAME_WORDS = new Set(["base"]);
+const IMPLIED_NAME_WORDS = new Set(["base"].map(stem));
 
 export function searchRank(entry: MenuSearchEntry, words: string[]): SearchRank {
   const codice = normalize(entry.item.codice ?? "");
@@ -151,6 +151,33 @@ export function searchRank(entry: MenuSearchEntry, words: string[]): SearchRank 
   return asked.every(inName) ? SearchRank.Name : SearchRank.Other;
 }
 
+// On the listino "prosciutto" on a pizza IS the cotto (the crudo is always
+// named): "prosciutto cotto" must still find "Base, prosciutto, funghi,
+// carciofi" (user request 2026-12-11). The word stays for ranking, so the
+// pizza is a near match, not an exact one.
+const OPTIONAL_AFTER: Record<string, string[]> = {
+  [stem("prosciutto")]: [stem("cotto")],
+};
+
+/** The words a hit must contain: all typed, minus a qualifier the listino
+ * leaves implicit ("cotto" after "prosciutto") */
+function requiredWords(words: string[]): string[] {
+  return words.filter((w, i) => !(i > 0 && OPTIONAL_AFTER[words[i - 1]]?.includes(w)));
+}
+
+// …but a dish with only the crudo is not what "prosciutto cotto" asked for
+const COTTO = stem("cotto");
+const CRUDO = stem("crudo");
+
+function matchesAll(e: MenuSearchEntry, words: string[], required: string[]): boolean {
+  if (!required.every((w) => e.haystack.includes(w))) return false;
+  const relaxed = required.length < words.length;
+  if (relaxed && words.includes(COTTO) && !e.haystack.includes(COTTO) && e.haystack.includes(CRUDO)) {
+    return false;
+  }
+  return true;
+}
+
 const titleCollator = new Intl.Collator("it", { sensitivity: "base", numeric: true });
 
 /**
@@ -168,8 +195,9 @@ export function searchMenu(
 ): MenuItemView[] {
   const words = tokenize(query);
   if (words.length === 0) return index.map((e) => e.item);
+  const required = requiredWords(words);
   return index
-    .filter((e) => words.every((w) => e.haystack.includes(w)))
+    .filter((e) => matchesAll(e, words, required))
     .map((e) => ({ e, rank: searchRank(e, words) }))
     .sort(
       (a, b) =>
@@ -178,6 +206,17 @@ export function searchMenu(
         titleCollator.compare(a.e.title, b.e.title),
     )
     .map(({ e }) => e.item);
+}
+
+/** The items whose name IS the query (searchRank Exact): a pizza with
+ * exactly the typed toppings, a dish named as typed, an exact codice. */
+export function exactHits(index: MenuSearchIndex, query: string): MenuItemView[] {
+  const words = tokenize(query);
+  if (words.length === 0) return [];
+  const required = requiredWords(words);
+  return index
+    .filter((e) => matchesAll(e, words, required) && searchRank(e, words) === SearchRank.Exact)
+    .map((e) => e.item);
 }
 
 export interface MenuSection {

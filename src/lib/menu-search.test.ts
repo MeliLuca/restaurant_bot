@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Category } from "@/lib/database.types";
 import type { MenuItemView } from "@/lib/menu-display";
-import { buildMenuIndex, groupByCategory, searchMenu } from "./menu-search";
+import { buildMenuIndex, exactHits, groupByCategory, searchMenu } from "./menu-search";
 
 const cat = (id: string, name: string, sort = 0) => ({ id, name, sort_order: sort }) as unknown as Category;
 const item = (id: string, category_id: string, name: string, codice: string | null = null, ingredients: string[] = []) =>
@@ -65,5 +65,30 @@ describe("search ranking (2026-12-11)", () => {
     const late = [cat("pan", "Panini"), cat("sec", "Secondi")];
     expect(groupByCategory(hits, late, true).map((s) => s.category.id)).toEqual(["sec", "pan"]);
     expect(groupByCategory(hits, late).map((s) => s.category.id)).toEqual(["pan", "sec"]);
+  });
+
+  it("exactHits: only the dish that is exactly what was typed", () => {
+    expect(exactHits(index, "salsiccia friarielli").map((i) => i.id)).toEqual(["6"]);
+    expect(exactHits(index, "salsiccia")).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: "8" })]),
+    );
+    expect(exactHits(index, "radicchio")).toEqual([]);
+    expect(exactHits(index, "")).toEqual([]);
+  });
+
+  it("prosciutto cotto finds the pizza that just says prosciutto, as a near match", () => {
+    const idx = buildMenuIndex(
+      [
+        item("p1", "piz", "Base, prosciutto, funghi, carciofi", "1202", ["pomodoro", "mozzarella", "prosciutto", "funghi", "carciofi"]),
+        item("p2", "piz", "Base, cotto, carciofi", "1299", ["prosciutto cotto", "carciofi"]),
+        item("p3", "piz", "Base, carciofi, funghi, crudo di Parma", "1213", ["carciofi", "prosciutto crudo di Parma"]),
+      ],
+      categories,
+    );
+    expect(searchMenu(idx, "carciofi prosciutto cotto").map((i) => i.id).sort()).toEqual(["p1", "p2"]);
+    expect(exactHits(idx, "carciofi prosciutto cotto")).toEqual([]);
+    expect(searchMenu(idx, "cotto").map((i) => i.id)).toEqual(["p2"]);
+    // the crudo is never a "prosciutto cotto", but plain "prosciutto" finds it
+    expect(searchMenu(idx, "carciofi prosciutto").map((i) => i.id).sort()).toEqual(["p1", "p2", "p3"]);
   });
 });

@@ -3,7 +3,7 @@
 import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import type { Category } from "@/lib/database.types";
 import type { MenuItemView } from "@/lib/menu-display";
-import { buildMenuIndex, searchMenu } from "@/lib/menu-search";
+import { buildMenuIndex, exactHits, searchMenu } from "@/lib/menu-search";
 import { useTicketStore } from "@/stores/ticket-store";
 
 /**
@@ -26,9 +26,15 @@ export function useMenuSearch(items: MenuItemView[], categories: Category[]) {
     [items, categories],
   );
 
-  // every hit, all categories: what the su misura card checks against
-  const matches = useMemo(
+  const all = useMemo(
     () => searchMenu(index, deferredQuery),
+    [index, deferredQuery],
+  );
+  // the dishes that ARE what was typed, all categories: only these make the
+  // su misura card unnecessary (user request 2026-12-11: "carciofi prosciutto
+  // cotto" → the su misura first, then 1202)
+  const matches = useMemo(
+    () => exactHits(index, deferredQuery),
     [index, deferredQuery],
   );
 
@@ -40,8 +46,8 @@ export function useMenuSearch(items: MenuItemView[], categories: Category[]) {
     [categories, categoryId],
   );
   const results = useMemo(
-    () => (category ? matches.filter((i) => i.category_id === category.id) : matches),
-    [matches, category],
+    () => (category ? all.filter((i) => i.category_id === category.id) : all),
+    [all, category],
   );
 
   const categoryCounts = useMemo(() => {

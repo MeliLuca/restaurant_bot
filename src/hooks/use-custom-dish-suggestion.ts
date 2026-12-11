@@ -14,10 +14,11 @@ import type { MenuItemView } from "@/lib/menu-display";
 const DEFAULT_MIN_OVERLAP = 0.5;
 
 /**
- * `matches` = the search hits for the same query, every category. A menu dish
- * in the proposal's own category that already has what was typed comes first
- * — the su misura card shows only when there is none (user request
- * 2026-12-11: "prima le pizze che matchano, se non c'è la custom").
+ * `matches` = the menu dishes that are exactly what was typed (exactHits),
+ * every category. One in the proposal's own category makes the su misura
+ * card pointless, so it is hidden; otherwise the card shows first, above the
+ * near matches (user request 2026-12-11: "carciofi e prosciutto cotto" →
+ * the su misura first, then the 1202).
  */
 export function useCustomDishSuggestion(
   query: string,
