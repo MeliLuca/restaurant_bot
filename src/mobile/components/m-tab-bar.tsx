@@ -17,6 +17,8 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useUnreadTotal } from "@/stores/chat-store";
 import { cn } from "@/lib/utils";
 import { mRoutes } from "@/mobile/lib/routes";
+import { QuickOrderTab } from "@/mobile/variants/shared/quick-order";
+import { useUiVariant } from "@/mobile/variants/variant-store";
 
 /**
  * Four tabs plus the Menù, and only the ones this role actually works.
@@ -63,6 +65,10 @@ export function MTabBar() {
   const unread = useUnreadTotal();
   const permissions = useAuthStore((s) => s.user?.permissions ?? []);
   const takeaway = useTakeawayBadge(permissions.includes("view_takeaway"));
+  const variant = useUiVariant();
+  // A/B/C test: in B and C "Ordina veloce" takes the middle slot and the
+  // Menù moves to an icon in the tables header
+  const QuickTab = variant !== "A" ? QuickOrderTab : null;
 
   if (isFocusedFlow(pathname)) return null;
 
@@ -97,6 +103,7 @@ export function MTabBar() {
       {visible.map(({ href, labelKey, icon: Icon, accent }) => {
         const active = pathname.startsWith(href);
         const badge = badgeFor(href);
+        if (accent && QuickTab) return <QuickTab key="quick-order" />;
         if (accent) {
           return (
             <Link

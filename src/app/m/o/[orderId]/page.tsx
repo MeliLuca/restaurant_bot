@@ -1,9 +1,9 @@
-import { BillView } from "@/mobile/components/bill-view";
+import { BillViewSwitch } from "@/mobile/variants/switches";
 
 export default function MobileBillPage({
   params,
 }: {
   params: { orderId: string };
 }) {
-  return <BillView orderId={params.orderId} />;
+  return <BillViewSwitch orderId={params.orderId} />;
 }

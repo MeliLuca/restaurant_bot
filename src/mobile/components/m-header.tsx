@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, Monitor } from "lucide-react";
 import { useT } from "@/lib/i18n/use-translation";
 import { useUiModeStore } from "@/stores/ui-mode-store";
+import { VariantBadge } from "@/mobile/variants/variant-badge";
 
 /**
  * Compact phone header: a back affordance, a title, and an optional action.
@@ -52,6 +53,8 @@ export function MHeader({
         {title}
       </h1>
       {action}
+      {/* A/B/C UI test switch (2026-12-11) */}
+      <VariantBadge />
     </header>
   );
 }

@@ -1,4 +1,4 @@
-import { OrderScreen } from "@/mobile/components/order-screen";
+import { OrderScreenSwitch } from "@/mobile/variants/switches";
 
 export default function MobileOrderPage({
   params,
@@ -9,7 +9,7 @@ export default function MobileOrderPage({
 }) {
   // subtable travels as ?s= because it is nullable and free-text
   return (
-    <OrderScreen
+    <OrderScreenSwitch
       target={{
         kind: "table",
         tableId: params.tableId,

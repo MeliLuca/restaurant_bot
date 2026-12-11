@@ -11,6 +11,8 @@ import { aiEn, aiIt } from "./ai";
 import { cassaEn, cassaIt } from "./cassa";
 // Ordina dal tavolo (QR), staff side
 import { qrEn, qrIt } from "./qr";
+// Mobile A/B/C UI test (2026-12-11)
+import { uiabEn, uiabIt } from "./uiab";
 
 export const it = {
   common: {
@@ -1810,6 +1812,7 @@ export const it = {
   },
   ai: aiIt,
   cassa: cassaIt,
+  uiab: uiabIt,
   qr: qrIt,
 };
 
@@ -3584,6 +3587,7 @@ export const en: typeof it = {
   },
   ai: aiEn,
   cassa: cassaEn,
+  uiab: uiabEn,
   qr: qrEn,
 };
 

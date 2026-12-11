@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ReceiptText, TriangleAlert } from "lucide-react";
@@ -37,6 +37,7 @@ import { TakeawayCapacityBanner } from "@/components/takeaway/capacity-banner";
 import { MHeader } from "./m-header";
 import { VariationScreen } from "./variation-screen";
 import { TicketLinesSheet } from "./ticket-lines";
+import { useUiTestRun } from "@/mobile/variants/ui-test";
 
 /** What this screen is adding items to */
 export type OrderTarget =
@@ -119,6 +120,12 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
     variations,
   });
   const keyboardInset = useKeyboardInset();
+  // A/B/C UI test: same measuring points in every variant
+  const uiTest = useUiTestRun("order", takeaway ? null : (table?.name ?? null));
+  const { mark } = uiTest;
+  useEffect(() => {
+    if (query.trim()) mark("search");
+  }, [query, mark]);
 
   const pendingCount = lines.reduce((n, l) => n + l.quantity, 0);
   const pendingTotal = calcTotals(
@@ -188,6 +195,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
         l.modifiers.length === 0 && !l.notes?.length && !l.customName && !l.customSpec,
     );
     const line = plain.at(-1) ?? ofItem.at(-1);
+    uiTest.mark("listRemove");
     if (line) setQuantity(line.lineId, line.quantity - 1);
   }
 
@@ -220,8 +228,10 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
   }
 
   async function handleSend() {
+    const sentLines = lines.length;
     const ok = await send();
     if (ok) {
+      uiTest.finish(sentLines);
       setTicketOpen(false);
       // back where the new round is now on the bill
       router.push(backHref);
@@ -306,7 +316,10 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
               variant="rows"
               onAdd={handleAdd}
               onRemove={handleRemove}
-              onLongPress={setComposeItem}
+              onLongPress={(item) => {
+                uiTest.mark("variation");
+                setComposeItem(item);
+              }}
               scrollToCategoryId={scrollToCategoryId}
               onScrolledToCategory={onScrolledToCategory}
             />
@@ -359,7 +372,10 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
       {ticketOpen && (
         <TicketLinesSheet
           onClose={() => setTicketOpen(false)}
-          onEditModifiers={setEditLine}
+          onEditModifiers={(l) => {
+            uiTest.mark("variation");
+            setEditLine(l);
+          }}
           canEditLine={canEditLine}
           total={pendingTotal}
           busy={busy}
