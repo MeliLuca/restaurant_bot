@@ -35,6 +35,7 @@ type ItemRow = {
   menu_item_id: string | null;
   menu_items: {
     name: string;
+    codice: string | null;
     target_printer_id: string | null;
     is_coperto: boolean;
     categories: { name: string } | null;
@@ -73,7 +74,7 @@ export async function loadOrderPrintContext(
   let itemQuery = sb
     .from("order_items")
     .select(
-      "quantity, unit_price, notes, fraction_of, custom_name, menu_item_id, menu_items(name, target_printer_id, is_coperto, categories(name), menu_item_ingredients(ingredient_id, ingredients(name))), order_item_modifiers(ingredient_id, name, price_adjustment, is_removal)",
+      "quantity, unit_price, notes, fraction_of, custom_name, menu_item_id, menu_items(name, codice, target_printer_id, is_coperto, categories(name), menu_item_ingredients(ingredient_id, ingredients(name))), order_item_modifiers(ingredient_id, name, price_adjustment, is_removal)",
     )
     .eq("order_id", orderId)
     .order("created_at");
@@ -134,6 +135,7 @@ export async function loadOrderPrintContext(
         (i.fraction_of ? ` (1/${i.fraction_of})` : ""),
       target_printer_id: i.menu_items?.target_printer_id ?? null,
       menuItemId: i.menu_item_id,
+      codice: i.custom_name ? null : (i.menu_items?.codice ?? null),
       isCoperto: !i.custom_name && (i.menu_items?.is_coperto ?? false),
       // pizzeria slips list what goes on the pizza (route-order pizzaLine);
       // a "Fuori menù" line has no recipe of its own

@@ -62,7 +62,9 @@ describe("notes on print", () => {
     );
     const line = (p!.ticket as CassaTicket).lines[0];
     expect(line.modifiers).toEqual([]);
-    expect(line.ingredients).toEqual(["Pomodoro, Mozzarella, Bufala"]);
+    // only the full ingredient list, never the dish name + ingredients
+    expect(line.name).toBe("Pomodoro, Mozzarella, Bufala");
+    expect(line.ingredients).toBeUndefined();
   });
 });
 
@@ -97,11 +99,20 @@ describe("conto grouping", () => {
       pizza({ modifiers: [noMozz] }),
       pizza({ unit_price: 5 }),
     ]);
-    expect(lines.map((l) => [l.quantity, l.ingredients?.[0] ?? null, l.unitPrice])).toEqual([
-      [2, null, 6],
+    expect(lines.map((l) => [l.quantity, l.name, l.unitPrice])).toEqual([
+      [2, "Margherita", 6],
+      [1, "Margherita", 5],
       [2, "Pomodoro", 6],
-      [1, null, 5],
     ]);
+  });
+
+  it("groups by codice; same name with another codice stays apart", () => {
+    const lines = cassaLines([
+      plain({ name: "Base, salamino piccante", menuItemId: "a", codice: "1204", unit_price: 9 }),
+      plain({ name: "Base, salamino piccante", menuItemId: "b", codice: "01204", unit_price: 9 }),
+      plain({ name: "Base, salamino piccante", menuItemId: "c", codice: "204", unit_price: 7.5 }),
+    ]);
+    expect(lines.map((l) => [l.quantity, l.unitPrice])).toEqual([[2, 9], [1, 7.5]]);
   });
 });
 

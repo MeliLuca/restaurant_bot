@@ -36,6 +36,9 @@ export interface RoutableItem {
   target_printer_id: string | null;
   /** The menu item ordered (conto: same item + same ingredients → one row) */
   menuItemId?: string | null;
+  /** The menu item's codice: the conto groups lines by it (user request
+   * 2026-12-11), falling back to the menu item */
+  codice?: string | null;
   /** The coperto product (conto: printed first) */
   isCoperto?: boolean;
   /** Menu category ("Pizze"); null for a "Fuori menù" line */
@@ -219,12 +222,20 @@ export function contoGroup(item: RoutableItem, printers: Printer[] = []): number
 // with the same ingredients is ONE row with its quantity summed; a varied dish
 // prints the ingredients it was ordered with, never the "+ / -" variations.
 // No kitchen notes — they are for the cook (user decision, 2026-12-07).
+// 2026-12-11: rows group by codice ("05" = "5"), and a varied dish prints
+// ONLY its full ingredient list in place of the dish name.
 export function cassaLines(items: RoutableItem[], printers: Printer[] = []): TicketLine[] {
   const rows = new Map<string, TicketLine & { group: number }>();
   for (const item of items) {
     const ingredients = orderedIngredients(item);
-    const name = titleCase(dropDash(item.name));
-    const key = [item.menuItemId ?? "", name, item.unit_price, ingredients ?? ""].join("|");
+    const fraction = item.fractionOf ? ` (1/${item.fractionOf})` : "";
+    const name = ingredients
+      ? titleCase(ingredients) + fraction
+      : titleCase(dropDash(item.name));
+    const code = (item.codice ?? "").trim();
+    const codeKey = /^\d+$/.test(code) ? String(Number(code)) : code.toLowerCase();
+    const dish = codeKey ? `codice:${codeKey}` : (item.menuItemId ?? "");
+    const key = [dish, item.menuItemId ? fraction : name, item.unit_price, ingredients ?? ""].join("|");
     // integer-cent math, same convention as lib/money.ts
     const cents = Math.round(item.unit_price * 100) * item.quantity;
     const row = rows.get(key);
@@ -238,7 +249,6 @@ export function cassaLines(items: RoutableItem[], printers: Printer[] = []): Tic
       quantity: item.quantity,
       name,
       modifiers: [],
-      ...(ingredients ? { ingredients: [ingredients] } : {}),
       unitPrice: item.unit_price,
       lineTotal: cents / 100,
     });
