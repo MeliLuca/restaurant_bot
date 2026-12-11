@@ -67,7 +67,16 @@ export function TicketLinesSheetB({
               <button
                 type="button"
                 aria-expanded={active}
-                onClick={() => setActiveId(active ? null : l.lineId)}
+                onClick={(e) => {
+                  setActiveId(active ? null : l.lineId);
+                  // a bar opened on a bottom row must not hide under the footer
+                  const row = e.currentTarget.parentElement;
+                  if (!active && row) {
+                    requestAnimationFrame(() =>
+                      row.scrollIntoView({ block: "nearest" }),
+                    );
+                  }
+                }}
                 className="flex w-full items-start gap-2 px-3 py-2.5 text-left"
               >
                 <span className="w-8 shrink-0 pt-px text-base font-semibold tabular-nums text-muted-foreground">

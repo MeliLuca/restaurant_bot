@@ -139,6 +139,24 @@ export function VariationSheetB({
     }
   }, [keyboardInset]);
 
+  // While the note is focused, follow any viewport resize (keyboard opening
+  // in a WebView that resizes the layout instead of reporting an inset)
+  function followNote(el: HTMLTextAreaElement) {
+    const recenter = () => el.scrollIntoView({ block: "center" });
+    window.setTimeout(recenter, 300);
+    const vv = window.visualViewport;
+    window.addEventListener("resize", recenter);
+    vv?.addEventListener("resize", recenter);
+    el.addEventListener(
+      "blur",
+      () => {
+        window.removeEventListener("resize", recenter);
+        vv?.removeEventListener("resize", recenter);
+      },
+      { once: true },
+    );
+  }
+
   function addSuggestion(id: string) {
     setState((s) => toggleAddition(s, id));
     setQuery("");
@@ -395,13 +413,7 @@ export function VariationSheetB({
                       e.currentTarget.blur();
                     }
                   }}
-                  onFocus={(e) => {
-                    const el = e.currentTarget;
-                    window.setTimeout(
-                      () => el.scrollIntoView({ block: "center" }),
-                      300,
-                    );
-                  }}
+                  onFocus={(e) => followNote(e.currentTarget)}
                   maxLength={CUSTOM_NOTE_MAX}
                   placeholder={t("m.customNotePlaceholder")}
                   autoComplete="off"
@@ -434,7 +446,7 @@ export function VariationSheetB({
                   {formatMoney(effectiveBase)}
                 </span>,
               )}
-              {priceOpen && (
+              {(priceOpen || !priceValid) && (
                 <div className="flex items-center justify-between gap-3 pb-2 text-sm text-muted-foreground">
                   <label htmlFor="mb-base-price">{t("pos.base")}</label>
                   <input
