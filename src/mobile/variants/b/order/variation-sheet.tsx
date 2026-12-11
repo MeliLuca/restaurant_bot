@@ -99,9 +99,9 @@ export function VariationSheetB({
   const [addOpen, setAddOpen] = useState(
     () => initialModifiers.some((m) => !m.isRemoval) || !hasRemoveSection,
   );
-  const [notesOpen, setNotesOpen] = useState(
-    () => initialNotes.length > 0 || (!hasRemoveSection && !variationsAllowed),
-  );
+  // notes open by default: the note was one of the user's frictions, so it
+  // must never be a hidden extra tap (2026-12-11)
+  const [notesOpen, setNotesOpen] = useState(true);
   const [priceOpen, setPriceOpen] = useState(false);
 
   const parsedPrice = Number.parseFloat(priceText);

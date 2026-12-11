@@ -297,11 +297,8 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Escape") setQuery("");
-                // Enter with exactly one hit adds it, like a till's code field
-                if (e.key === "Enter" && searching && shown.length === 1) {
-                  e.preventDefault();
-                  handleTapAdd(shown[0]);
-                }
+                // no "Enter adds the only hit": the result list trails the
+                // keystrokes, so a fast Enter could add the wrong dish
               }}
               placeholder={t("uiab.c.searchPlaceholder")}
               aria-label={t("uiab.c.searchAria")}

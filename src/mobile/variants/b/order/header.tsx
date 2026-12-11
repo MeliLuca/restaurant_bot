@@ -45,17 +45,20 @@ export function OrderHeaderB({
           </Link>
         )
       )}
-      <h1 className="flex min-w-0 flex-1 items-baseline gap-1.5 leading-none">
+      <h1 className="flex min-w-fit flex-1 items-baseline gap-1.5 leading-none">
         {prefix && (
           <span className="shrink-0 text-sm font-medium text-muted-foreground">
             {prefix}
           </span>
         )}
-        <span className="min-w-0 truncate py-1 text-2xl font-bold tabular-nums tracking-tight">
+        <span className="whitespace-nowrap py-1 text-2xl font-bold tabular-nums tracking-tight">
           {title}
         </span>
       </h1>
-      {action}
+      {/* the table number never gives way: the action shrinks instead */}
+      <div className="flex min-w-0 shrink items-center overflow-hidden [&_button]:max-w-[9.5rem] [&_button]:truncate">
+        {action}
+      </div>
       <VariantBadge />
     </header>
   );
