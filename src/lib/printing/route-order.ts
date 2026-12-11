@@ -170,27 +170,29 @@ function orderedIngredients(item: RoutableItem): string | null {
   return names.join(", ");
 }
 
-// Conto order (user request 2026-12-10): coperti, caffè, liquori + long
-// drinks, birre (spina, bottiglia, giraffe), bevande, cucina, pizzeria, altro;
-// alphabetical inside each group. Cucina/pizzeria follow where the dish prints.
+// Conto order (user request 2026-12-11): coperti, pizzeria, cucina, birre
+// (spina, bottiglia, giraffe), bevande, caffè, dolci, liquori, grappe, long
+// drinks, everything else; alphabetical inside each group. Pizzeria/cucina
+// follow where the dish prints.
 const CONTO_GROUP_BY_CATEGORY: Record<string, number> = {
-  "liquori e amari": 2,
-  "long drinks": 2,
-  grappe: 2,
   "birre alla spina": 3,
   "birre in bottiglia": 3,
   giraffe: 3,
   bibite: 4,
+  dolci: 6,
+  "liquori e amari": 7,
+  grappe: 8,
+  "long drinks": 9,
 };
 export function contoGroup(item: RoutableItem, printers: Printer[] = []): number {
   if (item.isCoperto) return 0;
-  if (/^\s*caff[eè](?![a-zà-ÿ])/i.test(item.dishName ?? item.name)) return 1;
+  if (/^\s*caff[eè](?![a-zà-ÿ])/i.test(item.dishName ?? item.name)) return 5;
   const byCategory = CONTO_GROUP_BY_CATEGORY[norm(item.category ?? "")];
   if (byCategory !== undefined) return byCategory;
   const printer = printers.find((p) => p.id === item.target_printer_id);
-  if (printer && /pizz/i.test(printer.name)) return 6;
-  if (printer?.printer_type === "CUCINA") return 5;
-  return 7;
+  if (printer && /pizz/i.test(printer.name)) return 1;
+  if (printer?.printer_type === "CUCINA") return 2;
+  return 10;
 }
 
 // The conto is for the guest (user request 2026-12-10): the same dish ordered

@@ -116,34 +116,40 @@ describe("conto order", () => {
     target_printer_id: null, menuItemId: name, ...over,
   });
 
-  it("coperti, caffè, liquori, birre, bevande, cucina, pizzeria, altro — A→Z inside", () => {
+  it("coperti, pizzeria, cucina, birre, bevande, caffè, dolci, liquori, grappe, long drinks, altro — A→Z inside", () => {
     const lines = cassaLines(
       [
         line("Servizio"),
-        line("Margherita", { category: "Pizze", target_printer_id: "z" }),
-        line("Diavola", { category: "Pizze", target_printer_id: "z" }),
-        line("Toast Normale", { category: "Toast", target_printer_id: "k" }),
+        line("Mojito", { category: "Long drinks", target_printer_id: "b" }),
+        line("Grappa barricata", { category: "Grappe", target_printer_id: "b" }),
+        line("Amaro del Capo", { category: "Liquori e amari", target_printer_id: "b" }),
+        line("Tiramisù", { category: "Dolci", target_printer_id: "k" }),
+        line("Crema caffè", { category: "Dolci", target_printer_id: "k" }),
+        line("Caffè espresso", { category: "Dolci", target_printer_id: "k" }),
         line("COCA COLA PICCOLA", { category: "Bibite", target_printer_id: "b" }),
         line("Spaten Media", { category: "Birre alla spina", target_printer_id: "b" }),
         line("Corona", { category: "Birre in bottiglia", target_printer_id: "b" }),
-        line("Mojito", { category: "Long drinks", target_printer_id: "b" }),
-        line("Caffè espresso", { category: "Dolci", target_printer_id: "k" }),
-        line("Tiramisù", { category: "Dolci", target_printer_id: "k" }),
+        line("Toast Normale", { category: "Toast", target_printer_id: "k" }),
+        line("Margherita", { category: "Pizze", target_printer_id: "z" }),
+        line("Diavola", { category: "Pizze", target_printer_id: "z" }),
         line("Coperto", { category: "Servizio", isCoperto: true }),
       ],
       printers,
     );
     expect(lines.map((l) => l.name)).toEqual([
       "Coperto",
-      "Caffè espresso",
-      "Mojito",
+      "Diavola",
+      "Margherita",
+      "Toast Normale",
       "Corona",
       "Spaten Media",
       "COCA COLA PICCOLA",
+      "Caffè espresso",
+      "Crema caffè",
       "Tiramisù",
-      "Toast Normale",
-      "Diavola",
-      "Margherita",
+      "Amaro del Capo",
+      "Grappa barricata",
+      "Mojito",
       "Servizio",
     ]);
   });
