@@ -221,6 +221,8 @@ function layoutItems(
   block: ItemsBlock,
   lines: Array<Pick<TicketLine, "quantity" | "name" | "modifiers"> & Partial<TicketLine>>,
   money: boolean,
+  /** printed before the quantity ("> " on the rest-of-the-round lines) */
+  prefix = "",
 ) {
   const style = { ...lineStyle(block.style), align: "left" as const };
   const cols = b.cols(style);
@@ -257,7 +259,7 @@ function layoutItems(
         block.id,
       );
     } else {
-      b.push(`${qty} ${nameLines[0]}`, style, block.id);
+      b.push(`${prefix}${prefix ? qty.trimStart() : qty} ${nameLines[0]}`, style, block.id);
     }
     for (const cont of nameLines.slice(1)) b.push(`   ${cont}`, style, block.id);
 
@@ -295,7 +297,7 @@ function layoutOthers(
   };
   b.push("-".repeat(b.cols(small)), small, block.id);
   // dish names only, no station headings (user request 2026-12-11)
-  layoutItems(b, smallBlock, others.flatMap((o) => o.lines), false);
+  layoutItems(b, smallBlock, others.flatMap((o) => o.lines), false, "> ");
 }
 
 function layoutTotals(
