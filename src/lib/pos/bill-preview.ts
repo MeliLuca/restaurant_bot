@@ -83,3 +83,63 @@ export function previewItemsPaymentCents(
   );
   return Math.min(amountCents, remainingCents);
 }
+
+/** How many units of each line the guest is paying (split by item). A line
+ * of 2 caffè can be paid 1 at a time (user request 2026-12-11). */
+export type UnitPicks = Map<string, number>;
+
+/** Tap on a line: take all of its units, or drop it */
+export function togglePick(picks: UnitPicks, item: { id: string; quantity: number }): UnitPicks {
+  const next = new Map(picks);
+  if (next.has(item.id)) next.delete(item.id);
+  else next.set(item.id, item.quantity);
+  return next;
+}
+
+/** −/+ on a line: 0..quantity units, 0 drops it */
+export function stepPick(
+  picks: UnitPicks,
+  item: { id: string; quantity: number },
+  delta: number,
+): UnitPicks {
+  const next = new Map(picks);
+  const count = Math.min(item.quantity, Math.max(0, (next.get(item.id) ?? 0) + delta));
+  if (count === 0) next.delete(item.id);
+  else next.set(item.id, count);
+  return next;
+}
+
+/** Units picked in all */
+export function pickedUnits(picks: UnitPicks): number {
+  return Array.from(picks.values()).reduce((n, c) => n + c, 0);
+}
+
+/**
+ * The charge for paying `picks`: exactly what payForItems will charge once
+ * each partly-picked line has been split into "picked" + "rest" lines.
+ */
+export function previewUnitsPaymentCents(
+  order: { total: number; tax_rate: number },
+  items: PayableItem[],
+  payments: { amount: number }[],
+  picks: UnitPicks,
+): number {
+  const expanded: PayableItem[] = [];
+  const ids: string[] = [];
+  for (const i of items) {
+    const count = picks.get(i.id);
+    if (!count || i.paid_by_payment_id !== null) {
+      expanded.push(i);
+      continue;
+    }
+    if (count >= i.quantity) {
+      expanded.push(i);
+      ids.push(i.id);
+      continue;
+    }
+    expanded.push({ ...i, id: `${i.id}#picked`, quantity: count });
+    expanded.push({ ...i, quantity: i.quantity - count });
+    ids.push(`${i.id}#picked`);
+  }
+  return previewItemsPaymentCents(order, expanded, payments, ids);
+}

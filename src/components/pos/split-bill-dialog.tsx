@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/tabs";
 import {
   payEvenShare,
-  payForItems,
+  payForItemUnits,
   printPartialReceipt,
   remainingBalanceCents,
   splitCopertoPerGuest,
@@ -34,8 +34,12 @@ import { menuLabelText, orderItemLabel } from "@/lib/menu-display";
 import {
   evenSharesLeft,
   evenSharesPaid,
+  pickedUnits,
   previewEvenShareCents,
-  previewItemsPaymentCents,
+  previewUnitsPaymentCents,
+  stepPick,
+  togglePick,
+  type UnitPicks,
 } from "@/lib/pos/bill-preview";
 import { useT, type TFn } from "@/lib/i18n/use-translation";
 import { cn } from "@/lib/utils";
@@ -72,7 +76,8 @@ export function SplitBillDialog({
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [people, setPeople] = useState(2);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  // units picked per line: 2 caffè on one line can be paid 1 at a time
+  const [picks, setPicks] = useState<UnitPicks>(new Map());
   const [splittingItemId, setSplittingItemId] = useState<string | null>(null);
   // orders whose coperto this dialog has already expanded — the call is
   // idempotent, this only spares the round trip on every tab switch
@@ -89,25 +94,13 @@ export function SplitBillDialog({
   const nextShareCents = previewEvenShareCents(order, payments, sharesLeft);
 
   const selectedItems = useMemo(
-    () => unpaid.filter((i) => selected.has(i.id)),
-    [unpaid, selected],
+    () => unpaid.filter((i) => picks.has(i.id)),
+    [unpaid, picks],
   );
-  // Same function payForItems uses, so the label cannot disagree with the charge.
-  const selectionCents = previewItemsPaymentCents(
-    order,
-    items,
-    payments,
-    Array.from(selected),
-  );
-
-  function toggleSelected(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
+  const selectedUnits = pickedUnits(picks);
+  // Same math payForItems uses after the split, so the label cannot disagree
+  // with the charge.
+  const selectionCents = previewUnitsPaymentCents(order, items, payments, picks);
 
   /**
    * Entering the by-item tab turns the cover charge into one line per guest,
@@ -159,12 +152,12 @@ export function SplitBillDialog({
     if (selectedItems.length === 0) return;
     setBusy(true);
     try {
-      const result = await payForItems(
+      const result = await payForItemUnits(
         order.id,
-        selectedItems.map((i) => i.id),
+        new Map(Array.from(picks).filter(([id]) => selectedItems.some((i) => i.id === id))),
         userId,
       );
-      setSelected(new Set());
+      setPicks(new Map());
       // Partial receipt with ONLY the items just paid — best-effort print
       const [print] = await Promise.allSettled([
         printPartialReceipt(order.id, result.paidItemIds, result.paidAmount),
@@ -198,8 +191,8 @@ export function SplitBillDialog({
     try {
       await splitItemIntoFractions(order.id, itemId, parts);
       setSplittingItemId(null);
-      setSelected((prev) => {
-        const next = new Set(prev);
+      setPicks((prev) => {
+        const next = new Map(prev);
         next.delete(itemId);
         return next;
       });
@@ -306,16 +299,17 @@ export function SplitBillDialog({
               <div className="flex flex-col gap-1.5">
                 {items.map((i) => {
                   const paid = i.paid_by_payment_id !== null;
-                  const checked = selected.has(i.id);
+                  const picked = picks.get(i.id) ?? 0;
+                  const checked = picked > 0;
                   return (
                     <div key={i.id} className="flex flex-col gap-1">
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           disabled={paid || busy}
-                          onClick={() => toggleSelected(i.id)}
+                          onClick={() => setPicks((p) => togglePick(p, i))}
                           className={cn(
-                            "flex min-h-12 flex-1 items-center gap-3 rounded-md border px-3 text-left text-sm transition-colors",
+                            "flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-md border px-3 text-left text-sm transition-colors",
                             paid
                               ? "border-transparent bg-muted text-muted-foreground line-through"
                               : checked
@@ -342,6 +336,37 @@ export function SplitBillDialog({
                             {formatMoney(i.unit_price * i.quantity)}
                           </span>
                         </button>
+                        {!paid && i.quantity > 1 && (
+                          <div
+                            className="flex h-12 shrink-0 items-center rounded-md border"
+                            role="group"
+                            aria-label={t("pos.unitsToPayAria", { name: itemDisplayName(i, t) })}
+                          >
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-12 w-11"
+                              aria-label={t("pos.unitsLess")}
+                              disabled={busy || picked === 0}
+                              onClick={() => setPicks((p) => stepPick(p, i, -1))}
+                            >
+                              <Minus className="h-4 w-4" />
+                            </Button>
+                            <span className="min-w-12 text-center text-sm font-medium tabular-nums">
+                              {picked}/{i.quantity}
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-12 w-11"
+                              aria-label={t("pos.unitsMore")}
+                              disabled={busy || picked === i.quantity}
+                              onClick={() => setPicks((p) => stepPick(p, i, 1))}
+                            >
+                              <Plus className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        )}
                         {!paid && (
                           <Button
                             variant="outline"
@@ -390,12 +415,12 @@ export function SplitBillDialog({
               disabled={busy || selectedItems.length === 0}
               onClick={handlePaySelected}
             >
-              {selectedItems.length === 1
+              {selectedUnits === 1
                 ? t("pos.payOneItem", {
                     amount: formatMoney(selectionCents / 100),
                   })
                 : t("pos.payManyItems", {
-                    count: selectedItems.length,
+                    count: selectedUnits,
                     amount: formatMoney(selectionCents / 100),
                   })}
             </Button>

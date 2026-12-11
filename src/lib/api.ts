@@ -1135,6 +1135,103 @@ export async function payForItems(
 }
 
 /**
+ * Move `count` units of a line onto a new line of their own (same price,
+ * notes, variations, timing), so they can be paid apart from the rest —
+ * 2 caffè on one line, one guest pays 1 (user request 2026-12-11). The
+ * original line keeps its id and the other units; totals do not change.
+ * Returns the new line's id.
+ */
+export async function splitOffUnits(
+  orderId: string,
+  orderItemId: string,
+  count: number,
+): Promise<string> {
+  const sb = getSupabase();
+  const { data: item, error } = await sb
+    .from("order_items")
+    .select("*, order_item_modifiers(ingredient_id, name, price_adjustment, is_removal)")
+    .eq("id", orderItemId)
+    .eq("order_id", orderId)
+    .single();
+  if (error) throw new Error(error.message);
+  if (item.paid_by_payment_id) throw new Error("Item is already paid");
+  if (!Number.isInteger(count) || count < 1 || count >= item.quantity) {
+    throw new Error("Pick fewer units than the line holds");
+  }
+
+  // insert first: if anything fails after it, the extra line is removed
+  // and the original is never short of units
+  const { data: created, error: insertError } = await sb
+    .from("order_items")
+    .insert({
+      order_id: orderId,
+      menu_item_id: item.menu_item_id,
+      quantity: count,
+      unit_price: item.unit_price,
+      notes: item.notes,
+      fraction_of: item.fraction_of,
+      custom_name: item.custom_name,
+      // dishesPerUnit is per unit: the same spec holds for any quantity
+      custom_spec: item.custom_spec,
+      created_at: item.created_at,
+      ready_at: item.ready_at,
+      source: item.source,
+    })
+    .select("id")
+    .single();
+  if (insertError) throw new Error(insertError.message);
+
+  const undo = async (message: string): Promise<never> => {
+    await sb.from("order_items").delete().eq("id", created.id);
+    throw new Error(message);
+  };
+  const mods = item.order_item_modifiers ?? [];
+  if (mods.length > 0) {
+    const { error: modError } = await sb
+      .from("order_item_modifiers")
+      .insert(mods.map((m) => ({ ...m, order_item_id: created.id })));
+    if (modError) await undo(modError.message);
+  }
+  const { error: updateError } = await sb
+    .from("order_items")
+    .update({ quantity: item.quantity - count })
+    .eq("id", orderItemId)
+    .is("paid_by_payment_id", null);
+  if (updateError) await undo(updateError.message);
+
+  // No-op by construction, but keeps stored totals authoritative.
+  await recomputeOrderTotals(orderId);
+  return created.id;
+}
+
+/**
+ * Pay some units of some lines: lines picked only in part are split first
+ * (splitOffUnits), then the picked lines are paid together.
+ */
+export async function payForItemUnits(
+  orderId: string,
+  picks: Map<string, number>,
+  userId: string | null,
+): Promise<ItemsPaymentResult> {
+  const open = await requireOpenOrder(orderId);
+  const unpaid = open.items.filter((i) => i.paid_by_payment_id === null);
+  const partial = unpaid.filter((i) => {
+    const c = picks.get(i.id);
+    return c !== undefined && c > 0 && c < i.quantity;
+  });
+  if (partial.length > 0) {
+    await assertNotPayingOnline(orderId, partial.map((i) => i.id));
+  }
+  const ids: string[] = [];
+  for (const i of unpaid) {
+    const c = picks.get(i.id);
+    if (!c) continue;
+    ids.push(c < i.quantity ? await splitOffUnits(orderId, i.id, c) : i.id);
+  }
+  return payForItems(orderId, ids, userId);
+}
+
+/**
  * Split one shared line into `parts` standalone 1/parts fractions (quantity 1
  * each) that the split-by-item flow can pay individually. The line total is
  * distributed in integer cents (splitCents), so the fractions sum back to the

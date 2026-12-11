@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import {
   payEvenShare,
-  payForItems,
+  payForItemUnits,
   printPartialReceipt,
   splitCopertoPerGuest,
   splitItemIntoFractions,
@@ -32,8 +32,12 @@ import { remainingBalanceCents } from "@/lib/money";
 import {
   evenSharesLeft,
   evenSharesPaid,
+  pickedUnits,
   previewEvenShareCents,
-  previewItemsPaymentCents,
+  previewUnitsPaymentCents,
+  stepPick,
+  togglePick,
+  type UnitPicks,
 } from "@/lib/pos/bill-preview";
 import type { TableStatus } from "@/lib/database.types";
 import { useAuthStore, usePermission } from "@/stores/auth-store";
@@ -82,7 +86,8 @@ export function PayScreen({ orderId }: { orderId: string }) {
 
   const [mode, setMode] = useState<PayMode>("all");
   const [people, setPeople] = useState(2);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  // units picked per line: 2 caffè on one line can be paid 1 at a time
+  const [picks, setPicks] = useState<UnitPicks>(new Map());
   const [splittingItemId, setSplittingItemId] = useState<string | null>(null);
   // orders whose coperto this screen has already expanded — the call is
   // idempotent, this only spares the round trip on every mode switch
@@ -193,8 +198,8 @@ export function PayScreen({ orderId }: { orderId: string }) {
   async function chargeSelectedItems() {
     setPayBusy(true);
     try {
-      const result = await payForItems(orderId, Array.from(selected), userId);
-      setSelected(new Set());
+      const result = await payForItemUnits(orderId, picks, userId);
+      setPicks(new Map());
       // a partial receipt holds only the lines just paid — best-effort
       const [print] = await Promise.allSettled([
         printPartialReceipt(orderId, result.paidItemIds, result.paidAmount),
@@ -247,8 +252,8 @@ export function PayScreen({ orderId }: { orderId: string }) {
     try {
       await splitItemIntoFractions(orderId, itemId, parts);
       setSplittingItemId(null);
-      setSelected((prev) => {
-        const next = new Set(prev);
+      setPicks((prev) => {
+        const next = new Map(prev);
         next.delete(itemId);
         return next;
       });
@@ -318,12 +323,10 @@ export function PayScreen({ orderId }: { orderId: string }) {
   const evenPaid = evenSharesPaid(payments);
   const sharesLeft = evenSharesLeft(payments, people);
   const nextShareCents = previewEvenShareCents(order, payments, sharesLeft);
-  // the function payForItems itself calls, so the label cannot lie
-  const selectionCents = previewItemsPaymentCents(
-    order,
-    items,
-    payments,
-    Array.from(selected),
+  // the math payForItems itself does after the split, so the label cannot lie
+  const selectionCents = previewUnitsPaymentCents(order, items, payments, picks);
+  const selectedUnits = pickedUnits(
+    new Map(Array.from(picks).filter(([id]) => unpaid.some((i) => i.id === id))),
   );
 
   // Reachable only by typing the URL — the bill screen refuses to link here
@@ -460,23 +463,17 @@ export function PayScreen({ orderId }: { orderId: string }) {
           <div className="flex flex-col gap-2">
             {items.map((i) => {
               const paid = i.paid_by_payment_id !== null;
-              const checked = selected.has(i.id);
+              const picked = picks.get(i.id) ?? 0;
+              const checked = picked > 0;
               return (
                 <div key={i.id} className="flex flex-col gap-1">
                   <div className="flex items-stretch gap-2">
                     <button
                       type="button"
                       disabled={paid || busy}
-                      onClick={() =>
-                        setSelected((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(i.id)) next.delete(i.id);
-                          else next.add(i.id);
-                          return next;
-                        })
-                      }
+                      onClick={() => setPicks((p) => togglePick(p, i))}
                       className={cn(
-                        "flex min-h-14 flex-1 items-center gap-3 rounded-xl border px-3 text-left text-base",
+                        "flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-xl border px-3 text-left text-base",
                         paid
                           ? "border-transparent bg-muted text-muted-foreground line-through"
                           : checked
@@ -521,6 +518,35 @@ export function PayScreen({ orderId }: { orderId: string }) {
                       </button>
                     )}
                   </div>
+                  {!paid && i.quantity > 1 && (
+                    <div
+                      className="flex items-center justify-end gap-2 pr-16"
+                      role="group"
+                      aria-label={t("pos.unitsToPayAria", { name: itemDisplayName(i, t) })}
+                    >
+                      <button
+                        type="button"
+                        aria-label={t("pos.unitsLess")}
+                        disabled={busy || picked === 0}
+                        onClick={() => setPicks((p) => stepPick(p, i, -1))}
+                        className="flex h-11 w-11 items-center justify-center rounded-xl border disabled:opacity-40"
+                      >
+                        <Minus className="h-5 w-5" />
+                      </button>
+                      <span className="min-w-12 text-center text-base font-semibold tabular-nums">
+                        {picked}/{i.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={t("pos.unitsMore")}
+                        disabled={busy || picked === i.quantity}
+                        onClick={() => setPicks((p) => stepPick(p, i, 1))}
+                        className="flex h-11 w-11 items-center justify-center rounded-xl border disabled:opacity-40"
+                      >
+                        <Plus className="h-5 w-5" />
+                      </button>
+                    </div>
+                  )}
                   {splittingItemId === i.id && (
                     <div className="flex items-center gap-2 rounded-xl bg-muted p-2">
                       <span className="px-1 text-xs text-muted-foreground">
@@ -620,16 +646,16 @@ export function PayScreen({ orderId }: { orderId: string }) {
         {mode === "items" && (
           <button
             type="button"
-            disabled={busy || selected.size === 0 || unpaid.length === 0}
+            disabled={busy || selectedUnits === 0 || unpaid.length === 0}
             onClick={() => void chargeSelectedItems()}
             className="flex min-h-14 w-full items-center justify-center rounded-xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50"
           >
-            {selected.size === 1
+            {selectedUnits === 1
               ? t("pos.payOneItem", {
                   amount: formatMoney(selectionCents / 100),
                 })
               : t("pos.payManyItems", {
-                  count: selected.size,
+                  count: selectedUnits,
                   amount: formatMoney(selectionCents / 100),
                 })}
           </button>
