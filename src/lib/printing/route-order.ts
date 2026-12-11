@@ -207,6 +207,10 @@ const CONTO_GROUP_BY_CATEGORY: Record<string, number> = {
   grappe: 8,
   "long drinks": 9,
 };
+const CONTO_KIND_BY_CATEGORY: Record<string, string> = {
+  pizze: "Pizza",
+  bruschette: "Bruschetta",
+};
 export function contoGroup(item: RoutableItem, printers: Printer[] = []): number {
   if (item.isCoperto) return 0;
   if (/^\s*caff[eè](?![a-zà-ÿ])/i.test(item.dishName ?? item.name)) return 5;
@@ -229,9 +233,13 @@ export function cassaLines(items: RoutableItem[], printers: Printer[] = []): Tic
   for (const item of items) {
     const ingredients = orderedIngredients(item);
     const fraction = item.fractionOf ? ` (1/${item.fractionOf})` : "";
-    const name = ingredients
+    const bare = ingredients
       ? titleCase(ingredients) + fraction
       : titleCase(dropDash(item.name));
+    // a pizza and a bruschetta share names ("Base, salamino piccante"): the
+    // conto says which (user request 2026-12-11)
+    const kind = CONTO_KIND_BY_CATEGORY[norm(item.category ?? "")];
+    const name = kind && !norm(bare).startsWith(norm(kind)) ? `${kind} ${bare}` : bare;
     const code = (item.codice ?? "").trim();
     const codeKey = /^\d+$/.test(code) ? String(Number(code)) : code.toLowerCase();
     const dish = codeKey ? `codice:${codeKey}` : (item.menuItemId ?? "");

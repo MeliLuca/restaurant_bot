@@ -114,6 +114,23 @@ describe("conto grouping", () => {
     ]);
     expect(lines.map((l) => [l.quantity, l.unitPrice])).toEqual([[2, 9], [1, 7.5]]);
   });
+
+  it("says Pizza or Bruschetta in front of the name, varied lines too", () => {
+    const lines = cassaLines([
+      plain({ name: "Base, salamino piccante", menuItemId: "a", category: "Pizze", unit_price: 9 }),
+      plain({ name: "Base, salamino piccante", menuItemId: "c", category: "Bruschette", unit_price: 7.5 }),
+      plain({
+        name: "Margherita", menuItemId: "m", category: "Pizze", unit_price: 6,
+        recipe: [{ id: "p", name: "pomodoro" }, { id: "m", name: "mozzarella" }],
+        modifiers: [{ name: "funghi", price_adjustment: 0, is_removal: false }],
+      }),
+    ]);
+    expect(lines.map((l) => l.name)).toEqual([
+      "Bruschetta Base, Salamino Piccante",
+      "Pizza Base, Salamino Piccante",
+      "Pizza Pomodoro, Mozzarella, Funghi",
+    ]);
+  });
 });
 
 describe("conto order", () => {
@@ -149,8 +166,8 @@ describe("conto order", () => {
     );
     expect(lines.map((l) => l.name)).toEqual([
       "Coperto",
-      "Diavola",
-      "Margherita",
+      "Pizza Diavola",
+      "Pizza Margherita",
       "Toast Normale",
       "Corona",
       "Spaten Media",
