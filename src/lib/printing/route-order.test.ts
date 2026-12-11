@@ -174,3 +174,37 @@ describe("2026-12-11 requests", () => {
     expect(pizzaLine({ ...base, name: "Base, salsiccia", dishName: "Base, salsiccia", category: "Bruschette", recipe })?.tag).toBe("BRUSCHETTA");
   });
 });
+
+describe("food slips show the rest of the round (2026-12-11)", () => {
+  const named = (id: string, type: string, name: string) =>
+    ({ ...printer(id, type), name }) as Printer;
+  const printers = [
+    named("pz", "CUCINA", "Pizzeria"),
+    named("fr", "CUCINA", "Fritti e piatti unici"),
+    named("bar", "BAR", "Bar"),
+  ];
+  const line = (name: string, target: string): RoutableItem => ({
+    quantity: 1, unit_price: 5, notes: null, modifiers: [], name, target_printer_id: target,
+  });
+  const payloads = buildProductionPayloads(
+    [line("Margherita", "pz"), line("Patatine fritte", "fr"), line("Coca", "bar")],
+    printers, [], company, meta,
+  );
+  const ticket = (id: string) => payloads.find((p) => p.printer.id === id)!.ticket as ProductionTicket;
+
+  it("lists the other food stations, never the bar", () => {
+    expect(ticket("pz").others).toEqual([
+      { station: "Fritti e piatti unici", lines: [{ quantity: 1, name: "Patatine fritte", modifiers: [] }] },
+    ]);
+    expect(ticket("fr").others?.map((o) => o.station)).toEqual(["Pizzeria"]);
+  });
+
+  it("leaves the bar slip alone", () => {
+    expect(ticket("bar").others).toBeUndefined();
+  });
+
+  it("adds nothing when the round has one food station", () => {
+    const only = buildProductionPayloads([line("Margherita", "pz")], printers, [], company, meta);
+    expect((only[0].ticket as ProductionTicket).others).toBeUndefined();
+  });
+});

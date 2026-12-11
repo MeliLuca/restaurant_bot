@@ -278,8 +278,21 @@ export function buildProductionPayloads(
     groups.set(item.target_printer_id, group);
   }
 
+  // Food = CUCINA-type stations (pizzeria included); the bar is not food.
+  const isFood = (p: Printer) => p.printer_type === "CUCINA";
+  const plainLine = (i: RoutableItem) => ({
+    quantity: i.quantity,
+    name: i.name,
+    modifiers: itemModifiers(i, modifierLabel),
+  });
+
   return Array.from(groups, ([printerId, group]) => {
     const printer = active.get(printerId)!;
+    const others = isFood(printer)
+      ? Array.from(groups)
+          .filter(([id]) => id !== printerId && isFood(active.get(id)!))
+          .map(([id, g]) => ({ station: active.get(id)!.name, lines: g.map(plainLine) }))
+      : [];
     const ticket: ProductionTicket = {
       kind: printer.printer_type === "BAR" ? "BAR" : "CUCINA",
       destination: printer.name,
@@ -297,6 +310,7 @@ export function buildProductionPayloads(
           modifiers: itemModifiers(i, modifierLabel),
         };
       }),
+      ...(others.length ? { others } : {}),
     };
     return { printer, ticket, template: resolveTemplate(printer, "COMANDA", templates) };
   });

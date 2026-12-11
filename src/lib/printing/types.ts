@@ -79,6 +79,13 @@ export interface ProductionTicket {
   meta: TicketMeta;
   company: RestaurantSettings; // for company placeholders on the slip
   lines: Array<Pick<TicketLine, "quantity" | "name" | "modifiers" | "ingredients" | "tag">>;
+  /** Food slips (user request 2026-12-11): the rest of the round's food,
+   * grouped by the station that makes it, printed small under the slip's own
+   * dishes so every station sees what is going out to the table */
+  others?: Array<{
+    station: string;
+    lines: Array<Pick<TicketLine, "quantity" | "name" | "modifiers">>;
+  }>;
   /** Printed above the template, whatever the template says — e.g. the
    * "CAMBIO TAVOLO" notice, which must never be lost to a custom layout */
   banner?: string[];

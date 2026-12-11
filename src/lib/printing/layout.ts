@@ -279,6 +279,26 @@ function layoutItems(
   }
 }
 
+/** Food slips: the rest of the round's food under a divider, at normal size
+ * (half the 2x dish lines), dish names only. */
+function layoutOthers(
+  b: DocBuilder,
+  block: ItemsBlock,
+  others: NonNullable<Extract<Ticket, { kind: "CUCINA" | "BAR" }>["others"]>,
+) {
+  const small: LineStyle = { ...NORMAL, align: "left" };
+  const smallBlock: ItemsBlock = {
+    ...block,
+    style: { ...block.style, width: 1, height: 1, bold: false, invert: false },
+    modifierBold: false,
+    gapLines: 0,
+  };
+  b.push("-".repeat(b.cols(small)), small, block.id);
+  b.push("ALTRO PER IL TAVOLO", { ...small, bold: true }, block.id);
+  // dish names only, no station headings (user request 2026-12-11)
+  layoutItems(b, smallBlock, others.flatMap((o) => o.lines), false);
+}
+
 function layoutTotals(
   b: DocBuilder,
   block: TotalsBlock,
@@ -366,6 +386,7 @@ export function layoutTicket(
         break;
       case "items":
         layoutItems(b, block, ticket.lines, money);
+        if (ticket.kind !== "CASSA" && ticket.others?.length) layoutOthers(b, block, ticket.others);
         break;
       case "totals":
         printed = ticket.kind === "CASSA" && layoutTotals(b, block, ticket);
