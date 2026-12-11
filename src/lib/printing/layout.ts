@@ -167,7 +167,10 @@ class DocBuilder {
     return columnsFor(this.paper, style.font, style.width);
   }
 
-  push(text: string, style: LineStyle, blockId: string | null) {
+  push(raw: string, style: LineStyle, blockId: string | null) {
+    // the long dash isn't in the printers' code page and comes out as "?":
+    // every ticket prints a plain "-" instead (user decision 2026-12-11)
+    const text = raw.replace(/[—–]/g, "-");
     const cols = this.cols(style);
     this.lines.push({ text, style, blockId, cols, overflow: text.length > cols });
   }

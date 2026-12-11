@@ -10,7 +10,6 @@ import type {
 } from "@/lib/database.types";
 import type { TicketMeta } from "./types";
 import type { RoutableItem } from "./route-order";
-import { beerSizes, DRAFT_BEER_CATEGORY, printName, type DrinkSize } from "./print-names";
 
 export interface OrderPrintContext {
   order: Order;
@@ -35,6 +34,7 @@ type ItemRow = {
   menu_item_id: string | null;
   menu_items: {
     name: string;
+    print_name: string | null;
     codice: string | null;
     target_printer_id: string | null;
     is_coperto: boolean;
@@ -74,7 +74,7 @@ export async function loadOrderPrintContext(
   let itemQuery = sb
     .from("order_items")
     .select(
-      "quantity, unit_price, notes, fraction_of, custom_name, menu_item_id, menu_items(name, codice, target_printer_id, is_coperto, categories(name), menu_item_ingredients(ingredient_id, ingredients(name))), order_item_modifiers(ingredient_id, name, price_adjustment, is_removal)",
+      "quantity, unit_price, notes, fraction_of, custom_name, menu_item_id, menu_items(name, print_name, codice, target_printer_id, is_coperto, categories(name), menu_item_ingredients(ingredient_id, ingredients(name))), order_item_modifiers(ingredient_id, name, price_adjustment, is_removal)",
     )
     .eq("order_id", orderId)
     .order("created_at");
@@ -84,18 +84,6 @@ export async function loadOrderPrintContext(
   const { data: itemRows, error: itemsError } =
     await itemQuery.returns<ItemRow[]>();
   if (itemsError) throw new Error(itemsError.message);
-
-  // draft beers print "Piccola"/"Media", worked out from the sibling sizes
-  let sizes = new Map<string, DrinkSize>();
-  if (itemRows.some((i) => i.menu_items?.categories?.name?.trim().toLowerCase() === DRAFT_BEER_CATEGORY)) {
-    const { data: beers, error: beersError } = await sb
-      .from("menu_items")
-      .select("name, codice, categories!inner(name)")
-      .ilike("categories.name", DRAFT_BEER_CATEGORY)
-      .returns<{ name: string; codice: string | null }[]>();
-    if (beersError) throw new Error(beersError.message);
-    sizes = beerSizes(beers ?? []);
-  }
 
   const [
     { data: printers, error: printersError },
@@ -121,16 +109,13 @@ export async function loadOrderPrintContext(
       modifiers: i.order_item_modifiers ?? [],
       // fractional shares of a split item print as "Tiramisù (1/3)"
       // a "Fuori menù" line prints its own name, flagged so the cook knows
-      // it is not a dish off the card
+      // it is not a dish off the card; a menu dish prints its print_name as
+      // written (empty = its menu name) — user decision 2026-12-11
       name:
         (i.custom_name
           ? `FUORI MENÙ ${i.custom_name}`
           : i.menu_items
-            ? printName(
-                i.menu_items.name,
-                i.menu_items.categories?.name,
-                sizes.get(i.menu_items.name),
-              )
+            ? i.menu_items.print_name?.trim() || i.menu_items.name
             : "Item") +
         (i.fraction_of ? ` (1/${i.fraction_of})` : ""),
       target_printer_id: i.menu_items?.target_printer_id ?? null,

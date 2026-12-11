@@ -342,6 +342,8 @@ export async function createMenuItem(item: {
   sortOrder: number;
   targetPrinterId: string | null;
   codice: string | null;
+  /** printed on every ticket; null = print the name */
+  printName?: string | null;
   allowsVariations: boolean;
   /** optional food cost of one portion (null = unknown) */
   cost?: number | null;
@@ -355,6 +357,7 @@ export async function createMenuItem(item: {
       sort_order: item.sortOrder,
       target_printer_id: item.targetPrinterId,
       codice: item.codice,
+      print_name: item.printName ?? null,
       allows_variations: item.allowsVariations,
       cost: item.cost ?? null,
     })
@@ -373,6 +376,7 @@ export async function updateMenuItem(
     is_available?: boolean;
     target_printer_id?: string | null;
     codice?: string | null;
+    print_name?: string | null;
     allows_variations?: boolean;
     /** optional food cost of one portion (null = unknown) */
     cost?: number | null;

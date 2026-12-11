@@ -115,7 +115,7 @@ describe("conto grouping", () => {
     expect(lines.map((l) => [l.quantity, l.unitPrice])).toEqual([[2, 9], [1, 7.5]]);
   });
 
-  it("says Pizza or Bruschetta in front of the name, varied lines too", () => {
+  it("prints the print name as written; only a varied line gets Pizza/Bruschetta", () => {
     const lines = cassaLines([
       plain({ name: "Base, salamino piccante", menuItemId: "a", category: "Pizze", unit_price: 9 }),
       plain({ name: "Base, salamino piccante", menuItemId: "c", category: "Bruschette", unit_price: 7.5 }),
@@ -126,8 +126,8 @@ describe("conto grouping", () => {
       }),
     ]);
     expect(lines.map((l) => l.name)).toEqual([
-      "Bruschetta Base, Salamino Piccante",
-      "Pizza Base, Salamino Piccante",
+      "Base, salamino piccante",
+      "Base, salamino piccante",
       "Pizza Pomodoro, Mozzarella, Funghi",
     ]);
   });
@@ -166,17 +166,17 @@ describe("conto order", () => {
     );
     expect(lines.map((l) => l.name)).toEqual([
       "Coperto",
-      "Pizza Diavola",
-      "Pizza Margherita",
+      "Diavola",
+      "Margherita",
       "Toast Normale",
       "Corona",
       "Spaten Media",
-      "Coca Cola Piccola",
-      "Caffè Espresso",
-      "Crema Caffè",
+      "COCA COLA PICCOLA",
+      "Caffè espresso",
+      "Crema caffè",
       "Tiramisù",
       "Amaro del Capo",
-      "Grappa Barricata",
+      "Grappa barricata",
       "Mojito",
       "Servizio",
     ]);
@@ -184,7 +184,7 @@ describe("conto order", () => {
 });
 
 describe("2026-12-11 requests", () => {
-  it("conto names: lower case, each word capitalised", async () => {
+  it("varied conto lines: lower case, each word capitalised", async () => {
     const { titleCase } = await import("./route-order");
     expect(titleCase("COCA COLA PICCOLA")).toBe("Coca Cola Piccola");
     expect(titleCase("Base, speck di Sauris, NOCI")).toBe("Base, Speck di Sauris, Noci");

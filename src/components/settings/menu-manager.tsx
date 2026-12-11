@@ -1214,6 +1214,7 @@ function MenuItemDialog({
 }) {
   const t = useT();
   const [name, setName] = useState("");
+  const [printName, setPrintName] = useState("");
   const [price, setPrice] = useState("");
   const [codice, setCodice] = useState("");
   const [cost, setCost] = useState("");
@@ -1226,6 +1227,7 @@ function MenuItemDialog({
   useEffect(() => {
     if (!open) return;
     setName(item?.name ?? "");
+    setPrintName(item?.print_name ?? "");
     setPrice(item ? item.price.toFixed(2) : "");
     setCodice(item?.codice ?? "");
     setCost(item?.cost == null ? "" : Number(item.cost).toFixed(2));
@@ -1296,6 +1298,7 @@ function MenuItemDialog({
     }
 
     const trimmedCodice = codice.trim() || null;
+    const trimmedPrintName = printName.trim() || null;
     setBusy(true);
     try {
       let itemId = item?.id;
@@ -1305,6 +1308,7 @@ function MenuItemDialog({
           price: parsedPrice,
           category_id: categoryId,
           codice: trimmedCodice,
+          print_name: trimmedPrintName,
           allows_variations: allowsVariations,
           cost: parsedCost,
         });
@@ -1323,6 +1327,7 @@ function MenuItemDialog({
           // the DB trigger sets the category's printer
           targetPrinterId: null,
           codice: trimmedCodice,
+          printName: trimmedPrintName,
           allowsVariations,
           cost: parsedCost,
         });
@@ -1358,6 +1363,18 @@ function MenuItemDialog({
               placeholder={t("menu.namePlaceholderItem")}
               autoFocus
             />
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="item-print-name">{t("menu.printName")}</Label>
+            <Input
+              id="item-print-name"
+              className="h-12"
+              value={printName}
+              onChange={(e) => setPrintName(e.target.value)}
+              placeholder={name.trim() || t("menu.printNamePlaceholder")}
+            />
+            <p className="text-xs text-muted-foreground">{t("menu.printNameHint")}</p>
           </div>
 
           <div className="grid grid-cols-2 gap-4">

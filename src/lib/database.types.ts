@@ -635,6 +635,8 @@ export interface Database {
           sort_order: number;
           target_printer_id: string | null;
           codice: string | null;
+          /** Printed on every slip and receipt as written; null = print `name` */
+          print_name: string | null;
           /** True on the single row that IS the cover charge (at most one, enforced by a partial unique index) */
           is_coperto: boolean;
           /** Staff may add/remove ingredients on this dish in the POS */
@@ -659,6 +661,7 @@ export interface Database {
           sort_order?: number;
           target_printer_id?: string | null;
           codice?: string | null;
+          print_name?: string | null;
           is_coperto?: boolean;
           allows_variations?: boolean;
           is_custom?: boolean;
@@ -676,6 +679,7 @@ export interface Database {
           sort_order?: number;
           target_printer_id?: string | null;
           codice?: string | null;
+          print_name?: string | null;
           is_coperto?: boolean;
           allows_variations?: boolean;
           is_custom?: boolean;

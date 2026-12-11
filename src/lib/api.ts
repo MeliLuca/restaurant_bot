@@ -284,7 +284,7 @@ export async function fetchMenuItems(): Promise<MenuItemView[]> {
     ingredients: { name: string; is_available: boolean }[];
   })[])
     .filter((item) => item.ingredients.every((i) => i.is_available))
-    .map(({ id, category_id, name, price, is_available, sort_order, target_printer_id, codice, is_coperto, allows_variations, is_custom, cost, description, photo_url, visible_online, ingredients }) => ({
+    .map(({ id, category_id, name, price, is_available, sort_order, target_printer_id, codice, print_name, is_coperto, allows_variations, is_custom, cost, description, photo_url, visible_online, ingredients }) => ({
       id,
       category_id,
       name,
@@ -293,6 +293,7 @@ export async function fetchMenuItems(): Promise<MenuItemView[]> {
       sort_order,
       target_printer_id,
       codice,
+      print_name,
       is_coperto,
       allows_variations,
       is_custom,

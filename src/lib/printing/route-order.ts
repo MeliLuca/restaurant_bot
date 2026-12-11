@@ -151,12 +151,11 @@ function itemModifiers(
   return [...item.modifiers.map(label), ...parseModifiers(item.notes)];
 }
 
-// "Birra a rotazione — cl 0,20": the printers' code page has no long dash and
-// prints "?" — dropped on CASSA and BAR (user request 2026-12-10).
-// Conto names (user request 2026-12-11): lower case, each word capitalised —
-// "COCA COLA PICCOLA" → "Coca Cola Piccola". Small Italian connectors stay
-// lower case after the first word ("Speck di Sauris"), an elided article
-// keeps its letter small ("Petto d'Oca"), a unit after a figure stays "1Lt".
+// A varied dish's ingredient list on the conto (user request 2026-12-11):
+// lower case, each word capitalised — "Base, Speck di Sauris". Small Italian
+// connectors stay lower case after the first word, an elided article keeps
+// its letter small ("Petto d'Oca"), a unit after a figure stays "1Lt".
+// Plain lines print their print_name as written, never through this.
 const SMALL_WORDS = new Set(["di", "e", "ed", "con", "a", "al", "alla", "alle", "ai", "da", "del", "della", "dei", "delle", "in", "il", "la", "lo", "le", "gli", "per", "su", "o"]);
 export function titleCase(name: string): string {
   return name
@@ -170,10 +169,6 @@ export function titleCase(name: string): string {
       return pre + cap.replace(/(\d)([a-zà-öø-ÿ])/g, (_, d: string, c: string) => d + c.toLocaleUpperCase("it"));
     })
     .join(" ");
-}
-
-function dropDash(name: string): string {
-  return name.replace(/\s*[—–]\s*/g, " ").trim();
 }
 
 /** What a varied line actually carries: the recipe minus removals, plus
@@ -207,6 +202,7 @@ const CONTO_GROUP_BY_CATEGORY: Record<string, number> = {
   grappe: 8,
   "long drinks": 9,
 };
+// only a varied line needs it: its name is a bare ingredient list
 const CONTO_KIND_BY_CATEGORY: Record<string, string> = {
   pizze: "Pizza",
   bruschette: "Bruschetta",
@@ -226,20 +222,19 @@ export function contoGroup(item: RoutableItem, printers: Printer[] = []): number
 // with the same ingredients is ONE row with its quantity summed; a varied dish
 // prints the ingredients it was ordered with, never the "+ / -" variations.
 // No kitchen notes — they are for the cook (user decision, 2026-12-07).
-// 2026-12-11: rows group by codice ("05" = "5"), and a varied dish prints
-// ONLY its full ingredient list in place of the dish name.
+// 2026-12-11: rows group by codice ("05" = "5"), a plain line prints the
+// dish's print name exactly as written, a varied dish prints ONLY its full
+// ingredient list ("Pizza …"/"Bruschetta …" in front) in place of the name.
 export function cassaLines(items: RoutableItem[], printers: Printer[] = []): TicketLine[] {
   const rows = new Map<string, TicketLine & { group: number }>();
   for (const item of items) {
     const ingredients = orderedIngredients(item);
     const fraction = item.fractionOf ? ` (1/${item.fractionOf})` : "";
-    const bare = ingredients
-      ? titleCase(ingredients) + fraction
-      : titleCase(dropDash(item.name));
-    // a pizza and a bruschetta share names ("Base, salamino piccante"): the
-    // conto says which (user request 2026-12-11)
+    // a pizza and a bruschetta share topping lists: say which
     const kind = CONTO_KIND_BY_CATEGORY[norm(item.category ?? "")];
-    const name = kind && !norm(bare).startsWith(norm(kind)) ? `${kind} ${bare}` : bare;
+    const name = ingredients
+      ? (kind ? `${kind} ` : "") + titleCase(ingredients) + fraction
+      : item.name;
     const code = (item.codice ?? "").trim();
     const codeKey = /^\d+$/.test(code) ? String(Number(code)) : code.toLowerCase();
     const dish = codeKey ? `codice:${codeKey}` : (item.menuItemId ?? "");
@@ -324,7 +319,7 @@ export function buildProductionPayloads(
         if (pizza) return { quantity: i.quantity, ...pizza };
         return {
           quantity: i.quantity,
-          name: printer.printer_type === "BAR" ? dropDash(i.name) : i.name,
+          name: i.name,
           modifiers: itemModifiers(i, modifierLabel),
         };
       }),
