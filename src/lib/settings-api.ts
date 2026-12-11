@@ -313,6 +313,19 @@ export async function createCategory(
   if (error) throw new Error(error.message);
 }
 
+/** Where every dish of the category prints (null = receipt only). A DB
+ * trigger moves the category's dishes along with it. */
+export async function setCategoryPrinter(
+  categoryId: string,
+  printerId: string | null,
+): Promise<void> {
+  const { error } = await getSupabase()
+    .from("categories")
+    .update({ target_printer_id: printerId })
+    .eq("id", categoryId);
+  if (error) throw new Error(error.message);
+}
+
 export async function deleteCategory(categoryId: string): Promise<void> {
   const { error } = await getSupabase()
     .from("categories")

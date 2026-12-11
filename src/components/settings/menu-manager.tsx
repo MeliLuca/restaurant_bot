@@ -50,6 +50,7 @@ import {
   updateMenuItem,
   updateMenuItems,
   type MenuItemWithIngredients,
+  setCategoryPrinter,
 } from "@/lib/settings-api";
 import type {
   Category,
@@ -466,6 +467,7 @@ export function MenuManager({
         <>
           <CategoriesCard
             categories={categories}
+            printers={printers}
             stats={categoryStats}
             busy={busy}
             run={run}
@@ -526,11 +528,13 @@ function TabPill({
 
 function CategoriesCard({
   categories,
+  printers,
   stats,
   busy,
   run,
 }: {
   categories: Category[];
+  printers: Printer[];
   stats: Map<string, { total: number; off: number }>;
   busy: boolean;
   run: (action: () => Promise<void>, success: string) => Promise<void>;
@@ -574,6 +578,38 @@ function CategoriesCard({
                         ` · ${t("menu.offMenuCount", { count: s.off })}`}
                     </div>
                   </div>
+                  <Select
+                    value={c.target_printer_id ?? NO_PRINTER}
+                    disabled={busy}
+                    onValueChange={(v) => {
+                      const printerId = v === NO_PRINTER ? null : v;
+                      const printer = printers.find((p) => p.id === printerId);
+                      run(
+                        () => setCategoryPrinter(c.id, printerId),
+                        t("menu.categoryPrinterSaved", {
+                          name: c.name,
+                          printer: printer?.name ?? t("menu.noPrinterShort"),
+                        }),
+                      );
+                    }}
+                  >
+                    <SelectTrigger
+                      className="h-10 w-44 shrink-0 sm:w-56"
+                      aria-label={t("menu.categoryPrinterAria", { name: c.name })}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_PRINTER}>
+                        {t("menu.noPrinterShort")}
+                      </SelectItem>
+                      {printers.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -1184,7 +1220,6 @@ function MenuItemDialog({
   const [categoryId, setCategoryId] = useState("");
   const [ingredientIds, setIngredientIds] = useState<string[]>([]);
   const [allowsVariations, setAllowsVariations] = useState(false);
-  const [printerId, setPrinterId] = useState(NO_PRINTER);
   const [ingredientFilter, setIngredientFilter] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -1197,7 +1232,6 @@ function MenuItemDialog({
     setCategoryId(item?.category_id ?? defaultCategoryId);
     setIngredientIds(item ? item.ingredients.map((g) => g.id) : []);
     setAllowsVariations(item?.allows_variations ?? false);
-    setPrinterId(item?.target_printer_id ?? NO_PRINTER);
     setIngredientFilter("");
   }, [open, item, defaultCategoryId]);
 
@@ -1261,7 +1295,6 @@ function MenuItemDialog({
       return;
     }
 
-    const targetPrinterId = printerId === NO_PRINTER ? null : printerId;
     const trimmedCodice = codice.trim() || null;
     setBusy(true);
     try {
@@ -1271,7 +1304,6 @@ function MenuItemDialog({
           name: trimmed,
           price: parsedPrice,
           category_id: categoryId,
-          target_printer_id: targetPrinterId,
           codice: trimmedCodice,
           allows_variations: allowsVariations,
           cost: parsedCost,
@@ -1288,7 +1320,8 @@ function MenuItemDialog({
           name: trimmed,
           price: parsedPrice,
           sortOrder: maxSort + 1,
-          targetPrinterId,
+          // the DB trigger sets the category's printer
+          targetPrinterId: null,
           codice: trimmedCodice,
           allowsVariations,
           cost: parsedCost,
@@ -1395,24 +1428,22 @@ function MenuItemDialog({
 
           <div className="grid gap-2">
             <Label>{t("menu.printsTo")}</Label>
-            <Select value={printerId} onValueChange={setPrinterId}>
-              <SelectTrigger className="h-12">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_PRINTER}>
-                  {t("menu.noPrinterOption")}
-                </SelectItem>
-                {printers.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {t("menu.printerOption", {
-                      name: p.name,
-                      type: p.printer_type,
-                    })}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex h-12 items-center rounded-md border bg-muted/40 px-3 text-sm">
+              {(() => {
+                const pid = categories.find((c) => c.id === categoryId)
+                  ?.target_printer_id;
+                const printer = printers.find((p) => p.id === pid);
+                return printer
+                  ? t("menu.printerOption", {
+                      name: printer.name,
+                      type: printer.printer_type,
+                    })
+                  : t("menu.noPrinterOption");
+              })()}
+            </div>
+            <p className="-mt-1 text-xs text-muted-foreground">
+              {t("menu.printsToFromCategory")}
+            </p>
           </div>
 
           <div className="grid gap-2">

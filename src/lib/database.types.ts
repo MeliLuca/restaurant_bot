@@ -597,20 +597,33 @@ export interface Database {
           sort_order: number;
           /** Shown on the guest ordering menu */
           visible_online: boolean;
+          /** Where every dish of the category prints (null = receipt only);
+           * DB triggers copy it onto menu_items.target_printer_id */
+          target_printer_id: string | null;
         };
         Insert: {
           id?: string;
           name: string;
           sort_order?: number;
           visible_online?: boolean;
+          target_printer_id?: string | null;
         };
         Update: {
           id?: string;
           name?: string;
           sort_order?: number;
           visible_online?: boolean;
+          target_printer_id?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "categories_target_printer_id_fkey";
+            columns: ["target_printer_id"];
+            isOneToOne: false;
+            referencedRelation: "printers";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       menu_items: {
         Row: {
