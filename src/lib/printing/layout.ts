@@ -294,7 +294,6 @@ function layoutOthers(
     gapLines: 0,
   };
   b.push("-".repeat(b.cols(small)), small, block.id);
-  b.push("ALTRO PER IL TAVOLO", { ...small, bold: true }, block.id);
   // dish names only, no station headings (user request 2026-12-11)
   layoutItems(b, smallBlock, others.flatMap((o) => o.lines), false);
 }
