@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { CategoryPickList } from "@/components/menu/category-pick-list";
+import { CategoryFilterChip } from "@/components/menu/category-filter-chip";
 import { MenuList } from "@/components/menu/menu-list";
 import { MenuSearchBar } from "@/components/menu/menu-search-bar";
 import { useMenuData } from "@/hooks/use-menu-data";
@@ -26,6 +27,8 @@ export function MenuBrowse() {
     query,
     setQuery,
     results,
+    category,
+    clearCategory,
     categoryCounts,
     scrollToCategoryId,
     onScrolledToCategory,
@@ -66,6 +69,14 @@ export function MenuBrowse() {
             />
           </div>
         ) : (
+          <>
+          {category && (
+            <CategoryFilterChip
+              name={category.name}
+              onClear={clearCategory}
+              className="border-b"
+            />
+          )}
           <MenuList
             categories={categories}
             items={results}
@@ -76,6 +87,7 @@ export function MenuBrowse() {
             scrollToCategoryId={scrollToCategoryId}
             onScrolledToCategory={onScrolledToCategory}
           />
+          </>
         )}
         <MenuSearchBar
           query={query}

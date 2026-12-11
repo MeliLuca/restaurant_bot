@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ReceiptText, TriangleAlert } from "lucide-react";
 import { CoversChip, CoversPrompt } from "@/components/order/covers-prompt";
 import { CategoryPickList } from "@/components/menu/category-pick-list";
+import { CategoryFilterChip } from "@/components/menu/category-filter-chip";
 import { MenuList } from "@/components/menu/menu-list";
 import { MenuSearchBar } from "@/components/menu/menu-search-bar";
 import { updateOrderCovers } from "@/lib/api";
@@ -106,6 +107,9 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
     query,
     setQuery,
     results,
+    matches,
+    category,
+    clearCategory,
     categoryCounts,
     scrollToCategoryId,
     onScrolledToCategory,
@@ -118,7 +122,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
     categories,
     items,
     variations,
-  });
+  }, matches);
   const keyboardInset = useKeyboardInset();
   // A/B/C UI test: same measuring points in every variant
   const uiTest = useUiTestRun("order", takeaway ? null : (table?.name ?? null));
@@ -300,6 +304,13 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
           </div>
         ) : (
           <>
+            {category && (
+              <CategoryFilterChip
+                name={category.name}
+                onClear={clearCategory}
+                className="border-b"
+              />
+            )}
             {suggestion && canTakeOrders && (
               <div className="max-h-[45%] shrink-0 overflow-y-auto border-b p-2">
                 <CustomDishCard

@@ -6,6 +6,7 @@ import { ReceiptText, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { CategoryJump } from "@/components/menu/category-jump";
+import { CategoryFilterChip } from "@/components/menu/category-filter-chip";
 import { MenuList } from "@/components/menu/menu-list";
 import { MenuSearchBar } from "@/components/menu/menu-search-bar";
 import { TicketPanel } from "@/components/pos/ticket-panel";
@@ -58,6 +59,9 @@ export default function PosPage() {
     query,
     setQuery,
     results,
+    matches,
+    category,
+    clearCategory,
     categoryCounts,
     jumpOpen,
     setJumpOpen,
@@ -70,7 +74,7 @@ export default function PosPage() {
     categories,
     items,
     variations,
-  });
+  }, matches);
   const { links, refresh: refreshLinks } = useTableLinks();
 
   // Phone layout: the ticket lives in a bottom sheet instead of the sidebar
@@ -208,6 +212,9 @@ export default function PosPage() {
                 onBrowse={() => setJumpOpen(true)}
                 className="border-t-0"
               />
+              {category && (
+                <CategoryFilterChip name={category.name} onClear={clearCategory} />
+              )}
               {/* AI prototype: free text → pending lines. It adds dishes, so
                   it lives with the menu. Self-gated: renders nothing when the
                   module is off, and the wrapper then collapses. */}

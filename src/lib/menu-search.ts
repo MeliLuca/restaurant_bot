@@ -1,5 +1,5 @@
 import type { Category } from "@/lib/database.types";
-import type { MenuItemView } from "@/lib/menu-display";
+import { menuLabel, type MenuItemView } from "@/lib/menu-display";
 
 /**
  * One search engine for every screen that looks things up in the listino: the
@@ -65,6 +65,15 @@ export function buildHaystack(parts: (string | null | undefined)[]): string {
 export interface MenuSearchEntry {
   item: MenuItemView;
   haystack: string;
+  /** The dish name alone, tokenised: where an exact or close hit is judged */
+  nameTokens: string[];
+  /** The category name, tokenised: "pizza" in "pizza salsiccia" names the
+   * section, not the dish */
+  categoryTokens: string[];
+  /** What the row shows (a pizza's codice, else its name): the A→Z key */
+  title: string;
+  /** The category's place in the listino: equal ranks keep its order */
+  categoryOrder: number;
 }
 
 export type MenuSearchIndex = MenuSearchEntry[];
@@ -82,23 +91,76 @@ export function buildMenuIndex(
   categories: Category[],
 ): MenuSearchIndex {
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
-  return items.map((item) => ({
-    item,
-    haystack: buildHaystack([
-      item.codice,
-      item.name,
-      ...(item.ingredients ?? []),
-      categoryName.get(item.category_id),
-    ]),
-  }));
+  const categoryOrder = new Map(categories.map((c, i) => [c.id, i]));
+  return items.map((item) => {
+    const category = categoryName.get(item.category_id);
+    return {
+      item,
+      haystack: buildHaystack([
+        item.codice,
+        item.name,
+        ...(item.ingredients ?? []),
+        category,
+      ]),
+      nameTokens: tokenize(item.name),
+      categoryTokens: tokenize(category ?? ""),
+      title: menuLabel(item, category).title,
+      categoryOrder: categoryOrder.get(item.category_id) ?? categories.length,
+    };
+  });
 }
+
+/** How well a hit answers the query, best first (user request 2026-12-11):
+ * "pollo fritto" puts the dish called Pollo Fritto on top, then the dishes
+ * whose name holds the words, then the ones found only through an
+ * ingredient or the category. */
+export const SearchRank = {
+  /** the name is the query (any word order), or the codice is */
+  Exact: 0,
+  /** every word is a whole word of the name ("zucca" in "…, zucca, speck") */
+  NameWords: 1,
+  /** every word starts a word of the name ("zucca" → "zucchine") */
+  Name: 2,
+  /** matched through ingredients, category or a partial codice */
+  Other: 3,
+} as const;
+export type SearchRank = (typeof SearchRank)[keyof typeof SearchRank];
+
+// the pizza base is in the name ("Base, salsiccia, friarielli") but never
+// typed: "salsiccia friarielli" is that pizza exactly
+const IMPLIED_NAME_WORDS = new Set(["base"]);
+
+export function searchRank(entry: MenuSearchEntry, words: string[]): SearchRank {
+  const codice = normalize(entry.item.codice ?? "");
+  if (codice && words.length === 1 && words[0] === codice) return SearchRank.Exact;
+  // a word that only names the section ("pizza") says nothing about the dish
+  // ranking compares word starts: "pollo" is in the name of "Pollo fritto",
+  // not of "Anelli di cipolla" (the filter above stays a loose substring)
+  const inName = (w: string) => entry.nameTokens.some((n) => n.startsWith(w));
+  const asked = words.filter(
+    (w) => !entry.categoryTokens.some((c) => c.startsWith(w)) || inName(w),
+  );
+  if (asked.length === 0) return SearchRank.Other;
+  const name = entry.nameTokens.filter((n) => !IMPLIED_NAME_WORDS.has(n));
+  const askedSet = new Set(asked.filter((w) => !IMPLIED_NAME_WORDS.has(w)));
+  const nameSet = new Set(name);
+  if (askedSet.size > 0 && askedSet.size === nameSet.size && Array.from(askedSet).every((w) => nameSet.has(w))) {
+    return SearchRank.Exact;
+  }
+  if (asked.every((w) => nameSet.has(w) || IMPLIED_NAME_WORDS.has(w))) return SearchRank.NameWords;
+  return asked.every(inName) ? SearchRank.Name : SearchRank.Other;
+}
+
+const titleCollator = new Intl.Collator("it", { sensitivity: "base", numeric: true });
 
 /**
  * Every item matching all the typed words, in any order. An empty query means
  * "the whole menu" — browsing and searching are the same list, only narrower.
  *
- * Input order is preserved (the API sorts by sort_order), so the caller can
- * group without re-sorting.
+ * With no query the input order is preserved (the API sorts by sort_order).
+ * With one, hits come best first (searchRank); inside a rank, listino
+ * category order then A→Z by row title — the list keeps that order,
+ * sections included.
  */
 export function searchMenu(
   index: MenuSearchIndex,
@@ -108,7 +170,14 @@ export function searchMenu(
   if (words.length === 0) return index.map((e) => e.item);
   return index
     .filter((e) => words.every((w) => e.haystack.includes(w)))
-    .map((e) => e.item);
+    .map((e) => ({ e, rank: searchRank(e, words) }))
+    .sort(
+      (a, b) =>
+        a.rank - b.rank ||
+        a.e.categoryOrder - b.e.categoryOrder ||
+        titleCollator.compare(a.e.title, b.e.title),
+    )
+    .map(({ e }) => e.item);
 }
 
 export interface MenuSection {
@@ -124,6 +193,9 @@ export interface MenuSection {
 export function groupByCategory(
   items: MenuItemView[],
   categories: Category[],
+  /** search results: sections follow the items' own (ranked) order, so the
+   * best hit's section comes first, whatever the listino says */
+  itemOrder = false,
 ): MenuSection[] {
   const byCategory = new Map<string, MenuItemView[]>();
   for (const item of items) {
@@ -131,10 +203,19 @@ export function groupByCategory(
     if (bucket) bucket.push(item);
     else byCategory.set(item.category_id, [item]);
   }
-  return categories
+  const sections = categories
     .map((category) => ({
       category,
       items: byCategory.get(category.id) ?? [],
     }))
     .filter((section) => section.items.length > 0);
+  if (!itemOrder) return sections;
+  const first = new Map<string, number>();
+  items.forEach((item, i) => {
+    if (!first.has(item.category_id)) first.set(item.category_id, i);
+  });
+  // Array.sort is stable: equal positions keep the listino's order
+  return sections.sort(
+    (a, b) => (first.get(a.category.id) ?? 0) - (first.get(b.category.id) ?? 0),
+  );
 }

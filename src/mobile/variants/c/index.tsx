@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
-  ChevronLeft,
   Minus,
   ReceiptText,
   Search,
@@ -12,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { CoversChip, CoversPrompt } from "@/components/order/covers-prompt";
+import { CategoryFilterChip } from "@/components/menu/category-filter-chip";
 import { MenuList } from "@/components/menu/menu-list";
 import { updateOrderCovers } from "@/lib/api";
 import { CustomDishCard } from "@/components/menu/custom-dish-card";
@@ -101,16 +101,22 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
   const [composeItem, setComposeItem] = useState<MenuItemView | null>(null);
   const [coversOpen, setCoversOpen] = useState(false);
 
-  const { query, setQuery, results, categoryCounts } = useMenuSearch(
-    items,
-    categories,
-  );
+  const {
+    query,
+    setQuery,
+    results,
+    matches,
+    category,
+    openCategory,
+    clearCategory,
+    categoryCounts,
+  } = useMenuSearch(items, categories);
   const orderedCounts = useOrderedCounts();
   const suggestion = useCustomDishSuggestion(query, {
     categories,
     items,
     variations,
-  });
+  }, matches);
   const keyboardInset = useKeyboardInset();
   const uiTest = useUiTestRun("order", takeaway ? null : (table?.name ?? null));
   const { mark } = uiTest;
@@ -122,17 +128,11 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
   // added from a search (its row vanishes when the query clears, so the
   // feedback lives under the field instead)
   const inputRef = useRef<HTMLInputElement>(null);
-  const [chip, setChip] = useState<string | null>(null);
+  // the picked category lives in useMenuSearch: it narrows the search too
+  const chip = category?.id ?? null;
   const [lastAdded, setLastAdded] = useState<MenuItemView | null>(null);
   const searching = query.trim().length > 0;
-  // a typed code may belong to any category: a stale chip must not hide it
-  useEffect(() => {
-    if (searching) setChip(null);
-  }, [searching]);
-  const shown = useMemo(
-    () => (chip ? results.filter((i) => i.category_id === chip) : results),
-    [results, chip],
-  );
+  const shown = results;
   const chipCategories = useMemo(
     () => categories.filter((c) => (categoryCounts.get(c.id) ?? 0) > 0),
     [categories, categoryCounts],
@@ -354,23 +354,14 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
             </p>
           ) : null}
 
-          {/* Picked category: one bar to get back to the grid (user's
-              request 2026-12-11: no sideways scrolling to find a category) */}
-          {!searching && chip && (
-            <button
-              type="button"
-              onClick={() => setChip(null)}
-              className="-mx-2 mt-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-1 border-y bg-muted/40 px-2 text-left"
-            >
-              <ChevronLeft className="h-5 w-5 shrink-0 text-muted-foreground" />
-              <span className="text-sm text-muted-foreground">
-                {t("uiab.c.categories")}
-              </span>
-              <span className="text-sm text-muted-foreground">·</span>
-              <span className="min-w-0 truncate text-base font-semibold">
-                {chipCategories.find((c) => c.id === chip)?.name}
-              </span>
-            </button>
+          {/* Picked category: it narrows the search too, until its X
+              (user request 2026-12-11) */}
+          {category && (
+            <CategoryFilterChip
+              name={category.name}
+              onClear={clearCategory}
+              className="mt-1 px-0"
+            />
           )}
         </div>
 
@@ -415,7 +406,7 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
                     <button
                       key={c.id}
                       type="button"
-                      onClick={() => setChip(c.id)}
+                      onClick={() => openCategory(c.id)}
                       className="flex min-h-12 items-center justify-center rounded-xl border bg-card px-1.5 text-center text-sm font-medium leading-tight active:bg-accent"
                     >
                       <span className="line-clamp-2">{c.name}</span>

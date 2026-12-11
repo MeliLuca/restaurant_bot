@@ -26,9 +26,22 @@ export function useMenuSearch(items: MenuItemView[], categories: Category[]) {
     [items, categories],
   );
 
-  const results = useMemo(
+  // every hit, all categories: what the su misura card checks against
+  const matches = useMemo(
     () => searchMenu(index, deferredQuery),
     [index, deferredQuery],
+  );
+
+  // A picked category narrows the list AND the search to that category until
+  // its chip's X is pressed (user request 2026-12-11)
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const category = useMemo(
+    () => (categoryId ? (categories.find((c) => c.id === categoryId) ?? null) : null),
+    [categories, categoryId],
+  );
+  const results = useMemo(
+    () => (category ? matches.filter((i) => i.category_id === category.id) : matches),
+    [matches, category],
   );
 
   const categoryCounts = useMemo(() => {
@@ -50,24 +63,35 @@ export function useMenuSearch(items: MenuItemView[], categories: Category[]) {
   // section headers); clearing it from the landing page goes back there.
   const [listOpen, setListOpen] = useState(false);
   const showCategories = !listOpen && deferredQuery.trim().length === 0;
-  const openCategory = useCallback((categoryId: string) => {
+  const openCategory = useCallback((id: string) => {
     setListOpen(true);
-    setScrollToCategoryId(categoryId);
+    setCategoryId(id);
   }, []);
   const backToCategories = useCallback(() => {
     setListOpen(false);
+    setCategoryId(null);
     setQuery("");
+  }, []);
+  // the chip's X: back to the whole menu. With a query that means its hits
+  // in every category; with none, the phone's landing page.
+  const clearCategory = useCallback(() => {
+    setCategoryId(null);
+    setListOpen(false);
   }, []);
 
   return {
     query,
     setQuery,
     results,
+    matches,
+    category,
+    clearCategory,
     categoryCounts,
     jumpOpen,
     setJumpOpen,
     scrollToCategoryId,
-    jumpTo: setScrollToCategoryId,
+    /** the till's category picker: filter, like the phone */
+    jumpTo: setCategoryId,
     onScrolledToCategory,
     showCategories,
     openCategory,

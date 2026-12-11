@@ -92,7 +92,11 @@ export function MenuList({
   // Categories keep the listino's order; the dishes inside each one are
   // alphabetical by what the row shows (user's request, 2026-12-07) — so a
   // pizza sorts by its number, not by the topping list under it.
+  const searching = query.trim().length > 0;
   const sections = useMemo(() => {
+    // a search keeps the ranked order searchMenu gave (exact hit first, then
+    // A→Z); only the browsed menu is re-sorted here
+    if (searching) return groupByCategory(items, categories, true);
     const collator = new Intl.Collator("it", {
       sensitivity: "base",
       numeric: true,
@@ -106,7 +110,7 @@ export function MenuList({
       keyed.sort((a, b) => collator.compare(a.key, b.key));
       return { ...section, items: keyed.map((k) => k.item) };
     });
-  }, [items, categories]);
+  }, [items, categories, searching]);
 
   // Rows are memoised, so the add handler has to keep a stable identity or
   // every tap would re-render all 1,000 of them.
