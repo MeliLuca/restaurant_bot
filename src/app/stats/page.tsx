@@ -29,6 +29,7 @@ import {
 import type { Category } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
 import { usePermission } from "@/stores/auth-store";
+import { useIsCashDesk } from "@/lib/device";
 
 const DAY_FORMATTER = new Intl.DateTimeFormat("en-US", {
   weekday: "short",
@@ -45,6 +46,8 @@ function shiftServiceDay(dayStart: Date, days: number): Date {
 export default function StatsPage() {
   const t = useT();
   const canViewStats = usePermission("view_stats");
+  // Chiusura della serata: punto cassa only, never from a phone / the APK
+  const isCashDesk = useIsCashDesk();
 
   const [dayStart, setDayStart] = useState(() => currentServiceDayStart());
   const [orders, setOrders] = useState<StatsOrder[]>([]);
@@ -194,13 +197,15 @@ export default function StatsPage() {
           >
             <Download className="mr-2 h-4 w-4" /> {t("stats.csv")}
           </Button>
-          <Button
-            className="h-11"
-            onClick={() => void printClosing()}
-            disabled={loading || closing}
-          >
-            <Moon className="mr-2 h-4 w-4" /> {t("stats.closeNight")}
-          </Button>
+          {isCashDesk && (
+            <Button
+              className="h-11"
+              onClick={() => void printClosing()}
+              disabled={loading || closing}
+            >
+              <Moon className="mr-2 h-4 w-4" /> {t("stats.closeNight")}
+            </Button>
+          )}
         </div>
       </div>
 

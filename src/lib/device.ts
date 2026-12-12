@@ -35,3 +35,14 @@ export function useIsPhone(): boolean {
   useEffect(() => setPhone(isPhone()), []);
   return phone;
 }
+
+/**
+ * True only on the till computer (punto cassa): not a phone, whatever UI it
+ * shows, and not inside the Android shell app. False until mounted, so a
+ * cassa-only control never flashes on a phone.
+ */
+export function useIsCashDesk(): boolean {
+  const [desk, setDesk] = useState(false);
+  useEffect(() => setDesk(!isPhone() && !window.TrattoriaAndroid), []);
+  return desk;
+}

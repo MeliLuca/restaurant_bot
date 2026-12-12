@@ -26,6 +26,7 @@ import {
 } from "@/lib/api";
 import { calcTotals, toCents } from "@/lib/money";
 import { formatMoney } from "@/lib/constants";
+import { useIsCashDesk } from "@/lib/device";
 import type {
   MenuItem,
   Order,
@@ -200,6 +201,7 @@ export function TicketPanel({
     setMoveOpen(true);
   };
   const canTakeOrders = usePermission("take_orders");
+  const isCashDesk = useIsCashDesk();
 
   // PROVVISORIO — "Elimina ordini tavolo": cancels every open bill of the
   // table (all sub-bills) after a confirmation naming the table and total.
@@ -436,7 +438,9 @@ export function TicketPanel({
         onStartNewTakeaway={(name) => void startNewTakeaway(name)}
         onAddToExistingTakeaway={(o) => void addToExistingTakeaway(o)}
         onOrderChanged={onOrderChanged}
-        onDeleteOrders={canCheckout ? () => void openDeleteOrders() : undefined}
+        onDeleteOrders={
+          canCheckout && isCashDesk ? () => void openDeleteOrders() : undefined
+        }
       />
 
       <TicketLines
