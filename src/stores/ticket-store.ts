@@ -69,6 +69,51 @@ function sameModifiers(a: SelectedModifier[], b: SelectedModifier[]): boolean {
     .every((k, i) => k === sortedB[i]);
 }
 
+/** The line a plain tap of this dish (with these variations) adds to */
+function isTapMergeable(
+  l: TicketLine,
+  menuItemId: string,
+  modifiers: SelectedModifier[],
+): boolean {
+  return (
+    l.menuItemId === menuItemId &&
+    !l.notes?.length &&
+    !l.customName &&
+    // a su misura line is its own request (counted in the analytics):
+    // tapping the same dish again is a separate dish
+    !l.customSpec &&
+    // a hand-priced line is its own: the next tap is at list price
+    !l.priceOverridden &&
+    sameModifiers(l.modifiers, modifiers)
+  );
+}
+
+/** The dish's "plain" pending line: where a + on the menu lands. There is
+ *  at most one, since every plain tap merges into it. */
+export function isPlainLineOf(l: TicketLine, menuItemId: string): boolean {
+  return isTapMergeable(l, menuItemId, []);
+}
+
+/** How many plain pieces of a dish are waiting to be sent (0 when none):
+ *  the N a long press can vary instead of adding new pieces */
+export function plainPendingCount(
+  lines: TicketLine[],
+  menuItemId: string,
+): number {
+  return lines.find((l) => isPlainLineOf(l, menuItemId))?.quantity ?? 0;
+}
+
+/** What a long press on a dish asks for: the variation, the note rapide
+ *  and a hand price (null = list price) */
+export interface VariationChange {
+  modifiers: SelectedModifier[];
+  notes: string[];
+  basePrice: number | null;
+}
+
+const notesKey = (notes: string[] | undefined) =>
+  [...(notes ?? [])].sort().join("\u0000");
+
 export { calcTotals };
 export type { TicketTotals } from "@/lib/money";
 
@@ -109,6 +154,18 @@ interface TicketState {
       ingredients?: string | null;
     },
     modifiers?: SelectedModifier[],
+  ) => void;
+  /** Long press → variation → confirm. With plain pieces of the dish on the
+   * ticket, `count` of them (at most all) BECOME the varied pieces instead of
+   * new ones being added; without, `count` new pieces are added. Pieces join
+   * an identical pending line when there is one. Nothing changed: with plain
+   * pieces nothing happens, without it is `count` plain taps. */
+  composeVariation: (
+    item: Pick<MenuItem, "id" | "name" | "price"> & {
+      ingredients?: string | null;
+    },
+    count: number,
+    change: VariationChange,
   ) => void;
   /** The covers prompt's answer, as a ticket line: the pending coperto line
    * becomes `quantity` — added at the top so it reads (and prints) first,
@@ -251,17 +308,8 @@ export const useTicketStore = create<TicketState>((set) => ({
 
   addItem: (item, modifiers = []) =>
     set((state) => {
-      const existing = state.lines.find(
-        (l) =>
-          l.menuItemId === item.id &&
-          !l.notes?.length &&
-          !l.customName &&
-          // a su misura line is its own request (counted in the analytics):
-          // tapping the same dish again is a separate dish
-          !l.customSpec &&
-          // a hand-priced line is its own: the next tap is at list price
-          !l.priceOverridden &&
-          sameModifiers(l.modifiers, modifiers),
+      const existing = state.lines.find((l) =>
+        isTapMergeable(l, item.id, modifiers),
       );
       if (existing) {
         return {
@@ -286,6 +334,80 @@ export const useTicketStore = create<TicketState>((set) => ({
           },
         ],
       };
+    }),
+
+  composeVariation: (item, count, change) =>
+    set((state) => {
+      const plainIdx = state.lines.findIndex((l) => isPlainLineOf(l, item.id));
+      const plain = plainIdx >= 0 ? state.lines[plainIdx] : null;
+      const { modifiers, notes, basePrice } = change;
+      const unchanged =
+        modifiers.length === 0 && notes.length === 0 && basePrice === null;
+      if (unchanged) {
+        if (plain) return {};
+        return {
+          lines: [
+            ...state.lines,
+            {
+              lineId: nextLineId(),
+              menuItemId: item.id,
+              name: item.name,
+              ingredients: item.ingredients ?? null,
+              unitPrice: item.price,
+              quantity: count,
+              modifiers: [],
+            },
+          ],
+        };
+      }
+      const taken = plain ? Math.min(count, plain.quantity) : 0;
+      const pieces = plain ? taken : count;
+      if (pieces <= 0) return {};
+      const overridden = basePrice !== null;
+      const target = state.lines.find(
+        (l) =>
+          l.menuItemId === item.id &&
+          !isPlainLineOf(l, item.id) &&
+          !l.customName &&
+          !l.customSpec &&
+          sameModifiers(l.modifiers, modifiers) &&
+          notesKey(l.notes) === notesKey(notes) &&
+          !!l.priceOverridden === overridden &&
+          (!overridden || l.unitPrice === basePrice),
+      );
+      let lines = state.lines;
+      if (target) {
+        lines = lines.map((l) =>
+          l.lineId === target.lineId
+            ? { ...l, quantity: l.quantity + pieces }
+            : l,
+        );
+      } else {
+        const varied: TicketLine = {
+          lineId: nextLineId(),
+          menuItemId: item.id,
+          name: item.name,
+          ingredients: item.ingredients ?? null,
+          unitPrice: basePrice ?? item.price,
+          quantity: pieces,
+          modifiers,
+          notes,
+          ...(overridden ? { priceOverridden: true } : {}),
+        };
+        // next to the plain pieces it came from, so the two read together
+        const at = plain ? plainIdx + 1 : lines.length;
+        lines = [...lines.slice(0, at), varied, ...lines.slice(at)];
+      }
+      if (plain) {
+        lines = lines.flatMap((l) =>
+          l.lineId !== plain.lineId
+            ? [l]
+            : l.quantity - taken > 0
+              ? [{ ...l, quantity: l.quantity - taken }]
+              : [],
+        );
+      }
+      return { lines };
     }),
 
   setCopertoLine: (item, quantity) =>
