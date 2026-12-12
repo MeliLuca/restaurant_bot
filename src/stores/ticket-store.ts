@@ -103,6 +103,18 @@ export function plainPendingCount(
   return lines.find((l) => isPlainLineOf(l, menuItemId))?.quantity ?? 0;
 }
 
+/** The line a "−" next to a dish in the menu takes one from: the plain line
+ *  a tap would have added to; failing that, the dish's most recent line */
+export function lineToDecrement(
+  lines: TicketLine[],
+  menuItemId: string,
+): TicketLine | undefined {
+  return (
+    lines.find((l) => isPlainLineOf(l, menuItemId)) ??
+    lines.filter((l) => l.menuItemId === menuItemId).at(-1)
+  );
+}
+
 /** What a long press on a dish asks for: the variation, the note rapide
  *  and a hand price (null = list price) */
 export interface VariationChange {

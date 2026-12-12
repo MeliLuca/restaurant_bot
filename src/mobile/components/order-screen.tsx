@@ -26,6 +26,7 @@ import {
   useTicketStore,
   type SelectedModifier,
   type TicketLine,
+  lineToDecrement,
   plainPendingCount,
 } from "@/stores/ticket-store";
 import { mRoutes } from "@/mobile/lib/routes";
@@ -196,13 +197,8 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
    * it off the plain line a tap would have added to; failing that, off the
    * most recent line of that dish (one with variations or a note). */
   function handleRemove(item: MenuItemView) {
-    const ofItem = lines.filter((l) => l.menuItemId === item.id);
-    const plain = ofItem.filter(
-      (l) =>
-        l.modifiers.length === 0 && !l.notes?.length && !l.customName && !l.customSpec,
-    );
-    const line = plain.at(-1) ?? ofItem.at(-1);
-    uiTest.checkQuickFix(item.id);
+    const line = lineToDecrement(lines, item.id);
+    if (line) uiTest.checkQuickFix(item.id);
     uiTest.mark("listRemove");
     if (line) setQuantity(line.lineId, line.quantity - 1);
   }

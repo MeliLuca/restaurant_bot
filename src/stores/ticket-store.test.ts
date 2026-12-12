@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { useTicketStore, type SelectedModifier } from "./ticket-store";
+import { lineToDecrement, useTicketStore, type SelectedModifier } from "./ticket-store";
 import { buildCustomSpec } from "@/lib/custom-dish/spec";
 import { proposal } from "@/lib/custom-dish/proposal-fixture";
 
@@ -132,5 +132,26 @@ describe("composeVariation", () => {
     expect(lines).toHaveLength(1);
     expect(lines[0].modifiers).toEqual([noFunghi]);
     expect(lines[0].quantity).toBe(2);
+  });
+});
+
+describe("lineToDecrement", () => {
+  beforeEach(() => useTicketStore.setState(initial, true));
+  const diavola = { id: "m-dia", name: "Diavola", price: 8 };
+
+  it("a − after a price-only conversion takes from the plain line", () => {
+    const s = () => useTicketStore.getState();
+    s().addItem(diavola); s().addItem(diavola); s().addItem(diavola);
+    s().composeVariation(diavola, 1, { modifiers: [], notes: [], basePrice: 6 });
+    const line = lineToDecrement(s().lines, diavola.id);
+    expect(line?.priceOverridden).toBeFalsy();
+    expect(line?.quantity).toBe(2);
+  });
+
+  it("falls back to the most recent line of the dish", () => {
+    const s = () => useTicketStore.getState();
+    s().addItem(diavola);
+    s().composeVariation(diavola, 1, { modifiers: [], notes: ["Prima"], basePrice: null });
+    expect(lineToDecrement(s().lines, diavola.id)?.notes).toEqual(["Prima"]);
   });
 });
