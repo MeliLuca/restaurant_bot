@@ -8,6 +8,7 @@ import {
   MoreHorizontal,
   Plus,
   ShoppingBag,
+  Trash2,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,8 @@ export interface TicketHeaderProps {
   onStartNewTakeaway: (name: string) => void;
   onAddToExistingTakeaway: (parent: Order) => void;
   onOrderChanged: () => Promise<void>;
+  /** PROVVISORIO — "Elimina ordini tavolo"; omitted without the permission */
+  onDeleteOrders?: () => void;
 }
 
 /** One compact row: [target ▾] [sub-bill ▾] [covers] [🔗] … [⋯]. The target
@@ -67,6 +70,7 @@ export function TicketHeader({
   onStartNewTakeaway,
   onAddToExistingTakeaway,
   onOrderChanged,
+  onDeleteOrders,
 }: TicketHeaderProps) {
   const t = useT();
   const {
@@ -118,6 +122,18 @@ export function TicketHeader({
           icon: <Plus className="h-4 w-4" />,
           onSelect: () => setSplitMenu("add"),
         },
+        ...(openOrder && onDeleteOrders
+          ? [
+              {
+                key: "delete-orders",
+                label: t("cassa.header.deleteOrders"),
+                icon: <Trash2 className="h-4 w-4" />,
+                onSelect: onDeleteOrders,
+                disabled: busy,
+                destructive: true,
+              },
+            ]
+          : []),
       ]
     : [];
 

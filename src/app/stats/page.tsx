@@ -5,17 +5,19 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Moon,
   Printer,
   RefreshCw,
   TriangleAlert,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BillsList } from "@/components/stats/bills-list";
 import { buildNightCsv, NightReport } from "@/components/stats/night-report";
 import { SummaryCards } from "@/components/stats/summary-cards";
 import { TopItems } from "@/components/stats/top-items";
-import { fetchCategories } from "@/lib/api";
+import { fetchCategories, printClosingReport } from "@/lib/api";
 import {
   currentServiceDayStart,
   fetchOrdersForServiceDay,
@@ -81,6 +83,21 @@ export default function StatsPage() {
     () => new Map(categories.map((c) => [c.id, c])),
     [categories],
   );
+
+  // "Chiusura della serata": prints the night by category on the CASSA
+  // printer. Read-only — open tables keep their orders.
+  const [closing, setClosing] = useState(false);
+  async function printClosing() {
+    setClosing(true);
+    try {
+      await printClosingReport(dayStart);
+      toast.success(t("stats.closingPrinted"));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("stats.closingFailed"));
+    } finally {
+      setClosing(false);
+    }
+  }
 
   function downloadCsv() {
     const csv = buildNightCsv(dayStart, summary, items, categoryNames, t);
@@ -176,6 +193,13 @@ export default function StatsPage() {
             disabled={loading}
           >
             <Download className="mr-2 h-4 w-4" /> {t("stats.csv")}
+          </Button>
+          <Button
+            className="h-11"
+            onClick={() => void printClosing()}
+            disabled={loading || closing}
+          >
+            <Moon className="mr-2 h-4 w-4" /> {t("stats.closeNight")}
           </Button>
         </div>
       </div>

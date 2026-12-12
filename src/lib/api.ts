@@ -1415,3 +1415,87 @@ export async function moveOrderItems(
     tableFreed,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Elimina ordini tavolo (PROVVISORIO) + Chiusura serata
+// ---------------------------------------------------------------------------
+
+export interface TableOrdersSummary {
+  orderIds: string[];
+  /** Σ total of the open orders (all sub-bills) */
+  total: number;
+  /** Euro already taken by partial payments on those orders */
+  paidAmount: number;
+}
+
+/** Every open order on a table (all sub-bills), for the delete confirmation */
+export async function fetchTableOpenOrdersSummary(tableId: string): Promise<TableOrdersSummary> {
+  const sb = getSupabase();
+  const { data, error } = await sb
+    .from("orders")
+    .select("id, total")
+    .eq("table_id", tableId)
+    .eq("status", "open");
+  if (error) throw new Error(error.message);
+  const orderIds = data.map((o) => o.id);
+  let paidCents = 0;
+  if (orderIds.length > 0) {
+    const { data: pays, error: payError } = await sb
+      .from("order_payments")
+      .select("amount")
+      .in("order_id", orderIds);
+    if (payError) throw new Error(payError.message);
+    paidCents = pays.reduce((s, p) => s + Math.round(p.amount * 100), 0);
+  }
+  return {
+    orderIds,
+    total: data.reduce((s, o) => s + Math.round(o.total * 100), 0) / 100,
+    paidAmount: paidCents / 100,
+  };
+}
+
+/**
+ * PROVVISORIO — "Elimina ordini del tavolo": every open order on the table
+ * (all sub-bills) is cancelled, so it drops out of the night's count
+ * (Statistiche serata, Analisi and the Chiusura serata slip all skip
+ * cancelled orders). Not a physical delete: the rows stay, recoverable.
+ * Held comande of those orders are discarded and the table is freed.
+ */
+export async function cancelTableOrders(tableId: string): Promise<number> {
+  const sb = getSupabase();
+  const { orderIds } = await fetchTableOpenOrdersSummary(tableId);
+  for (const id of orderIds) await assertNotPayingOnline(id, "all");
+
+  if (orderIds.length > 0) {
+    const { data: held, error: heldError } = await sb
+      .from("print_jobs")
+      .select("id")
+      .in("order_id", orderIds)
+      .eq("status", "held");
+    if (heldError) throw new Error(heldError.message);
+    if (held.length > 0) await discardHeldJobs(held.map((j) => j.id));
+
+    const { error } = await sb
+      .from("orders")
+      .update({ status: "cancelled", closed_at: new Date().toISOString() })
+      .in("id", orderIds)
+      .eq("status", "open");
+    if (error) throw new Error(error.message);
+  }
+  await updateTableStatus(tableId, "available");
+  return orderIds.length;
+}
+
+/** "Chiusura della serata": print the night by category on the CASSA
+ * printer. Read-only — open tables are left as they are. */
+export async function printClosingReport(dayStart: Date): Promise<void> {
+  const res = await fetch("/api/print/closing", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ dayStart: dayStart.toISOString() }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new Error(data?.error ?? "Print service unavailable");
+  }
+}

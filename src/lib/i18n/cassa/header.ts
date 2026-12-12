@@ -22,6 +22,17 @@ export const it = {
   moveTable: "Cambio tavolo",
   newSplit: "Nuovo sottoconto",
   subBillsAria: "Sottoconti del tavolo",
+  deleteOrders: "Elimina ordini tavolo",
+  deleteTitle: "Eliminare gli ordini del tavolo {name}?",
+  deleteBody:
+    "Tutti i conti aperti del tavolo ({count}, totale {total}) vengono annullati e tolti dal conteggio della serata. Il tavolo torna libero.",
+  deletePaidWarning:
+    "Attenzione: su questi conti sono già stati incassati {amount}, che spariranno dal conteggio.",
+  deleteConfirm: "Elimina ordini",
+  deleteCancel: "Annulla",
+  deleteDone: "Ordini del tavolo {name} eliminati",
+  deleteFailed: "Eliminazione non riuscita",
+  deleteNothing: "Nessun ordine aperto su questo tavolo",
 };
 
 export const en: typeof it = {
@@ -45,4 +56,15 @@ export const en: typeof it = {
   moveTable: "Move table",
   newSplit: "New sub-bill",
   subBillsAria: "Table sub-bills",
+  deleteOrders: "Delete table orders",
+  deleteTitle: "Delete the orders of table {name}?",
+  deleteBody:
+    "Every open bill on the table ({count}, total {total}) is cancelled and removed from tonight's count. The table becomes free.",
+  deletePaidWarning:
+    "Warning: {amount} was already taken on these bills and will disappear from the count.",
+  deleteConfirm: "Delete orders",
+  deleteCancel: "Cancel",
+  deleteDone: "Orders of table {name} deleted",
+  deleteFailed: "Delete failed",
+  deleteNothing: "No open order on this table",
 };

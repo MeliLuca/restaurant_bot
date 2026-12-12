@@ -262,9 +262,25 @@ async function dispatchOne(
   payload: PrintPayload,
   kind: PrintJobKind,
 ): Promise<DispatchResult> {
+  return dispatchBuffer(
+    orderId,
+    payload.printer,
+    renderTicket(payload),
+    kind,
+    targetLabel(payload.ticket.meta),
+  );
+}
+
+/** Log and fire an already-encoded slip (e.g. the Chiusura serata report,
+ * which has no ticket/template); same queue rules as the rendered slips. */
+export async function dispatchBuffer(
+  orderId: string | null,
+  printer: Printer,
+  data: Buffer,
+  kind: PrintJobKind,
+  label: string | null,
+): Promise<DispatchResult> {
   const sb = getSupabase();
-  const data = renderTicket(payload);
-  const { printer } = payload;
   const queueable = isQueueable(kind);
 
   // Older comande still waiting: join the queue so the order is preserved.
@@ -277,7 +293,7 @@ async function dispatchOne(
       order_id: orderId,
       payload: "\\x" + data.toString("hex"),
       kind,
-      label: targetLabel(payload.ticket.meta),
+      label,
       ...(behind ? { status: "held" as const, hold_reason: "queued_behind" } : {}),
     })
     .select("id")

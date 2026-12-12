@@ -14,14 +14,18 @@ import {
 import { CoversPrompt } from "@/components/order/covers-prompt";
 import { MoveBillForm, type MoveDone } from "@/components/order/move-bill-form";
 import {
+  cancelTableOrders,
   createDeliveryOrder,
   fetchDeliveryLabels,
+  fetchTableOpenOrdersSummary,
+  type TableOrdersSummary,
   updateOrderCovers,
   updateTableStatus,
   type OpenOrder,
   type VariationData,
 } from "@/lib/api";
 import { calcTotals, toCents } from "@/lib/money";
+import { formatMoney } from "@/lib/constants";
 import type {
   MenuItem,
   Order,
@@ -196,6 +200,40 @@ export function TicketPanel({
     setMoveOpen(true);
   };
   const canTakeOrders = usePermission("take_orders");
+
+  // PROVVISORIO — "Elimina ordini tavolo": cancels every open bill of the
+  // table (all sub-bills) after a confirmation naming the table and total.
+  const [deleteInfo, setDeleteInfo] = useState<
+    (TableOrdersSummary & { tableId: string; tableName: string }) | null
+  >(null);
+  async function openDeleteOrders() {
+    if (!tableId) return;
+    try {
+      const summary = await fetchTableOpenOrdersSummary(tableId);
+      if (summary.orderIds.length === 0) {
+        toast.info(t("cassa.header.deleteNothing"));
+        return;
+      }
+      setDeleteInfo({ ...summary, tableId, tableName: tableName ?? "" });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("cassa.header.deleteFailed"));
+    }
+  }
+  async function confirmDeleteOrders() {
+    if (!deleteInfo) return;
+    setPanelBusy(true);
+    try {
+      await cancelTableOrders(deleteInfo.tableId);
+      toast.success(t("cassa.header.deleteDone", { name: deleteInfo.tableName }));
+      setDeleteInfo(null);
+      clearTicket();
+      await onOrderChanged();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("cassa.header.deleteFailed"));
+    } finally {
+      setPanelBusy(false);
+    }
+  }
 
   // After a cambio tavolo: follow the bill when it left this target entirely,
   // and ask dirty-vs-available when its table is now empty.
@@ -398,6 +436,7 @@ export function TicketPanel({
         onStartNewTakeaway={(name) => void startNewTakeaway(name)}
         onAddToExistingTakeaway={(o) => void addToExistingTakeaway(o)}
         onOrderChanged={onOrderChanged}
+        onDeleteOrders={canCheckout ? () => void openDeleteOrders() : undefined}
       />
 
       <TicketLines
@@ -546,6 +585,48 @@ export function TicketPanel({
         onOpenBill={openLinkedBill}
         onCancel={() => setLinkWarning(null)}
       />
+
+      {/* PROVVISORIO — confirm before cancelling every bill of the table */}
+      <Dialog open={!!deleteInfo} onOpenChange={(o) => !o && !busy && setDeleteInfo(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {t("cassa.header.deleteTitle", { name: deleteInfo?.tableName ?? "" })}
+            </DialogTitle>
+            <DialogDescription>
+              {t("cassa.header.deleteBody", {
+                count: deleteInfo?.orderIds.length ?? 0,
+                total: formatMoney(deleteInfo?.total ?? 0),
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          {deleteInfo && deleteInfo.paidAmount > 0 && (
+            <p className="rounded-md bg-amber-100 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+              {t("cassa.header.deletePaidWarning", {
+                amount: formatMoney(deleteInfo.paidAmount),
+              })}
+            </p>
+          )}
+          <div className="flex justify-end gap-3">
+            <Button
+              variant="outline"
+              className="h-12"
+              disabled={busy}
+              onClick={() => setDeleteInfo(null)}
+            >
+              {t("cassa.header.deleteCancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              className="h-12"
+              disabled={busy}
+              onClick={() => void confirmDeleteOrders()}
+            >
+              <Trash2 className="mr-2 h-4 w-4" /> {t("cassa.header.deleteConfirm")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Post-checkout: how should the freed table be left? */}
       <Dialog open={!!cleanup} onOpenChange={(o) => !o && setCleanup(null)}>

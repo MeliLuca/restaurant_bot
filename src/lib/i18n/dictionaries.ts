@@ -695,6 +695,9 @@ export const it = {
     messagePreview: "{sender}: {body}",
   },
   stats: {
+    closeNight: "Chiusura della serata",
+    closingPrinted: "Chiusura della serata stampata",
+    closingFailed: "Stampa della chiusura non riuscita",
     noAccessTitle: "Nessun accesso alle statistiche",
     noAccessBody:
       "Il tuo ruolo non include il permesso “Vedi statistiche”. Chiedi a un responsabile se ti serve.",
@@ -2493,6 +2496,9 @@ export const en: typeof it = {
     messagePreview: "{sender}: {body}",
   },
   stats: {
+    closeNight: "Close the night",
+    closingPrinted: "Night closing printed",
+    closingFailed: "Night closing print failed",
     noAccessTitle: "No stats access",
     noAccessBody:
       "Your role doesn't include the “View stats” permission. Ask a manager if you need it.",
