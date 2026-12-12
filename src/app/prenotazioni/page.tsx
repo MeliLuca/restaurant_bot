@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CalendarPlus, ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight, ListPlus, TriangleAlert } from "lucide-react";
 import type { TableMark } from "@/components/floor-map/floor-map-view";
+import { BulkEntry } from "@/components/reservations/bulk-entry";
 import { PlanReview } from "@/components/reservations/plan-review";
 import { TableChange } from "@/components/reservations/table-change";
 import { PlanningMap } from "@/components/reservations/planning-map";
@@ -29,6 +30,7 @@ import { useSmartFloor } from "@/stores/smart-floor-store";
 type View =
   | { kind: "list" }
   | { kind: "form"; editing: Reservation | null }
+  | { kind: "bulk" }
   | { kind: "review"; ids: string[]; allowMoves: boolean }
   | { kind: "tables"; reservation: Reservation };
 
@@ -84,6 +86,21 @@ export default function ReservationsPage() {
     if (editing) setView({ kind: "form", editing });
     setEditId(null);
   }, [editId, snapshot]);
+
+  /** "Lista": saved bookings waiting for the refreshed day to open the review */
+  const [pendingReview, setPendingReview] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!pendingReview || !snapshot) return;
+    const known = new Set(snapshot.reservations.map((r) => r.id));
+    if (!pendingReview.every((id) => known.has(id))) return;
+    // the new ones plus whatever else of the day still has no table
+    const ids = new Set(pendingReview);
+    snapshot.reservations.forEach((r) => {
+      if (r.status === "booked" && r.table_ids.length === 0) ids.add(r.id);
+    });
+    setPendingReview(null);
+    setView({ kind: "review", ids: Array.from(ids), allowMoves: false });
+  }, [pendingReview, snapshot]);
 
   // a new day, a new selection
   useEffect(() => setSelected(new Set()), [day]);
@@ -181,9 +198,18 @@ export default function ReservationsPage() {
             </Button>
           )}
         </div>
+        {canPlan && canEdit && view.kind === "list" && (
+          <Button
+            variant="outline"
+            className="ml-auto h-11"
+            onClick={() => setView({ kind: "bulk" })}
+          >
+            <ListPlus className="mr-2 h-4 w-4" /> {t("reservations.bulkButton")}
+          </Button>
+        )}
         {canEdit && view.kind === "list" && (
           <Button
-            className="ml-auto h-11"
+            className={canPlan && canEdit ? "h-11" : "ml-auto h-11"}
             onClick={() => setView({ kind: "form", editing: null })}
           >
             <CalendarPlus className="mr-2 h-4 w-4" /> {t("floor.newReservation")}
@@ -197,6 +223,16 @@ export default function ReservationsPage() {
           <p className="max-w-md text-sm text-muted-foreground">{error}</p>
           <Button onClick={() => void refresh()}>{t("common.retry")}</Button>
         </div>
+      ) : view.kind === "bulk" ? (
+        <BulkEntry
+          day={day}
+          tags={snapshot?.tags ?? []}
+          onDone={(ids) => {
+            if (!ids || ids.length === 0) return setView({ kind: "list" });
+            setPendingReview(ids);
+            void refresh();
+          }}
+        />
       ) : view.kind === "form" ? (
         <ReservationForm
           ctx={ctx}
