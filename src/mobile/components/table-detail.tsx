@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { DoorOpen, Plus, ReceiptText, SplitSquareHorizontal } from "lucide-react";
+import { DoorOpen, Plus, ReceiptText } from "lucide-react";
 import { CoversPrompt } from "@/components/order/covers-prompt";
 import {
   fetchOpenOrdersWithItems,
@@ -20,7 +20,6 @@ import { openTable } from "@/lib/qr-ordering/staff-api";
 import { QR_OPEN_TABLE_ENABLED } from "@/lib/qr-ordering/helpers";
 import { useAuthStore, usePermission } from "@/stores/auth-store";
 import { MHeader } from "./m-header";
-import { NewSplitForm } from "./new-split-form";
 
 /**
  * One table: its open splits and what is on each. The two actions a waiter
@@ -38,8 +37,6 @@ export function TableDetail({ tableId }: { tableId: string }) {
   /** "Apri tavolo": asking for the covers */
   const [askCovers, setAskCovers] = useState(false);
   const [busy, setBusy] = useState(false);
-  /** the "Sottoconto" picker under the two main buttons */
-  const [newSplit, setNewSplit] = useState(false);
   const canTakeOrders = usePermission("take_orders");
   const userId = useAuthStore((s) => s.user?.id ?? null);
 
@@ -133,36 +130,13 @@ export function TableDetail({ tableId }: { tableId: string }) {
         )}
 
         <div className="flex flex-col gap-3 p-3">
-        <div className="grid grid-cols-2 gap-2">
-          <Link
-            href={mRoutes.order(tableId)}
-            className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-primary px-2 text-base font-semibold text-primary-foreground"
-          >
-            <Plus className="h-5 w-5 shrink-0" />
-            {t("m.addOrder")}
-          </Link>
-          <button
-            type="button"
-            aria-expanded={newSplit}
-            onClick={() => setNewSplit((v) => !v)}
-            className={cn(
-              "flex min-h-14 items-center justify-center gap-2 rounded-xl border-2 px-2 text-base font-semibold",
-              newSplit && "border-primary bg-primary/10 text-primary",
-            )}
-          >
-            <SplitSquareHorizontal className="h-5 w-5 shrink-0" />
-            {t("m.splitButton")}
-          </button>
-        </div>
-
-        {newSplit && (
-          <div className="rounded-xl border bg-card p-3">
-            <NewSplitForm
-              tableId={tableId}
-              openSplits={orders.map((o) => o.subtable)}
-            />
-          </div>
-        )}
+        <Link
+          href={mRoutes.order(tableId)}
+          className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-primary text-base font-semibold text-primary-foreground"
+        >
+          <Plus className="h-5 w-5" />
+          {t("m.addOrder")}
+        </Link>
 
         {canOpen && (
           <button
@@ -175,18 +149,16 @@ export function TableDetail({ tableId }: { tableId: string }) {
           </button>
         )}
 
-        {orders.map((o) => {
-          const label = o.subtable ?? t("pos.wholeTable");
-          return (
-          <div key={o.id} className="flex items-stretch overflow-hidden rounded-xl border bg-card">
+        {orders.map((o) => (
           <Link
+            key={o.id}
             href={mRoutes.bill(o.id)}
-            className="flex min-w-0 flex-1 flex-col gap-2 p-3"
+            className="flex flex-col gap-2 rounded-xl border bg-card p-3"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-2 font-semibold">
                 <ReceiptText className="h-4 w-4 text-muted-foreground" />
-                {label}
+                {o.subtable ?? t("pos.wholeTable")}
               </span>
               <span className="text-lg font-semibold tabular-nums">
                 {o.total.toFixed(2)}
@@ -203,16 +175,7 @@ export function TableDetail({ tableId }: { tableId: string }) {
               )}
             </ul>
             </Link>
-            <Link
-              href={mRoutes.order(tableId, o.subtable)}
-              aria-label={t("m.addToSplitAria", { name: label })}
-              className="flex w-16 shrink-0 items-center justify-center border-l text-primary active:bg-accent"
-            >
-              <Plus className="h-6 w-6" />
-            </Link>
-          </div>
-          );
-        })}
+          ))}
         </div>
       </div>
 

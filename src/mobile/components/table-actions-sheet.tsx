@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   ArrowRightLeft,
@@ -26,8 +27,8 @@ import { useT } from "@/lib/i18n/use-translation";
 import { cn } from "@/lib/utils";
 import { usePermission } from "@/stores/auth-store";
 import { mRoutes } from "@/mobile/lib/routes";
+import { nextSplitSuggestions } from "@/mobile/lib/split-names";
 import { LinkTablesSheet } from "./link-tables-sheet";
-import { NewSplitForm } from "./new-split-form";
 
 /**
  * Long press on a table (grid or map): everything a waiter does to a table
@@ -56,14 +57,17 @@ export function TableActionsSheet({
   onChanged: () => Promise<void>;
 }) {
   const t = useT();
+  const router = useRouter();
   const canTakeOrders = usePermission("take_orders");
   const canManageTables = usePermission("manage_tables");
   const [view, setView] = useState<"menu" | "split" | "move">("menu");
   const [linkOpen, setLinkOpen] = useState(false);
+  const [splitName, setSplitName] = useState("");
   const [busy, setBusy] = useState(false);
 
   const status = STATUS_CONFIG[displayStatus(table.status, orders.length > 0)];
   const splitLabel = (o: Order) => o.subtable ?? t("pos.wholeTable");
+  const suggestions = nextSplitSuggestions(orders.map((o) => o.subtable));
 
   async function setStatus(next: TableStatus) {
     setBusy(true);
@@ -80,6 +84,8 @@ export function TableActionsSheet({
 
   const row =
     "flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 text-left text-base font-medium active:bg-accent disabled:opacity-50";
+
+  const splitHref = (name: string) => mRoutes.order(table.id, name.trim());
 
   return (
     <>
@@ -206,11 +212,52 @@ export function TableActionsSheet({
           )}
 
           {view === "split" && (
-            <NewSplitForm
-              tableId={table.id}
-              openSplits={orders.map((o) => o.subtable)}
-              onBack={() => setView("menu")}
-            />
+            <form
+              className="flex flex-col gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (splitName.trim()) router.push(splitHref(splitName));
+              }}
+            >
+              <p className="text-sm text-muted-foreground">{t("m.newSplitHint")}</p>
+              <div className="flex flex-wrap gap-2">
+                {suggestions.map((s) => (
+                  <Link
+                    key={s}
+                    href={splitHref(s)}
+                    className="flex h-12 min-w-12 items-center justify-center rounded-xl border px-4 text-base font-semibold active:bg-accent"
+                  >
+                    {s}
+                  </Link>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  value={splitName}
+                  onChange={(e) => setSplitName(e.target.value)}
+                  placeholder={t("pos.newSplitPlaceholder")}
+                  aria-label={t("pos.newSplitNameAria")}
+                  maxLength={20}
+                  autoComplete="off"
+                  enterKeyHint="go"
+                  className="h-12 min-w-0 flex-1 rounded-xl border bg-background px-3 text-base outline-none focus:border-primary"
+                />
+                <button
+                  type="submit"
+                  disabled={!splitName.trim()}
+                  className="h-12 rounded-xl bg-primary px-5 text-base font-semibold text-primary-foreground disabled:opacity-50"
+                >
+                  {t("m.go")}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setView("menu")}
+                className="min-h-12 text-sm font-medium text-muted-foreground"
+              >
+                {t("common.back")}
+              </button>
+            </form>
           )}
 
           {view === "move" && (
