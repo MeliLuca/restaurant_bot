@@ -23,6 +23,14 @@ import {
 } from "@/lib/pos/variation-selection";
 import { cn } from "@/lib/utils";
 import { useKeyboardInset } from "@/mobile/hooks/use-keyboard-inset";
+import {
+  ADDED_TONE,
+  ADD_ICON_TONE,
+  REMOVED_TONE,
+  VariationSummary,
+  VariationTabs,
+  type VariationTab,
+} from "@/components/variations/variation-tabs";
 import type { SelectedModifier } from "@/stores/ticket-store";
 
 /** Suggestions under the search box; typing more narrows past the rest. */
@@ -120,6 +128,16 @@ export function VariationScreen({
   const { addedCount, linearExtras, surcharge, tapered, swapped, total } =
     variationPricePreview(effectiveBase, selected);
 
+  // Togli first when the dish has ingredients of its own, else Aggiungi
+  const [tab, setTab] = useState<VariationTab>(() =>
+    dishIngredients.length > 0 ? "remove" : "add",
+  );
+  const removed = dishIngredients.filter((i) => state.removedIds.includes(i.id));
+  function switchTab(next: VariationTab) {
+    setTab(next);
+    setQuery("");
+  }
+
   // Picking a suggestion clears the box and keeps the keyboard up for the next
   function addSuggestion(id: string) {
     setState((s) => toggleAddition(s, id));
@@ -132,8 +150,8 @@ export function VariationScreen({
       "flex min-h-14 items-center gap-2 rounded-xl border px-4 text-left text-base transition-colors",
       active
         ? strike
-          ? "border-destructive bg-destructive/10 text-destructive line-through"
-          : "border-primary bg-primary text-primary-foreground"
+          ? REMOVED_TONE
+          : ADDED_TONE
         : "text-foreground",
     );
 
@@ -162,103 +180,97 @@ export function VariationScreen({
             {t("pos.variationsOff")} {t("pos.variationsOffHint")}
           </p>
         )}
-        {variationsAllowed && dishIngredients.length > 0 && (
-          <section className="mb-5">
-            <h3 className="mb-2 font-semibold">{t("pos.removeSection")}</h3>
-            <div className="flex flex-col gap-2">
-              {dishIngredients.map((i) => {
-                const active = state.removedIds.includes(i.id);
-                return (
-                  <button
-                    key={i.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setState((s) => toggleRemoval(s, i.id))}
-                    className={rowClass(active, true)}
-                  >
-                    <Minus className="h-4 w-4 shrink-0" />
-                    <span className="min-w-0 flex-1">{i.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
         {variationsAllowed && (
-          <section className="mb-5">
-            <h3 className="mb-2 font-semibold">{t("pos.addSection")}</h3>
-            <div className="relative mb-2">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                ref={searchRef}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && matches.length > 0) {
-                    e.preventDefault();
-                    addSuggestion(matches[0].id);
-                  }
-                }}
-                placeholder={t("pos.searchIngredients")}
-                aria-label={t("pos.searchIngredientsAria")}
-                autoComplete="off"
-                enterKeyHint="done"
-                className="h-12 w-full rounded-xl border bg-card pl-9 pr-3 text-base outline-none focus:border-primary"
-              />
-            </div>
-            {query.trim() && (
-              <ul className="mb-2 flex flex-col divide-y overflow-hidden rounded-xl border">
-                {matches.map((i) => (
-                  <li key={i.id}>
+          <section className="mb-5 flex flex-col gap-3">
+            <VariationTabs
+              value={tab}
+              onChange={switchTab}
+              removeCount={removed.length}
+              addCount={picked.length}
+              removeDisabled={dishIngredients.length === 0}
+              size="lg"
+            />
+            <VariationSummary
+              removed={removed}
+              added={picked}
+              onUndoRemoval={(id) => setState((s) => toggleRemoval(s, id))}
+              onUndoAddition={(id) => setState((s) => toggleAddition(s, id))}
+            />
+
+            {tab === "remove" ? (
+              <div className="grid grid-cols-2 gap-2">
+                {dishIngredients.map((i) => {
+                  const active = state.removedIds.includes(i.id);
+                  return (
                     <button
+                      key={i.id}
                       type="button"
-                      onClick={() => addSuggestion(i.id)}
-                      className="flex min-h-12 w-full items-center gap-2 px-4 text-left text-base active:bg-accent"
+                      aria-pressed={active}
+                      onClick={() => setState((s) => toggleRemoval(s, i.id))}
+                      className={rowClass(active, true)}
                     >
-                      <Plus className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      <span className="min-w-0 flex-1 truncate">{i.name}</span>
-                      {i.price > 0 && (
-                        <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
-                          +{formatMoney(i.price)}
-                        </span>
-                      )}
+                      <Minus className="h-4 w-4 shrink-0" />
+                      <span className="min-w-0 flex-1 break-words leading-tight">
+                        {i.name}
+                      </span>
                     </button>
-                  </li>
-                ))}
-                {matches.length === 0 && (
-                  <li className="px-4 py-3 text-sm text-muted-foreground">
-                    {t("pos.noIngredientsMatch", { query: query.trim() })}
-                  </li>
+                  );
+                })}
+              </div>
+            ) : (
+              <div>
+                <div className="relative mb-2">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600" />
+                  <input
+                    ref={searchRef}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && matches.length > 0) {
+                        e.preventDefault();
+                        addSuggestion(matches[0].id);
+                      }
+                    }}
+                    placeholder={t("pos.searchIngredients")}
+                    aria-label={t("pos.searchIngredientsAria")}
+                    autoComplete="off"
+                    enterKeyHint="done"
+                    className="h-12 w-full rounded-xl border-2 border-emerald-600/50 bg-card pl-9 pr-3 text-base outline-none focus:border-emerald-600"
+                  />
+                </div>
+                {query.trim() && (
+                  <ul className="flex flex-col divide-y overflow-hidden rounded-xl border">
+                    {matches.map((i) => (
+                      <li key={i.id}>
+                        <button
+                          type="button"
+                          onClick={() => addSuggestion(i.id)}
+                          className="flex min-h-12 w-full items-center gap-2 px-4 text-left text-base active:bg-accent"
+                        >
+                          <Plus className={cn("h-4 w-4 shrink-0", ADD_ICON_TONE)} />
+                          <span className="min-w-0 flex-1 truncate">{i.name}</span>
+                          {i.price > 0 && (
+                            <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+                              +{formatMoney(i.price)}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    ))}
+                    {matches.length === 0 && (
+                      <li className="px-4 py-3 text-sm text-muted-foreground">
+                        {t("pos.noIngredientsMatch", { query: query.trim() })}
+                      </li>
+                    )}
+                    {hiddenCount > 0 && (
+                      <li className="px-4 py-2 text-xs text-muted-foreground">
+                        {t("pos.moreMatches", { count: hiddenCount })}
+                      </li>
+                    )}
+                  </ul>
                 )}
-                {hiddenCount > 0 && (
-                  <li className="px-4 py-2 text-xs text-muted-foreground">
-                    {t("pos.moreMatches", { count: hiddenCount })}
-                  </li>
-                )}
-              </ul>
+              </div>
             )}
-            {/* what is added so far — tap one to take it off again */}
-            <div className="flex flex-col gap-2">
-              {picked.map((i) => (
-                <button
-                  key={i.id}
-                  type="button"
-                  aria-pressed
-                  onClick={() => setState((s) => toggleAddition(s, i.id))}
-                  className={rowClass(true, false)}
-                >
-                  <Plus className="h-4 w-4 shrink-0" />
-                  <span className="min-w-0 flex-1">{i.name}</span>
-                  {i.price > 0 && (
-                    <span className="shrink-0 text-sm tabular-nums opacity-80">
-                      +{formatMoney(i.price)}
-                    </span>
-                  )}
-                  <X className="h-4 w-4 shrink-0 opacity-80" />
-                </button>
-              ))}
-            </div>
           </section>
         )}
 

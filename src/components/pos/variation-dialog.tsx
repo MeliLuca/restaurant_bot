@@ -28,6 +28,13 @@ import {
 import type { SelectedModifier } from "@/stores/ticket-store";
 import { useT } from "@/lib/i18n/use-translation";
 import { cn } from "@/lib/utils";
+import {
+  ADD_ICON_TONE,
+  REMOVED_TONE,
+  VariationSummary,
+  VariationTabs,
+  type VariationTab,
+} from "@/components/variations/variation-tabs";
 
 /** Suggestions under the search box; typing more narrows past the rest. */
 const MAX_SUGGESTIONS = 8;
@@ -92,7 +99,7 @@ function Chip({
         "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 py-1.5 text-sm transition-colors",
         active
           ? strike
-            ? "border-destructive bg-destructive/10 text-destructive line-through"
+            ? REMOVED_TONE
             : "border-primary bg-primary text-primary-foreground"
           : "text-muted-foreground hover:bg-accent",
       )}
@@ -145,6 +152,12 @@ export function VariationDialog({
   // search over the pantry, for the "add" section only
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
+  // Togli first when the dish has ingredients of its own, else Aggiungi
+  const [tab, setTab] = useState<VariationTab>("remove");
+  function switchTab(next: VariationTab) {
+    setTab(next);
+    setQuery("");
+  }
   // Base price as typed. Kept as text so a half-finished "12." doesn't fight
   // the user by snapping back to a number mid-keystroke.
   const [priceText, setPriceText] = useState("");
@@ -157,10 +170,11 @@ export function VariationDialog({
       setState(seedVariations(initialModifiers));
       setNotes(initialNotes);
       setQuery("");
+      setTab(dishIngredients.length > 0 ? "remove" : "add");
       setPriceText(basePrice.toFixed(2));
     }
     wasOpen.current = open;
-  }, [open, initialModifiers, initialNotes, basePrice]);
+  }, [open, initialModifiers, initialNotes, basePrice, dishIngredients.length]);
 
   const parsedPrice = Number.parseFloat(priceText);
   const priceValid = Number.isFinite(parsedPrice) && parsedPrice >= 0;
@@ -179,6 +193,8 @@ export function VariationDialog({
     () => addablePantry(pantry, dishIngredients, state, query, MAX_SUGGESTIONS),
     [pantry, dishIngredients, state, query],
   );
+
+  const removed = dishIngredients.filter((i) => state.removedIds.includes(i.id));
 
   // Live diminishing-scale preview: the linear sum of the added ingredients
   // (S) tapers to `surcharge` (P_total); removals never deduct.
@@ -237,93 +253,88 @@ export function VariationDialog({
 
         {variationsAllowed ? (
           <div className="flex max-h-[55vh] flex-col gap-5 overflow-y-auto pr-1">
-            {dishIngredients.length > 0 && (
+            <VariationTabs
+              value={tab}
+              onChange={switchTab}
+              removeCount={removed.length}
+              addCount={picked.length}
+              removeDisabled={dishIngredients.length === 0}
+            />
+            {/* every change stays in sight whichever tab is open */}
+            <VariationSummary
+              removed={removed}
+              added={picked}
+              onUndoRemoval={(id) => setState((s) => toggleRemoval(s, id))}
+              onUndoAddition={(id) => setState((s) => toggleAddition(s, id))}
+            />
+
+            {tab === "remove" ? (
+              <div className="flex flex-wrap gap-2">
+                {dishIngredients.map((i) => (
+                  <Chip
+                    key={i.id}
+                    active={state.removedIds.includes(i.id)}
+                    strike
+                    onClick={() => setState((s) => toggleRemoval(s, i.id))}
+                    icon={<Minus className="h-3.5 w-3.5 shrink-0" />}
+                    label={i.name}
+                  />
+                ))}
+              </div>
+            ) : (
               <div className="flex flex-col gap-2">
-                <span className="font-semibold">{t("pos.removeSection")}</span>
-                <div className="flex flex-wrap gap-2">
-                  {dishIngredients.map((i) => (
-                    <Chip
-                      key={i.id}
-                      active={state.removedIds.includes(i.id)}
-                      strike
-                      onClick={() => setState((s) => toggleRemoval(s, i.id))}
-                      icon={<Minus className="h-3.5 w-3.5 shrink-0" />}
-                      label={i.name}
-                    />
-                  ))}
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600" />
+                  <Input
+                    ref={searchRef}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      // Enter takes the top suggestion, the one the eye is on
+                      if (e.key === "Enter" && matches.length > 0) {
+                        e.preventDefault();
+                        addSuggestion(matches[0].id);
+                      }
+                    }}
+                    placeholder={t("pos.searchIngredients")}
+                    className="h-11 border-2 border-emerald-600/50 pl-9 focus-visible:border-emerald-600"
+                    aria-label={t("pos.searchIngredientsAria")}
+                    autoComplete="off"
+                  />
                 </div>
+                {query.trim() && (
+                  <ul className="flex flex-col divide-y overflow-hidden rounded-md border">
+                    {matches.map((i) => (
+                      <li key={i.id}>
+                        <button
+                          type="button"
+                          onClick={() => addSuggestion(i.id)}
+                          className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm hover:bg-accent"
+                        >
+                          <Plus className={cn("h-3.5 w-3.5 shrink-0", ADD_ICON_TONE)} />
+                          <span className="min-w-0 flex-1 truncate">{i.name}</span>
+                          {i.price > 0 && (
+                            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                              +{formatMoney(i.price)}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    ))}
+                    {matches.length === 0 && (
+                      <li className="px-3 py-2.5 text-sm text-muted-foreground">
+                        {t("pos.noIngredientsMatch", { query: query.trim() })}
+                      </li>
+                    )}
+                    {hiddenCount > 0 && (
+                      <li className="px-3 py-1.5 text-xs text-muted-foreground">
+                        {t("pos.moreMatches", { count: hiddenCount })}
+                      </li>
+                    )}
+                  </ul>
+                )}
               </div>
             )}
-
-            <div className="flex flex-col gap-2">
-              <span className="font-semibold">{t("pos.addSection")}</span>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  ref={searchRef}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    // Enter takes the top suggestion, the one the eye is on
-                    if (e.key === "Enter" && matches.length > 0) {
-                      e.preventDefault();
-                      addSuggestion(matches[0].id);
-                    }
-                  }}
-                  placeholder={t("pos.searchIngredients")}
-                  className="h-11 pl-9"
-                  aria-label={t("pos.searchIngredientsAria")}
-                  autoComplete="off"
-                />
-              </div>
-              {query.trim() && (
-                <ul className="flex flex-col divide-y overflow-hidden rounded-md border">
-                  {matches.map((i) => (
-                    <li key={i.id}>
-                      <button
-                        type="button"
-                        onClick={() => addSuggestion(i.id)}
-                        className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm hover:bg-accent"
-                      >
-                        <Plus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 flex-1 truncate">{i.name}</span>
-                        {i.price > 0 && (
-                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                            +{formatMoney(i.price)}
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  ))}
-                  {matches.length === 0 && (
-                    <li className="px-3 py-2.5 text-sm text-muted-foreground">
-                      {t("pos.noIngredientsMatch", { query: query.trim() })}
-                    </li>
-                  )}
-                  {hiddenCount > 0 && (
-                    <li className="px-3 py-1.5 text-xs text-muted-foreground">
-                      {t("pos.moreMatches", { count: hiddenCount })}
-                    </li>
-                  )}
-                </ul>
-              )}
-              {/* what is added so far — tap one to take it off again */}
-              {picked.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {picked.map((i) => (
-                    <Chip
-                      key={i.id}
-                      active
-                      removable
-                      onClick={() => setState((s) => toggleAddition(s, i.id))}
-                      icon={<Plus className="h-3.5 w-3.5 shrink-0" />}
-                      label={i.name}
-                      price={i.price}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
 
             {notesSection}
           </div>

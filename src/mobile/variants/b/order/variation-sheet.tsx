@@ -23,6 +23,14 @@ import {
 } from "@/lib/pos/variation-selection";
 import { cn } from "@/lib/utils";
 import { useKeyboardInset } from "@/mobile/hooks/use-keyboard-inset";
+import {
+  ADDED_TONE,
+  ADD_ICON_TONE,
+  REMOVED_TONE,
+  VariationSummary,
+  VariationTabs,
+  type VariationTab,
+} from "@/components/variations/variation-tabs";
 import type { SelectedModifier } from "@/stores/ticket-store";
 
 /** Suggestions under the search box; typing more narrows past the rest. */
@@ -62,9 +70,9 @@ export type VariationSheetProps = {
 /**
  * Variant B variation editor: the same props, selection rules and pricing as
  * variant A's full-screen VariationScreen (all from
- * @/lib/pos/variation-selection), as a bottom sheet. The dish's own
- * ingredients are open; the pantry, the notes and the price are collapsed
- * behind a tap-to-expand header unless they already hold something. Closes on
+ * @/lib/pos/variation-selection), as a bottom sheet. Togli and Aggiungi share
+ * one red/green tab switch; the notes and the price are collapsed behind a
+ * tap-to-expand header (notes open by default). Closes on
  * X or confirm only — a stray tap on the backdrop must not drop edits.
  */
 export function VariationSheetB({
@@ -103,10 +111,15 @@ export function VariationSheetB({
   const keyboardInset = useKeyboardInset();
 
   const hasRemoveSection = variationsAllowed && dishIngredients.length > 0;
-  // Collapsed unless it already holds something, or nothing comes before it
-  const [addOpen, setAddOpen] = useState(
-    () => initialModifiers.some((m) => !m.isRemoval) || !hasRemoveSection,
+  // Togli first when the dish has ingredients of its own, else Aggiungi
+  const [tab, setTab] = useState<VariationTab>(() =>
+    hasRemoveSection ? "remove" : "add",
   );
+  const removed = dishIngredients.filter((i) => state.removedIds.includes(i.id));
+  function switchTab(next: VariationTab) {
+    setTab(next);
+    setQuery("");
+  }
   // notes open by default: the note was one of the user's frictions, so it
   // must never be a hidden extra tap (2026-12-11)
   const [notesOpen, setNotesOpen] = useState(true);
@@ -176,8 +189,8 @@ export function VariationSheetB({
       "flex min-h-11 items-center gap-2 rounded-lg border px-3 text-left text-base transition-colors",
       active
         ? strike
-          ? "border-destructive bg-destructive/10 text-destructive line-through"
-          : "border-primary bg-primary text-primary-foreground"
+          ? REMOVED_TONE
+          : ADDED_TONE
         : "bg-card text-foreground",
     );
 
@@ -244,68 +257,47 @@ export function VariationSheetB({
             </p>
           )}
 
-          {hasRemoveSection && (
-            <section className="border-b pb-3">
-              <h3 className="flex min-h-11 items-center font-semibold">
-                {t("pos.removeSection")}
-              </h3>
-              <div className="grid grid-cols-2 gap-1.5">
-                {dishIngredients.map((i) => {
-                  const active = state.removedIds.includes(i.id);
-                  return (
-                    <button
-                      key={i.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setState((s) => toggleRemoval(s, i.id))}
-                      className={rowClass(active, true)}
-                    >
-                      <Minus className="h-4 w-4 shrink-0" />
-                      <span className="min-w-0 flex-1 break-words leading-tight">
-                        {i.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
           {variationsAllowed && (
-            <section className="border-b pb-1">
-              {sectionHeader(
-                t("pos.addSection"),
-                addOpen,
-                () => setAddOpen((o) => !o),
-                picked.length,
-              )}
-              {/* picked add-ons stay visible even while collapsed */}
-              {picked.length > 0 && (
-                <div className="mb-2 flex flex-wrap gap-1.5">
-                  {picked.map((i) => (
-                    <button
-                      key={i.id}
-                      type="button"
-                      aria-pressed
-                      onClick={() => setState((s) => toggleAddition(s, i.id))}
-                      className={cn(rowClass(true, false), "pr-2")}
-                    >
-                      <Plus className="h-4 w-4 shrink-0" />
-                      <span className="min-w-0">{i.name}</span>
-                      {i.price > 0 && (
-                        <span className="shrink-0 text-sm tabular-nums opacity-80">
-                          +{formatMoney(i.price)}
+            <section className="flex flex-col gap-2 border-b pb-3 pt-2">
+              <VariationTabs
+                value={tab}
+                onChange={switchTab}
+                removeCount={removed.length}
+                addCount={picked.length}
+                removeDisabled={!hasRemoveSection}
+              />
+              {/* every change stays in sight whichever tab is open */}
+              <VariationSummary
+                removed={removed}
+                added={picked}
+                onUndoRemoval={(id) => setState((s) => toggleRemoval(s, id))}
+                onUndoAddition={(id) => setState((s) => toggleAddition(s, id))}
+              />
+
+              {tab === "remove" ? (
+                <div className="grid grid-cols-2 gap-1.5">
+                  {dishIngredients.map((i) => {
+                    const active = state.removedIds.includes(i.id);
+                    return (
+                      <button
+                        key={i.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setState((s) => toggleRemoval(s, i.id))}
+                        className={rowClass(active, true)}
+                      >
+                        <Minus className="h-4 w-4 shrink-0" />
+                        <span className="min-w-0 flex-1 break-words leading-tight">
+                          {i.name}
                         </span>
-                      )}
-                      <X className="h-4 w-4 shrink-0 opacity-80" />
-                    </button>
-                  ))}
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
-              {addOpen && (
-                <div className="pb-2">
+              ) : (
+                <div>
                   <div className="relative mb-1.5">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600" />
                     <input
                       ref={searchRef}
                       value={query}
@@ -320,7 +312,7 @@ export function VariationSheetB({
                       aria-label={t("pos.searchIngredientsAria")}
                       autoComplete="off"
                       enterKeyHint="done"
-                      className="h-11 w-full rounded-lg border bg-card pl-9 pr-3 text-base outline-none focus:border-primary"
+                      className="h-11 w-full rounded-lg border-2 border-emerald-600/50 bg-card pl-9 pr-3 text-base outline-none focus:border-emerald-600"
                     />
                   </div>
                   {query.trim() && (
@@ -332,7 +324,7 @@ export function VariationSheetB({
                             onClick={() => addSuggestion(i.id)}
                             className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-base active:bg-accent"
                           >
-                            <Plus className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            <Plus className={cn("h-4 w-4 shrink-0", ADD_ICON_TONE)} />
                             <span className="min-w-0 flex-1 truncate">
                               {i.name}
                             </span>
