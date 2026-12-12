@@ -87,14 +87,20 @@ export default function ReservationsPage() {
     setEditId(null);
   }, [editId, snapshot]);
 
-  /** "Lista": saved bookings waiting for the refreshed day to open the review */
-  const [pendingReview, setPendingReview] = useState<string[] | null>(null);
+  /**
+   * "Lista": saved bookings; `ready` once the day was read again after the
+   * last save, then the review opens. One deleted meanwhile elsewhere just
+   * drops out of the review.
+   */
+  const [pendingReview, setPendingReview] = useState<{
+    ids: string[];
+    ready: boolean;
+  } | null>(null);
   useEffect(() => {
-    if (!pendingReview || !snapshot) return;
+    if (!pendingReview?.ready || !snapshot) return;
     const known = new Set(snapshot.reservations.map((r) => r.id));
-    if (!pendingReview.every((id) => known.has(id))) return;
     // the new ones plus whatever else of the day still has no table
-    const ids = new Set(pendingReview);
+    const ids = new Set(pendingReview.ids.filter((id) => known.has(id)));
     snapshot.reservations.forEach((r) => {
       if (r.status === "booked" && r.table_ids.length === 0) ids.add(r.id);
     });
@@ -223,14 +229,21 @@ export default function ReservationsPage() {
           <p className="max-w-md text-sm text-muted-foreground">{error}</p>
           <Button onClick={() => void refresh()}>{t("common.retry")}</Button>
         </div>
+      ) : view.kind === "bulk" && pendingReview ? (
+        // saved: no second "Salva" while the day is read again
+        <div className="flex min-h-0 flex-1 gap-4">
+          <div className="w-[460px] animate-pulse rounded-xl bg-muted" />
+          <div className="flex-1 animate-pulse rounded-xl bg-muted" />
+        </div>
       ) : view.kind === "bulk" ? (
         <BulkEntry
           day={day}
           tags={snapshot?.tags ?? []}
           onDone={(ids) => {
             if (!ids || ids.length === 0) return setView({ kind: "list" });
-            setPendingReview(ids);
-            void refresh();
+            setPendingReview({ ids, ready: false });
+            // refresh() has stored the new day when it resolves (or the error)
+            void refresh().then(() => setPendingReview({ ids, ready: true }));
           }}
         />
       ) : view.kind === "form" ? (
