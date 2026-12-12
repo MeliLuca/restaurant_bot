@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { VariantBadge } from "@/mobile/variants/variant-badge";
+import { VarModeBadge } from "@/mobile/variants/var-mode-badge";
 
 /**
  * Variant B header: one low row where the table number is the dominant,
@@ -59,6 +60,7 @@ export function OrderHeaderB({
       <div className="flex min-w-0 shrink items-center overflow-hidden [&_button]:max-w-[9.5rem] [&_button]:truncate">
         {action}
       </div>
+      <VarModeBadge />
       <VariantBadge />
     </header>
   );

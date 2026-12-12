@@ -4,6 +4,7 @@ import * as bOrder from "./b-order";
 import * as bBill from "./b-bill";
 import * as c from "./c";
 import * as quick from "./quick";
+import * as varMode from "./var";
 
 const baseIt = {
   label: "Interfaccia",
@@ -29,6 +30,7 @@ export const uiabIt = {
   bBill: bBill.it,
   c: c.it,
   quick: quick.it,
+  var: varMode.it,
 };
 
 export const uiabEn: typeof uiabIt = {
@@ -37,4 +39,5 @@ export const uiabEn: typeof uiabIt = {
   bBill: bBill.en,
   c: c.en,
   quick: quick.en,
+  var: varMode.en,
 };
