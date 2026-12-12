@@ -1,5 +1,6 @@
 "use client";
 
+import { ConversionPreview, PiecePicker } from "@/mobile/variants/shared/piece-picker";
 import { useRef, useState } from "react";
 import { Minus, Plus, Search, X } from "lucide-react";
 import { formatMoney } from "@/lib/constants";
@@ -51,6 +52,7 @@ export function VariationScreen({
   quickNotes = [],
   initialNotes = [],
   mode = "edit",
+  available = 0,
   onClose,
   onConfirm,
 }: {
@@ -68,6 +70,9 @@ export function VariationScreen({
   initialNotes?: string[];
   /** "add": a new line from a long press — quantity stepper, "Aggiungi" */
   mode?: "edit" | "add";
+  /** "add" only: plain pieces of this dish already pending. Above 0 the
+   *  variation converts 1…available of them instead of adding new ones */
+  available?: number;
   onClose: () => void;
   onConfirm: (
     modifiers: SelectedModifier[],
@@ -88,7 +93,10 @@ export function VariationScreen({
   const [customNote, setCustomNote] = useState(
     () => splitLineNotes(initialNotes, quickNotes).custom,
   );
-  const [quantity, setQuantity] = useState(1);
+  const converting = mode === "add" && available > 0;
+  const [quantity, setQuantity] = useState(() =>
+    converting ? available : 1,
+  );
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const [priceText, setPriceText] = useState(() => basePrice.toFixed(2));
@@ -308,7 +316,14 @@ export function VariationScreen({
           </p>
         </section>
 
-        {mode === "add" && (
+        {converting && (
+          <PiecePicker
+            total={available}
+            value={quantity}
+            onChange={setQuantity}
+          />
+        )}
+        {mode === "add" && !converting && (
           <section className="flex items-center justify-between gap-3">
             <span className="font-semibold">{t("m.quantity")}</span>
             <div className="flex items-center gap-2">
@@ -397,6 +412,16 @@ export function VariationScreen({
             </span>
           </div>
         </div>
+        {converting && (
+          <div className="mb-2">
+            <ConversionPreview
+              count={quantity}
+              total={available}
+              modifiers={selected}
+              notes={joinLineNotes(notes, customNote)}
+            />
+          </div>
+        )}
         <button
           type="button"
           disabled={canEditPrice && !priceValid}
@@ -411,7 +436,9 @@ export function VariationScreen({
           }}
           className="flex min-h-14 w-full items-center justify-center rounded-xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50"
         >
-          {mode === "add"
+          {converting
+            ? t("uiab.var.applyTo", { count: quantity })
+            : mode === "add"
             ? quantity > 1
               ? t("m.addToOrderCount", { count: quantity })
               : t("m.addToOrder")

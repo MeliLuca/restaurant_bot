@@ -1,5 +1,6 @@
 "use client";
 
+import { ConversionPreview, PiecePicker } from "@/mobile/variants/shared/piece-picker";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, Minus, Plus, Search, X } from "lucide-react";
 import { formatMoney } from "@/lib/constants";
@@ -45,6 +46,9 @@ export type VariationSheetProps = {
   initialNotes?: string[];
   /** "add": a new line from a long press — quantity stepper, "Aggiungi" */
   mode?: "edit" | "add";
+  /** "add" only: plain pieces of this dish already pending. Above 0 the
+   *  variation converts 1…available of them instead of adding new ones */
+  available?: number;
   onClose: () => void;
   onConfirm: (
     modifiers: SelectedModifier[],
@@ -74,6 +78,7 @@ export function VariationSheetB({
   quickNotes = [],
   initialNotes = [],
   mode = "edit",
+  available = 0,
   onClose,
   onConfirm,
 }: VariationSheetProps) {
@@ -87,7 +92,10 @@ export function VariationSheetB({
   const [customNote, setCustomNote] = useState(
     () => splitLineNotes(initialNotes, quickNotes).custom,
   );
-  const [quantity, setQuantity] = useState(1);
+  const converting = mode === "add" && available > 0;
+  const [quantity, setQuantity] = useState(() =>
+    converting ? available : 1,
+  );
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
@@ -494,8 +502,23 @@ export function VariationSheetB({
           )}
         </div>
 
+        {converting && (
+          <div className="flex shrink-0 flex-col gap-2 border-t bg-card px-3 pt-2">
+            <PiecePicker
+              total={available}
+              value={quantity}
+              onChange={setQuantity}
+            />
+            <ConversionPreview
+              count={quantity}
+              total={available}
+              modifiers={selected}
+              notes={joinLineNotes(notes, customNote)}
+            />
+          </div>
+        )}
         <footer className="flex shrink-0 items-center gap-2 border-t bg-card p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-          {mode === "add" && (
+          {mode === "add" && !converting && (
             <div className="flex items-center">
               <button
                 type="button"
@@ -537,7 +560,9 @@ export function VariationSheetB({
             className="flex min-h-12 flex-1 items-center justify-between gap-2 rounded-xl bg-primary px-4 text-base font-semibold text-primary-foreground disabled:opacity-50"
           >
             <span>
-              {mode === "add"
+              {converting
+                ? t("uiab.var.applyTo", { count: quantity })
+                : mode === "add"
                 ? quantity > 1
                   ? t("m.addToOrderCount", { count: quantity })
                   : t("m.addToOrder")
