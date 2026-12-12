@@ -10,6 +10,8 @@ const base = {
   lines: 3,
   events: ["variation", "variation", "listRemove", "search"] as const,
   switched: false,
+  varMode: "V1" as const,
+  conversionMs: 0,
 };
 
 describe("buildUiTestRecord", () => {
@@ -37,5 +39,26 @@ describe("isUiTestRecord", () => {
     expect(isUiTestRecord({ ...r, device: "x".repeat(65) })).toBe(false);
     expect(isUiTestRecord(null)).toBe(false);
     expect(isUiTestRecord("hello")).toBe(false);
+  });
+});
+
+describe("variation test (V1/V2)", () => {
+  it("counts conversions and quick fixes", () => {
+    const r = buildUiTestRecord({
+      ...base,
+      events: ["conversion", "conversion", "quickFix"],
+      conversionMs: 4200,
+      varMode: "V2",
+    });
+    expect(r.conversions).toBe(2);
+    expect(r.quickFixes).toBe(1);
+    expect(r.conversionMs).toBe(4200);
+    expect(r.varMode).toBe("V2");
+    expect(isUiTestRecord(r)).toBe(true);
+  });
+
+  it("rejects a record with an unknown varMode", () => {
+    const r = buildUiTestRecord({ ...base, events: [] });
+    expect(isUiTestRecord({ ...r, varMode: "V3" })).toBe(false);
   });
 });

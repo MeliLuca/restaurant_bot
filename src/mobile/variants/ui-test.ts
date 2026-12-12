@@ -7,6 +7,10 @@ import {
   type UiTestEvent,
 } from "@/lib/ui-test/record";
 import { type UiVariant, useUiVariant } from "./variant-store";
+import { type VarMode, useVarMode } from "./var-mode-store";
+
+/** A quick fix is a correction this soon after a conversion */
+const QUICK_FIX_MS = 10_000;
 
 export type { UiTestEvent } from "@/lib/ui-test/record";
 
@@ -33,6 +37,11 @@ interface Run {
   startedAt: number;
   events: UiTestEvent[];
   variants: UiVariant[];
+  /** V1/V2 versions seen in this round; more than one = switched */
+  varModes: VarMode[];
+  conversionMs: number;
+  /** the last conversion, watched for a quick fix */
+  armed: { menuItemId: string; at: number } | null;
 }
 
 const useRunStore = create<{ run: Run | null }>(() => ({ run: null }));
@@ -49,6 +58,7 @@ function sameTable(run: Run | null, table: string | null): run is Run {
  */
 export function useUiTestRun(screen: "order", table: string | null) {
   const variant = useUiVariant();
+  const varMode = useVarMode();
 
   // join the round for this table if one is open (a variant switch remounts
   // the screen), otherwise start one; note every variant it is taken in
@@ -57,18 +67,24 @@ export function useUiTestRun(screen: "order", table: string | null) {
     // take-aways, which are not part of the test) there is nothing to time
     if (table === null) return;
     const { run } = useRunStore.getState();
-    // only a variant switch joins the open round; reopening the screen in the
-    // same variant (back to the table and in again) is a new round
-    if (sameTable(run, table) && run.variants.at(-1) !== variant) {
+    // only a variant (or V1/V2) switch joins the open round; reopening the
+    // screen in the same variant (back to the table and in again) is a new
+    // round
+    const switchedNow =
+      sameTable(run, table) &&
+      (run.variants.at(-1) !== variant || run.varModes.at(-1) !== varMode);
+    if (switchedNow) {
       useRunStore.setState({
-        run: { ...run, variants: [...run.variants, variant] },
+        run: {
+          ...run,
+          variants: [...run.variants, variant],
+          varModes: [...run.varModes, varMode],
+        },
       });
     } else {
-      useRunStore.setState({
-        run: { table, startedAt: Date.now(), events: [], variants: [variant] },
-      });
+      useRunStore.setState({ run: newRun(table, Date.now(), variant, varMode) });
     }
-  }, [table, variant]);
+  }, [table, variant, varMode]);
 
   const mark = useCallback(
     (e: UiTestEvent) => {
@@ -80,19 +96,61 @@ export function useUiTestRun(screen: "order", table: string | null) {
     [table],
   );
 
+  /** A long press just varied pending pieces of this dish, `ms` after the
+   *  sheet opened: count it and watch the next 10 s for a correction */
+  const conversion = useCallback(
+    (menuItemId: string, ms: number) => {
+      const { run } = useRunStore.getState();
+      if (!sameTable(run, table)) return;
+      useRunStore.setState({
+        run: {
+          ...run,
+          events: [...run.events, "conversion"],
+          conversionMs: run.conversionMs + Math.max(0, ms),
+          armed: { menuItemId, at: Date.now() },
+        },
+      });
+    },
+    [table],
+  );
+
+  /** Call before a − on a dish or reopening one of its lines: within 10 s of
+   *  that dish's conversion it counts once as a quick fix */
+  const checkQuickFix = useCallback(
+    (menuItemId: string) => {
+      const { run } = useRunStore.getState();
+      if (!sameTable(run, table) || !run.armed) return;
+      if (run.armed.menuItemId !== menuItemId) return;
+      const recent = Date.now() - run.armed.at <= QUICK_FIX_MS;
+      useRunStore.setState({
+        run: {
+          ...run,
+          events: recent ? [...run.events, "quickFix"] : run.events,
+          armed: null,
+        },
+      });
+    },
+    [table],
+  );
+
   const finish = useCallback(
     (lineCount: number) => {
       const { run } = useRunStore.getState();
       const now = Date.now();
+      const open = sameTable(run, table) ? run : null;
       const record = buildUiTestRecord({
         variant,
+        varMode,
         device: deviceId(),
         table,
-        startedAt: sameTable(run, table) ? run.startedAt : now,
+        startedAt: open ? open.startedAt : now,
         sentAt: now,
         lines: lineCount,
-        events: sameTable(run, table) ? run.events : [],
-        switched: sameTable(run, table) ? run.variants.length > 1 : false,
+        events: open ? open.events : [],
+        conversionMs: open ? open.conversionMs : 0,
+        switched: open
+          ? open.variants.length > 1 || open.varModes.length > 1
+          : false,
       });
       void fetch("/api/ui-test", {
         method: "POST",
@@ -101,12 +159,27 @@ export function useUiTestRun(screen: "order", table: string | null) {
         keepalive: true,
       }).catch(() => {});
       // a new round starts right away if the waiter stays on the screen
-      useRunStore.setState({
-        run: { table, startedAt: now, events: [], variants: [variant] },
-      });
+      useRunStore.setState({ run: newRun(table, now, variant, varMode) });
     },
-    [variant, table, screen],
+    [variant, varMode, table, screen],
   );
 
-  return { mark, finish };
+  return { mark, finish, conversion, checkQuickFix };
+}
+
+function newRun(
+  table: string | null,
+  startedAt: number,
+  variant: UiVariant,
+  varMode: VarMode,
+): Run {
+  return {
+    table,
+    startedAt,
+    events: [],
+    variants: [variant],
+    varModes: [varMode],
+    conversionMs: 0,
+    armed: null,
+  };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ReceiptText, TriangleAlert } from "lucide-react";
@@ -26,6 +26,7 @@ import {
   useTicketStore,
   type SelectedModifier,
   type TicketLine,
+  plainPendingCount,
 } from "@/stores/ticket-store";
 import { mRoutes } from "@/mobile/lib/routes";
 import { useKeyboardInset } from "@/mobile/hooks/use-keyboard-inset";
@@ -94,13 +95,15 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
   const setLinePrice = useTicketStore((s) => s.setLinePrice);
   const setDraftCovers = useTicketStore((s) => s.setDraftCovers);
   const setCopertoLine = useTicketStore((s) => s.setCopertoLine);
-  const addLines = useTicketStore((s) => s.addLines);
+  const composeVariation = useTicketStore((s) => s.composeVariation);
   const setQuantity = useTicketStore((s) => s.setQuantity);
 
   const [ticketOpen, setTicketOpen] = useState(false);
   const [editLine, setEditLine] = useState<TicketLine | null>(null);
   // long press on a dish: the editor opens before the line exists
   const [composeItem, setComposeItem] = useState<MenuItemView | null>(null);
+  // when the long-press sheet opened: a conversion is timed from here
+  const composeOpenedAt = useRef(0);
   const [coversOpen, setCoversOpen] = useState(false);
 
   const {
@@ -199,6 +202,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
         l.modifiers.length === 0 && !l.notes?.length && !l.customName && !l.customSpec,
     );
     const line = plain.at(-1) ?? ofItem.at(-1);
+    uiTest.checkQuickFix(item.id);
     uiTest.mark("listRemove");
     if (line) setQuantity(line.lineId, line.quantity - 1);
   }
@@ -212,23 +216,22 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
     notes: string[],
     quantity: number,
   ) {
+    const available = plainPendingCount(lines, item.id);
     if (modifiers.length === 0 && notes.length === 0 && basePrice === null) {
-      for (let i = 0; i < quantity; i++) handleAdd(item);
+      // nothing changed: N plain taps, or nothing when the dish is on the
+      // order already (the sheet offered its pending pieces, not new ones)
+      if (available === 0) for (let i = 0; i < quantity; i++) handleAdd(item);
       return;
     }
     const label = labelOf(item);
-    addLines([
-      {
-        menuItemId: item.id,
-        name: label.title,
-        ingredients: label.ingredients ?? null,
-        unitPrice: basePrice ?? item.price,
-        quantity,
-        modifiers,
-        notes,
-        ...(basePrice !== null ? { priceOverridden: true } : {}),
-      },
-    ]);
+    composeVariation(
+      { ...item, name: label.title, ingredients: label.ingredients ?? null },
+      quantity,
+      { modifiers, notes, basePrice },
+    );
+    if (available > 0) {
+      uiTest.conversion(item.id, Date.now() - composeOpenedAt.current);
+    }
   }
 
   async function handleSend() {
@@ -329,6 +332,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
               onRemove={handleRemove}
               onLongPress={(item) => {
                 uiTest.mark("variation");
+                composeOpenedAt.current = Date.now();
                 setComposeItem(item);
               }}
               scrollToCategoryId={scrollToCategoryId}
@@ -384,6 +388,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
         <TicketLinesSheet
           onClose={() => setTicketOpen(false)}
           onEditModifiers={(l) => {
+            uiTest.checkQuickFix(l.menuItemId);
             uiTest.mark("variation");
             setEditLine(l);
           }}
@@ -440,6 +445,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
       {composeItem && (
         <VariationScreen
           mode="add"
+          available={plainPendingCount(lines, composeItem.id)}
           itemName={labelOf(composeItem).title}
           basePrice={composeItem.price}
           dishIngredients={variations.byItem[composeItem.id] ?? []}
