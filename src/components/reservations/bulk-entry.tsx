@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createReservation } from "@/lib/api";
 import type { TableTag } from "@/lib/database.types";
+import { useLangStore } from "@/lib/i18n/store";
 import { useT } from "@/lib/i18n/use-translation";
 import {
   emptyRow,
@@ -34,6 +35,7 @@ interface BulkEntryProps {
  */
 export function BulkEntry({ day, tags, onDone }: BulkEntryProps) {
   const t = useT();
+  const lang = useLangStore((s) => s.lang);
   const [rows, setRows] = useState<BulkRow[]>(() =>
     Array.from({ length: START_ROWS }, () => emptyRow()),
   );
@@ -52,7 +54,7 @@ export function BulkEntry({ day, tags, onDone }: BulkEntryProps) {
   }, [focusKey]);
 
   const { valid, errors } = parseBulkRows(rows, day);
-  const dayLabel = new Date(`${day}T12:00:00`).toLocaleDateString(undefined, {
+  const dayLabel = new Date(`${day}T12:00:00`).toLocaleDateString(lang === "it" ? "it-IT" : "en-GB", {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -161,7 +163,7 @@ export function BulkEntry({ day, tags, onDone }: BulkEntryProps) {
           <thead className="sticky top-0 z-10 bg-background text-left text-xs text-muted-foreground">
             <tr className="border-b">
               <th className="w-8 px-2 py-2">#</th>
-              <th className="px-2 py-2">{t("floor.customerName")}</th>
+              <th className="min-w-[10rem] px-2 py-2">{t("floor.customerName")}</th>
               <th className="w-24 px-2 py-2">{t("reservations.people")}</th>
               <th className="w-32 px-2 py-2">{t("floor.time")}</th>
               {tags.length > 0 && <th className="px-2 py-2">{t("reservations.needs")}</th>}
