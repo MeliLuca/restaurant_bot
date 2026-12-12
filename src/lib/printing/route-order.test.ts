@@ -53,7 +53,7 @@ describe("notes on print", () => {
   it("conto prints the ordered ingredients, no variations, no notes", () => {
     const p = buildCassaPayload(
       order,
-      [{ ...item, recipe: [{ id: "p", name: "Pomodoro" }, { id: "m", name: "Mozzarella" }, { id: "b", name: "Basilico" }] }],
+      [{ ...item, category: "Pizze", recipe: [{ id: "p", name: "Pomodoro" }, { id: "m", name: "Mozzarella" }, { id: "b", name: "Basilico" }] }],
       [printer("c", "CASSA")],
       [],
       company,
@@ -63,7 +63,7 @@ describe("notes on print", () => {
     const line = (p!.ticket as CassaTicket).lines[0];
     expect(line.modifiers).toEqual([]);
     // only the full ingredient list, never the dish name + ingredients
-    expect(line.name).toBe("Pomodoro, Mozzarella, Bufala");
+    expect(line.name).toBe("Pizza Pomodoro, Mozzarella, Bufala");
     expect(line.ingredients).toBeUndefined();
   });
 });
@@ -90,7 +90,7 @@ describe("conto grouping", () => {
   it("a varied dish, or a different price, stays its own row", () => {
     const recipe = [{ id: "p", name: "Pomodoro" }, { id: "m", name: "Mozzarella" }];
     const pizza = (over: Partial<RoutableItem> = {}) =>
-      plain({ name: "Margherita", menuItemId: "marg", unit_price: 6, recipe, ...over });
+      plain({ name: "Margherita", menuItemId: "marg", category: "Pizze", unit_price: 6, recipe, ...over });
     const noMozz = { ingredient_id: "m", name: "Mozzarella", price_adjustment: 0, is_removal: true };
     const lines = cassaLines([
       pizza(),
@@ -102,7 +102,7 @@ describe("conto grouping", () => {
     expect(lines.map((l) => [l.quantity, l.name, l.unitPrice])).toEqual([
       [2, "Margherita", 6],
       [1, "Margherita", 5],
-      [2, "Pomodoro", 6],
+      [2, "Pizza Pomodoro", 6],
     ]);
   });
 
@@ -130,6 +130,20 @@ describe("conto grouping", () => {
       "Base, salamino piccante",
       "Pizza Pomodoro, Mozzarella, Funghi",
     ]);
+  });
+});
+
+describe("conto: varied non-pizza dish", () => {
+  it("fritto keeps its name, variations listed under it", () => {
+    const lines = cassaLines([
+      {
+        quantity: 1, unit_price: 5, notes: "ben cotto", name: "Patatine", menuItemId: "f",
+        category: "Fritti", target_printer_id: null,
+        modifiers: [{ name: "Salsa rosa", price_adjustment: 0.5, is_removal: false }],
+      },
+    ]);
+    expect(lines[0].name).toBe("Patatine");
+    expect(lines[0].modifiers).toEqual(["+ Salsa rosa"]);
   });
 });
 

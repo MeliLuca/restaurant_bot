@@ -228,17 +228,19 @@ export function contoGroup(item: RoutableItem, printers: Printer[] = []): number
 export function cassaLines(items: RoutableItem[], printers: Printer[] = []): TicketLine[] {
   const rows = new Map<string, TicketLine & { group: number }>();
   for (const item of items) {
-    const ingredients = orderedIngredients(item);
-    const fraction = item.fractionOf ? ` (1/${item.fractionOf})` : "";
-    // a pizza and a bruschetta share topping lists: say which
+    // kind = pizze/bruschette: only their name is a bare ingredient list.
+    // Every other category keeps its name and lists the variations under it.
     const kind = CONTO_KIND_BY_CATEGORY[norm(item.category ?? "")];
+    const ingredients = kind ? orderedIngredients(item) : null;
+    const variations = kind ? [] : item.modifiers.map(modifierLabel);
+    const fraction = item.fractionOf ? ` (1/${item.fractionOf})` : "";
     const name = ingredients
       ? (kind ? `${kind} ` : "") + titleCase(ingredients) + fraction
       : item.name;
     const code = (item.codice ?? "").trim();
     const codeKey = /^\d+$/.test(code) ? String(Number(code)) : code.toLowerCase();
     const dish = codeKey ? `codice:${codeKey}` : (item.menuItemId ?? "");
-    const key = [dish, item.menuItemId ? fraction : name, item.unit_price, ingredients ?? ""].join("|");
+    const key = [dish, item.menuItemId ? fraction : name, item.unit_price, ingredients ?? "", variations.join(";")].join("|");
     // integer-cent math, same convention as lib/money.ts
     const cents = Math.round(item.unit_price * 100) * item.quantity;
     const row = rows.get(key);
@@ -251,7 +253,7 @@ export function cassaLines(items: RoutableItem[], printers: Printer[] = []): Tic
       group: contoGroup(item, printers),
       quantity: item.quantity,
       name,
-      modifiers: [],
+      modifiers: variations,
       unitPrice: item.unit_price,
       lineTotal: cents / 100,
     });
