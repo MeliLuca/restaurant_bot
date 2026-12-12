@@ -40,6 +40,9 @@ interface Run {
   /** V1/V2 versions seen in this round; more than one = switched */
   varModes: VarMode[];
   conversionMs: number;
+  conversionPieces: number;
+  conversionAvailable: number;
+  partialConversions: number;
   /** the last conversion, watched for a quick fix */
   armed: { menuItemId: string; at: number } | null;
 }
@@ -96,10 +99,11 @@ export function useUiTestRun(screen: "order", table: string | null) {
     [table],
   );
 
-  /** A long press just varied pending pieces of this dish, `ms` after the
-   *  sheet opened: count it and watch the next 10 s for a correction */
+  /** A long press just varied `pieces` of the `available` pending pieces of
+   *  this dish, `ms` after the sheet opened: count it and watch the next
+   *  10 s for a correction */
   const conversion = useCallback(
-    (menuItemId: string, ms: number) => {
+    (menuItemId: string, ms: number, pieces: number, available: number) => {
       const { run } = useRunStore.getState();
       if (!sameTable(run, table)) return;
       useRunStore.setState({
@@ -107,6 +111,10 @@ export function useUiTestRun(screen: "order", table: string | null) {
           ...run,
           events: [...run.events, "conversion"],
           conversionMs: run.conversionMs + Math.max(0, ms),
+          conversionPieces: run.conversionPieces + pieces,
+          conversionAvailable: run.conversionAvailable + available,
+          partialConversions:
+            run.partialConversions + (pieces < available ? 1 : 0),
           armed: { menuItemId, at: Date.now() },
         },
       });
@@ -148,6 +156,9 @@ export function useUiTestRun(screen: "order", table: string | null) {
         lines: lineCount,
         events: open ? open.events : [],
         conversionMs: open ? open.conversionMs : 0,
+        conversionPieces: open ? open.conversionPieces : 0,
+        conversionAvailable: open ? open.conversionAvailable : 0,
+        partialConversions: open ? open.partialConversions : 0,
         switched: open
           ? open.variants.length > 1 || open.varModes.length > 1
           : false,
@@ -180,6 +191,9 @@ function newRun(
     variants: [variant],
     varModes: [varMode],
     conversionMs: 0,
+    conversionPieces: 0,
+    conversionAvailable: 0,
+    partialConversions: 0,
     armed: null,
   };
 }

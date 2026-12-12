@@ -226,7 +226,12 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
       { modifiers, notes, basePrice },
     );
     if (available > 0) {
-      uiTest.conversion(item.id, Date.now() - composeOpenedAt.current);
+      uiTest.conversion(
+        item.id,
+        Date.now() - composeOpenedAt.current,
+        Math.min(quantity, available),
+        available,
+      );
     }
   }
 

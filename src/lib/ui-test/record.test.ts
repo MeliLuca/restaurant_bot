@@ -12,6 +12,9 @@ const base = {
   switched: false,
   varMode: "V1" as const,
   conversionMs: 0,
+  conversionPieces: 0,
+  conversionAvailable: 0,
+  partialConversions: 0,
 };
 
 describe("buildUiTestRecord", () => {
@@ -55,6 +58,21 @@ describe("variation test (V1/V2)", () => {
     expect(r.conversionMs).toBe(4200);
     expect(r.varMode).toBe("V2");
     expect(isUiTestRecord(r)).toBe(true);
+  });
+
+  it("keeps pieces chosen vs pieces on the order", () => {
+    const r = buildUiTestRecord({
+      ...base,
+      events: ["conversion", "conversion"],
+      conversionPieces: 3,
+      conversionAvailable: 5,
+      partialConversions: 1,
+    });
+    expect(r.conversionPieces).toBe(3);
+    expect(r.conversionAvailable).toBe(5);
+    expect(r.partialConversions).toBe(1);
+    expect(isUiTestRecord(r)).toBe(true);
+    expect(isUiTestRecord({ ...r, conversionPieces: -1 })).toBe(false);
   });
 
   it("rejects a record with an unknown varMode", () => {

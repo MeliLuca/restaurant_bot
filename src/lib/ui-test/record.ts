@@ -35,6 +35,12 @@ export interface UiTestRecord {
   conversions: number;
   /** summed time from opening a conversion to confirming it */
   conversionMs: number;
+  /** summed pieces varied, and summed plain pieces offered (N), over the
+   *  round's conversions: pieces / available = how much of N gets varied */
+  conversionPieces: number;
+  conversionAvailable: number;
+  /** conversions that varied fewer pieces than were on the order */
+  partialConversions: number;
   quickFixes: number;
 }
 
@@ -49,6 +55,9 @@ export function buildUiTestRecord(input: {
   switched: boolean;
   varMode: VarMode;
   conversionMs: number;
+  conversionPieces: number;
+  conversionAvailable: number;
+  partialConversions: number;
 }): UiTestRecord {
   const count = (e: UiTestEvent) => input.events.filter((x) => x === e).length;
   return {
@@ -67,6 +76,9 @@ export function buildUiTestRecord(input: {
     varMode: input.varMode,
     conversions: count("conversion"),
     conversionMs: Math.max(0, input.conversionMs),
+    conversionPieces: Math.max(0, input.conversionPieces),
+    conversionAvailable: Math.max(0, input.conversionAvailable),
+    partialConversions: Math.max(0, input.partialConversions),
     quickFixes: count("quickFix"),
   };
 }
@@ -99,6 +111,9 @@ export function isUiTestRecord(x: unknown): x is UiTestRecord {
     VAR_MODES.includes(r.varMode as string) &&
     num(r.conversions) &&
     num(r.conversionMs) &&
+    num(r.conversionPieces) &&
+    num(r.conversionAvailable) &&
+    num(r.partialConversions) &&
     num(r.quickFixes)
   );
 }
