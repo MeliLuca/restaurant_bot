@@ -223,7 +223,9 @@ export function createBlock(type: BlockType, kind: PrintTemplateKind): TemplateB
         ? {
             ...base,
             type,
-            style: style({ width: 2, height: 2 }),
+            // double height only, no blank line between dishes: 48 columns
+            // instead of 24, so fewer names wrap (user request 2026-12-12)
+            style: style({ width: 1, height: 2 }),
             uppercase: true,
             showPrices: false,
             columnHeader: false,
@@ -231,7 +233,7 @@ export function createBlock(type: BlockType, kind: PrintTemplateKind): TemplateB
             modifierAsterisks: true,
             modifierUppercase: true,
             modifierIndent: 3,
-            gapLines: 1,
+            gapLines: 0,
           }
         : {
             ...base,

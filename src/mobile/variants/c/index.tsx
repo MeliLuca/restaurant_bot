@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { CoversChip, CoversPrompt } from "@/components/order/covers-prompt";
 import { CategoryFilterChip } from "@/components/menu/category-filter-chip";
+import { categoryEmoji } from "@/lib/category-icons";
 import { MenuList } from "@/components/menu/menu-list";
 import { updateOrderCovers } from "@/lib/api";
 import { CustomDishCard } from "@/components/menu/custom-dish-card";
@@ -138,7 +139,13 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
   const searching = query.trim().length > 0;
   const shown = results;
   const chipCategories = useMemo(
-    () => categories.filter((c) => (categoryCounts.get(c.id) ?? 0) > 0),
+    () =>
+      categories
+        .filter((c) => (categoryCounts.get(c.id) ?? 0) > 0)
+        // alphabetical, like CategoryPickList: the waiter hunts for a name
+        .sort((a, b) =>
+          a.name.localeCompare(b.name, "it", { sensitivity: "base" }),
+        ),
     [categories, categoryCounts],
   );
 
@@ -411,8 +418,11 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
                       key={c.id}
                       type="button"
                       onClick={() => openCategory(c.id)}
-                      className="flex min-h-12 items-center justify-center rounded-xl border bg-card px-1.5 text-center text-sm font-medium leading-tight active:bg-accent"
+                      className="flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl border bg-card px-1.5 py-1.5 text-center text-sm font-medium leading-tight active:bg-accent"
                     >
+                      <span aria-hidden className="text-2xl leading-none">
+                        {categoryEmoji(c.name)}
+                      </span>
                       <span className="line-clamp-2">{c.name}</span>
                     </button>
                   ))}

@@ -11,7 +11,7 @@ const RULES: Array<[RegExp, string]> = [
   // Longest / most specific wins, so keep the narrow patterns above the broad
   // ones: "pizza longa" must not be caught by a generic bread rule.
   [/\bpizz/, "🍕"],
-  [/bruschett/, "🥖"],
+  [/bruschett|ciabatt/, "🥖"],
   [/birr|spina|giraff/, "🍺"],
   [/toast/, "🥪"],
   [/piadin|piada/, "🌮"],
@@ -27,6 +27,8 @@ const RULES: Array<[RegExp, string]> = [
   [/gelat/, "🍦"],
   [/caff|cappuccin|colazion/, "☕"],
   [/vin|prosecc|bollicin/, "🍷"],
+  [/grapp|whisk|rum\b/, "🥃"],
+  [/long drink/, "🍹"],
   [/cocktail|amar|liquor|digestiv|aperitiv/, "🍸"],
   [/bibit|bevand|analcolic|soft|succh/, "🥤"],
   [/servizio|copert/, "🔔"],
