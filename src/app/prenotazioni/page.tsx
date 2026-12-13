@@ -25,6 +25,7 @@ import { useT } from "@/lib/i18n/use-translation";
 import { planAssignments } from "@/lib/smart-floor/assign";
 import { buildFloorContext } from "@/lib/smart-floor/context";
 import { usePermission } from "@/stores/auth-store";
+import { cn } from "@/lib/utils";
 import { useSmartFloor } from "@/stores/smart-floor-store";
 
 type View =
@@ -112,6 +113,8 @@ export default function ReservationsPage() {
   const reservations = snapshot?.reservations ?? [];
   const tables = snapshot?.tables ?? [];
   const isToday = day === dayKey(new Date());
+  // the plain list (not a form, a review…), with the day read
+  const listReady = !error && view.kind === "list" && !!ctx && !!snapshot;
   const seatFlow = useSeatFlow({
     maps,
     canPlan,
@@ -184,26 +187,8 @@ export default function ReservationsPage() {
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-hidden p-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{t("reservations.title")}</h1>
-        {canPlan && canEdit && view.kind === "list" && (
-          <Button
-            variant="outline"
-            className="ml-auto h-11"
-            onClick={() => setView({ kind: "bulk" })}
-          >
-            <ListPlus className="mr-2 h-4 w-4" /> {t("reservations.bulkButton")}
-          </Button>
-        )}
-        {canEdit && view.kind === "list" && (
-          <Button
-            className={canPlan && canEdit ? "h-11" : "ml-auto h-11"}
-            onClick={() => setView({ kind: "form", editing: null })}
-          >
-            <CalendarPlus className="mr-2 h-4 w-4" /> {t("floor.newReservation")}
-          </Button>
-        )}
-      </div>
+      {/* the list view carries the title and its buttons in its own column */}
+      {!listReady && <h1 className="text-2xl font-semibold">{t("reservations.title")}</h1>}
 
       {error ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
@@ -299,6 +284,30 @@ export default function ReservationsPage() {
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
           <aside className="flex min-h-0 flex-col lg:w-[380px] xl:w-[460px] lg:shrink-0">
+            {/* same height as the map's toolbar, so the calendar and the map start level */}
+            <div className="mb-3 flex h-[46px] items-center gap-2">
+              <h1 className="text-2xl font-semibold">{t("reservations.title")}</h1>
+              {canPlan && canEdit && (
+                <Button
+                  variant="outline"
+                  className="ml-auto h-9 px-3"
+                  onClick={() => setView({ kind: "bulk" })}
+                >
+                  <ListPlus className="mr-1.5 h-4 w-4" /> {t("reservations.bulkButton")}
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  className={cn("h-9 px-3", !canPlan && "ml-auto")}
+                  title={t("floor.newReservation")}
+                  onClick={() => setView({ kind: "form", editing: null })}
+                >
+                  <CalendarPlus className="mr-1.5 h-4 w-4" />
+                  <span className="hidden xl:inline">{t("floor.newReservation")}</span>
+                  <span className="xl:hidden">{t("reservations.newShort")}</span>
+                </Button>
+              )}
+            </div>
             <DayCalendar day={day} onDayChange={setDay} tables={tables} maps={maps} />
             <ReservationList
               reservations={reservations}
