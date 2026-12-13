@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CalendarPlus, ChevronLeft, ChevronRight, ListPlus, TriangleAlert } from "lucide-react";
+import { CalendarPlus, ListPlus, TriangleAlert } from "lucide-react";
 import type { TableMark } from "@/components/floor-map/floor-map-view";
 import { BulkEntry } from "@/components/reservations/bulk-entry";
 import { MonthCalendar } from "@/components/reservations/month-calendar";
@@ -16,9 +16,8 @@ import { useSeatFlow } from "@/components/reservations/seat-flow";
 import { HAND_MODES, PLAN_MODES, type TableMode } from "@/components/reservations/table-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { useNow } from "@/hooks/use-now";
-import { dayKey, dayStart, useReservationsDay } from "@/hooks/use-reservations-day";
+import { dayKey, useReservationsDay } from "@/hooks/use-reservations-day";
 import { setReservationStatus, updateReservation } from "@/lib/api";
 import type { Reservation } from "@/lib/database.types";
 import { useIsPhone } from "@/lib/device";
@@ -34,12 +33,6 @@ type View =
   | { kind: "bulk" }
   | { kind: "review"; ids: string[]; allowMoves: boolean }
   | { kind: "tables"; reservation: Reservation };
-
-function shiftDay(key: string, days: number): string {
-  const d = dayStart(key);
-  d.setDate(d.getDate() + days);
-  return dayKey(d);
-}
 
 /**
  * Reservations are a module of their own, on whether or not Gestione Sala
@@ -119,8 +112,6 @@ export default function ReservationsPage() {
   const reservations = snapshot?.reservations ?? [];
   const tables = snapshot?.tables ?? [];
   const isToday = day === dayKey(new Date());
-  // the Lista books on the day it shows, so it may change it until saved
-  const dayEditable = view.kind === "list" || (view.kind === "bulk" && !pendingReview);
   const seatFlow = useSeatFlow({
     maps,
     canPlan,
@@ -195,41 +186,6 @@ export default function ReservationsPage() {
     <div className="flex h-full flex-col gap-4 overflow-hidden p-6">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold">{t("reservations.title")}</h1>
-        <div className="flex items-center gap-1">
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-11 w-11"
-            aria-label={t("reservations.prevDay")}
-            disabled={!dayEditable}
-            onClick={() => setDay((d) => shiftDay(d, -1))}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Input
-            type="date"
-            className="h-11 w-44"
-            value={day}
-            aria-label={t("floor.date")}
-            disabled={!dayEditable}
-            onChange={(e) => e.target.value && setDay(e.target.value)}
-          />
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-11 w-11"
-            aria-label={t("reservations.nextDay")}
-            disabled={!dayEditable}
-            onClick={() => setDay((d) => shiftDay(d, 1))}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-          {!isToday && view.kind === "list" && (
-            <Button variant="ghost" className="h-11" onClick={() => setDay(dayKey(new Date()))}>
-              {t("reservations.today")}
-            </Button>
-          )}
-        </div>
         {canPlan && canEdit && view.kind === "list" && (
           <Button
             variant="outline"

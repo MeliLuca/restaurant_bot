@@ -1368,8 +1368,6 @@ export const it = {
   reservations: {
     title: "Prenotazioni",
     needsPermission: "Serve il permesso per gestire le prenotazioni.",
-    prevDay: "Giorno prima",
-    nextDay: "Giorno dopo",
     today: "Oggi",
     summary: "Prenotazioni: {count} · Coperti: {covers} · Da assegnare: {unassigned}",
     filterActive: "Attive",
@@ -3185,8 +3183,6 @@ export const en: typeof it = {
   reservations: {
     title: "Reservations",
     needsPermission: "You need the reservations permission.",
-    prevDay: "Previous day",
-    nextDay: "Next day",
     today: "Today",
     summary: "Reservations: {count} · Covers: {covers} · To assign: {unassigned}",
     filterActive: "Active",
