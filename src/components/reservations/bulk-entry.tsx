@@ -120,6 +120,7 @@ export function BulkEntry({ day, onDayChange, tags, onDone }: BulkEntryProps) {
             reservedAt: r.reservedAt,
             phone: r.phone,
             tagIds: r.tagIds,
+            notes: r.notes,
             tableIds: [],
           }),
         );
@@ -177,6 +178,7 @@ export function BulkEntry({ day, onDayChange, tags, onDone }: BulkEntryProps) {
               <th className="w-32 px-2 py-2">{t("floor.time")}</th>
               {tags.length > 0 && <th className="px-2 py-2">{t("reservations.needs")}</th>}
               <th className="w-44 px-2 py-2">{t("reservations.phoneOptional")}</th>
+              <th className="min-w-[10rem] px-2 py-2">{t("floor.notesOptional")}</th>
               <th className="w-12" />
             </tr>
           </thead>
@@ -257,6 +259,16 @@ export function BulkEntry({ day, onDayChange, tags, onDone }: BulkEntryProps) {
                       value={r.phone}
                       aria-label={`${t("reservations.phone")} ${i + 1}`}
                       onChange={(e) => patch(r.key, { phone: e.target.value })}
+                      onKeyDown={(e) => onEnter(e, r.key)}
+                    />
+                  </td>
+                  <td className="px-2 py-2">
+                    <Input
+                      className="h-10"
+                      value={r.notes}
+                      aria-label={`${t("floor.notesOptional")} ${i + 1}`}
+                      placeholder={t("floor.notesPlaceholder")}
+                      onChange={(e) => patch(r.key, { notes: e.target.value })}
                       onKeyDown={(e) => onEnter(e, r.key)}
                     />
                   </td>

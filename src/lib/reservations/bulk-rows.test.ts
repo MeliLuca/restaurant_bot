@@ -62,6 +62,13 @@ describe("parseBulkRows", () => {
     expect(valid[0].reservedAt.getHours()).toBe(8);
   });
 
+  it("carries the note, trimmed; a note alone makes the row incomplete", () => {
+    const full = row({ name: "A", party: "2", time: "20:00", notes: "  Vedi messanger " });
+    expect(parseBulkRows([full], DAY).valid[0].notes).toBe("Vedi messanger");
+    const only = row({ notes: "Sedie basse" });
+    expect(parseBulkRows([only], DAY).errors.get(only.key)).toEqual(["name", "party", "time"]);
+  });
+
   it("phone is optional", () => {
     const r = row({ name: "A", party: "2", time: "20:00", phone: "" });
     expect(parseBulkRows([r], DAY).valid).toHaveLength(1);

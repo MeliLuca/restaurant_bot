@@ -10,6 +10,7 @@ export interface BulkRow {
   time: string;
   phone: string;
   tagIds: string[];
+  notes: string;
 }
 
 export type BulkField = "name" | "party" | "time";
@@ -21,6 +22,7 @@ export interface ParsedRow {
   reservedAt: Date;
   phone: string;
   tagIds: string[];
+  notes: string;
 }
 
 let seq = 0;
@@ -35,15 +37,22 @@ export function emptyRow(time = ""): BulkRow {
     time,
     phone: "",
     tagIds: [],
+    notes: "",
   };
 }
 
 /**
  * Nothing typed in it. The time alone doesn't count (new rows inherit it);
- * a phone or a chip does, so such a row is flagged rather than dropped.
+ * a phone, a note or a chip does, so such a row is flagged rather than dropped.
  */
 export function isEmptyRow(r: BulkRow): boolean {
-  return !r.name.trim() && !r.party.trim() && !r.phone.trim() && r.tagIds.length === 0;
+  return (
+    !r.name.trim() &&
+    !r.party.trim() &&
+    !r.phone.trim() &&
+    !r.notes.trim() &&
+    r.tagIds.length === 0
+  );
 }
 
 /** "8:30" → "08:30"; anything that isn't a time of day → null */
@@ -87,6 +96,7 @@ export function parseBulkRows(
       reservedAt: new Date(y, mo - 1, d, h, min, 0, 0),
       phone: r.phone.trim(),
       tagIds: r.tagIds,
+      notes: r.notes.trim(),
     });
   });
 
