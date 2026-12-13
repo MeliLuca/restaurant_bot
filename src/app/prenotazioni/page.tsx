@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { CalendarPlus, ListPlus, TriangleAlert } from "lucide-react";
 import type { TableMark } from "@/components/floor-map/floor-map-view";
 import { BulkEntry } from "@/components/reservations/bulk-entry";
-import { MonthCalendar } from "@/components/reservations/month-calendar";
+import { DayCalendar } from "@/components/reservations/month-calendar";
 import { PlanReview } from "@/components/reservations/plan-review";
 import { TableChange } from "@/components/reservations/table-change";
 import { PlanningMap, type PlanningJoin } from "@/components/reservations/planning-map";
@@ -299,7 +299,7 @@ export default function ReservationsPage() {
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
           <aside className="flex min-h-0 flex-col lg:w-[380px] xl:w-[460px] lg:shrink-0">
-            <MonthCalendar day={day} onDayChange={setDay} tables={tables} maps={maps} />
+            <DayCalendar day={day} onDayChange={setDay} tables={tables} maps={maps} />
             <ReservationList
               reservations={reservations}
               ctx={ctx}

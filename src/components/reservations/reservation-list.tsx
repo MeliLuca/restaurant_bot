@@ -2,9 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowDown,
   ArrowLeftRight,
-  ArrowUp,
   Armchair,
   Hand,
   Lock,
@@ -18,18 +16,22 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { FloorMap, Reservation, TableTag } from "@/lib/database.types";
 import type { TranslationKey } from "@/lib/i18n/dictionaries";
 import { useT } from "@/lib/i18n/use-translation";
 import { minutesLate } from "@/lib/reservations/late";
 import {
   DEFAULT_SORT,
-  nextSort,
   parseSort,
-  SORT_KEYS,
   sortReservations,
   type ReservationSort,
-  type SortKey,
 } from "@/lib/reservations/sort";
 import type { FloorContext } from "@/lib/smart-floor/types";
 import { cn } from "@/lib/utils";
@@ -39,11 +41,14 @@ type Filter = "active" | "unassigned" | "closed";
 
 /** One choice per device, shared by Prenotazioni, Sala and the phone */
 const SORT_STORAGE_KEY = "rms.reservations.sort";
-const SORT_LABEL: Record<SortKey, TranslationKey> = {
-  time: "reservations.sortTime",
-  name: "reservations.sortName",
-  people: "reservations.sortPeople",
-};
+const SORT_OPTIONS: { value: string; labelKey: TranslationKey }[] = [
+  { value: "time:asc", labelKey: "reservations.sortTimeAsc" },
+  { value: "time:desc", labelKey: "reservations.sortTimeDesc" },
+  { value: "name:asc", labelKey: "reservations.sortNameAsc" },
+  { value: "name:desc", labelKey: "reservations.sortNameDesc" },
+  { value: "people:asc", labelKey: "reservations.sortPeopleAsc" },
+  { value: "people:desc", labelKey: "reservations.sortPeopleDesc" },
+];
 
 const FILTERS: { value: Filter; labelKey: TranslationKey }[] = [
   { value: "active", labelKey: "reservations.filterActive" },
@@ -118,10 +123,9 @@ export function ReservationList({
   useEffect(() => {
     setSort(parseSort(window.localStorage.getItem(SORT_STORAGE_KEY)));
   }, []);
-  function pickSort(key: SortKey) {
-    const next = nextSort(sort, key);
-    setSort(next);
-    window.localStorage.setItem(SORT_STORAGE_KEY, `${next.key}:${next.dir}`);
+  function pickSort(value: string) {
+    setSort(parseSort(value));
+    window.localStorage.setItem(SORT_STORAGE_KEY, value);
   }
   const tagById = useMemo(() => new Map(tags.map((tg) => [tg.id, tg])), [tags]);
 
@@ -144,10 +148,13 @@ export function ReservationList({
   // booked on tables of a room that takes no bookings any more: to move
   const closedRoomOf = (r: Reservation): string | null => {
     if (r.status !== "booked") return null;
-    const closed = r.table_ids.map((id) => ctx.tables.get(id)).find((tb) => tb?.closed);
+    const closed = r.table_ids
+      .map((id) => ctx.tables.get(id))
+      .find((tb) => tb?.closed);
     return closed?.mapId ?? null;
   };
   const toMove = active.filter((r) => closedRoomOf(r) !== null);
+  const movable = toMove.filter((r) => !r.locked);
   const roomName = (id: string) => maps.find((m) => m.id === id)?.name ?? "?";
   const selectable = (r: Reservation) => canPlan && r.status === "booked";
 
@@ -182,105 +189,43 @@ export function ReservationList({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        {FILTERS.map((f) => (
-          <button
-            key={f.value}
-            type="button"
-            aria-pressed={filter === f.value}
-            onClick={() => setFilter(f.value)}
-            className={cn(
-              "flex h-9 items-center rounded-full border px-3 text-sm transition-colors",
-              filter === f.value
-                ? "border-primary bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-accent",
-            )}
-          >
-            {t(f.labelKey)}
-            {f.value === "unassigned" && unassigned.length > 0 && ` (${unassigned.length})`}
-          </button>
-        ))}
-      </div>
-
-      <div
-        className="flex flex-wrap items-center gap-2"
-        role="group"
-        aria-label={t("reservations.sortLabel")}
-      >
-        <span className="text-xs text-muted-foreground">{t("reservations.sortLabel")}</span>
-        {SORT_KEYS.map((key) => {
-          const on = sort.key === key;
-          const Arrow = sort.dir === "asc" ? ArrowUp : ArrowDown;
-          return (
+        <div className="flex shrink-0 rounded-lg border p-0.5" role="group">
+          {FILTERS.map((f) => (
             <button
-              key={key}
+              key={f.value}
               type="button"
-              aria-pressed={on}
-              aria-label={
-                on
-                  ? t(sort.dir === "asc" ? "reservations.sortAsc" : "reservations.sortDesc", {
-                      key: t(SORT_LABEL[key]),
-                    })
-                  : t(SORT_LABEL[key])
-              }
-              onClick={() => pickSort(key)}
+              aria-pressed={filter === f.value}
+              onClick={() => setFilter(f.value)}
               className={cn(
-                "flex h-9 items-center gap-1 rounded-md border px-2.5 text-sm transition-colors",
-                on
-                  ? "border-foreground/40 bg-accent font-medium"
+                "h-8 whitespace-nowrap rounded-md px-2 text-sm transition-colors",
+                filter === f.value
+                  ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:bg-accent",
               )}
             >
-              {t(SORT_LABEL[key])}
-              {on && <Arrow className="h-3.5 w-3.5" />}
+              {t(f.labelKey)}
+              {f.value === "unassigned" &&
+                unassigned.length > 0 &&
+                ` (${unassigned.length})`}
             </button>
-          );
-        })}
-      </div>
-
-      {canPlan && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted p-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9"
-            disabled={unassigned.length === 0}
-            onClick={() => onSelectedChange(new Set(unassigned.map((r) => r.id)))}
-          >
-            {t("reservations.selectUnassigned")}
-          </Button>
-          {toMove.some((r) => !r.locked) && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9"
-              onClick={() =>
-                onSelectedChange(new Set(toMove.filter((r) => !r.locked).map((r) => r.id)))
-              }
-            >
-              {t("reservations.selectToMove")}
-            </Button>
-          )}
-          {selected.size > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-9"
-              onClick={() => onSelectedChange(new Set())}
-            >
-              {t("reservations.clearSelection")}
-            </Button>
-          )}
-          <Button
-            size="sm"
-            className="ml-auto h-9"
-            disabled={selected.size === 0}
-            onClick={() => onAssign(Array.from(selected))}
-          >
-            <Sparkles className="mr-1.5 h-4 w-4" />
-            {t("reservations.assignSelected", { count: selected.size })}
-          </Button>
+          ))}
         </div>
-      )}
+        <Select value={`${sort.key}:${sort.dir}`} onValueChange={pickSort}>
+          <SelectTrigger
+            className="ml-auto h-9 w-auto min-w-[6.5rem] gap-1"
+            aria-label={t("reservations.sortLabel")}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SORT_OPTIONS.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {t(o.labelKey)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
         {shown.length === 0 && (
@@ -307,7 +252,9 @@ export function ReservationList({
                   <input
                     type="checkbox"
                     className="mt-1 h-5 w-5 shrink-0 accent-primary"
-                    aria-label={t("reservations.selectAria", { name: r.customer_name })}
+                    aria-label={t("reservations.selectAria", {
+                      name: r.customer_name,
+                    })}
                     disabled={!selectable(r)}
                     checked={selected.has(r.id)}
                     onChange={() => toggle(r.id)}
@@ -318,7 +265,9 @@ export function ReservationList({
                     <span className="font-semibold tabular-nums">
                       {time(r.reserved_at)}
                     </span>
-                    <span className="truncate font-medium">{r.customer_name}</span>
+                    <span className="truncate font-medium">
+                      {r.customer_name}
+                    </span>
                     <span className="flex items-center gap-1 text-sm text-muted-foreground">
                       <Users className="h-3.5 w-3.5" /> {r.party_size}
                     </span>
@@ -329,7 +278,9 @@ export function ReservationList({
                       />
                     )}
                     {!booked && (
-                      <Badge variant="secondary">{t(STATUS_KEY[r.status])}</Badge>
+                      <Badge variant="secondary">
+                        {t(STATUS_KEY[r.status])}
+                      </Badge>
                     )}
                     {lateMinutes !== null && (
                       <Badge className="bg-fuchsia-600 text-white hover:bg-fuchsia-600">
@@ -383,26 +334,35 @@ export function ReservationList({
                         title={t("reservations.closedRoomHint")}
                       >
                         <TriangleAlert className="mr-1 h-3.5 w-3.5" />
-                        {t("reservations.closedRoomBadge", { room: roomName(closedRoom) })}
+                        {t("reservations.closedRoomBadge", {
+                          room: roomName(closedRoom),
+                        })}
                       </Badge>
                     )}
                     <div className="ml-auto flex gap-1">
-                      {!canPlan && canPickTables && booked && onChangeTables && (
-                        <Button
-                          size="sm"
-                          variant={hasTables ? "outline" : "default"}
-                          className="h-9"
-                          disabled={busyId === r.id}
-                          onClick={() => onChangeTables(r)}
-                        >
-                          {hasTables ? (
-                            <ArrowLeftRight className="mr-1 h-4 w-4" />
-                          ) : (
-                            <Hand className="mr-1 h-4 w-4" />
-                          )}
-                          {t(hasTables ? "reservations.changeTables" : "reservations.pickTables")}
-                        </Button>
-                      )}
+                      {!canPlan &&
+                        canPickTables &&
+                        booked &&
+                        onChangeTables && (
+                          <Button
+                            size="sm"
+                            variant={hasTables ? "outline" : "default"}
+                            className="h-9"
+                            disabled={busyId === r.id}
+                            onClick={() => onChangeTables(r)}
+                          >
+                            {hasTables ? (
+                              <ArrowLeftRight className="mr-1 h-4 w-4" />
+                            ) : (
+                              <Hand className="mr-1 h-4 w-4" />
+                            )}
+                            {t(
+                              hasTables
+                                ? "reservations.changeTables"
+                                : "reservations.pickTables",
+                            )}
+                          </Button>
+                        )}
                       {canPlan && booked && hasTables && onChangeTables && (
                         <Button
                           size="sm"
@@ -424,7 +384,11 @@ export function ReservationList({
                           onClick={() => onAssign([r.id])}
                         >
                           <Sparkles className="mr-1 h-4 w-4" />
-                          {t(hasTables ? "reservations.reassign" : "reservations.assign")}
+                          {t(
+                            hasTables
+                              ? "reservations.reassign"
+                              : "reservations.assign",
+                          )}
                         </Button>
                       )}
                       {canPlan && booked && hasTables && (
@@ -432,8 +396,16 @@ export function ReservationList({
                           size="sm"
                           variant="ghost"
                           className="h-9 w-9 p-0"
-                          aria-label={t(r.locked ? "reservations.unlock" : "reservations.lock")}
-                          title={t(r.locked ? "reservations.unlock" : "reservations.lock")}
+                          aria-label={t(
+                            r.locked
+                              ? "reservations.unlock"
+                              : "reservations.lock",
+                          )}
+                          title={t(
+                            r.locked
+                              ? "reservations.unlock"
+                              : "reservations.lock",
+                          )}
                           disabled={busyId === r.id}
                           onClick={() => onToggleLock(r)}
                         >
@@ -449,7 +421,9 @@ export function ReservationList({
                           size="sm"
                           variant="ghost"
                           className="h-9 w-9 p-0"
-                          aria-label={t("reservations.seatAria", { name: r.customer_name })}
+                          aria-label={t("reservations.seatAria", {
+                            name: r.customer_name,
+                          })}
                           title={t("floor.seat")}
                           disabled={busyId === r.id}
                           onClick={() => onSeat(r)}
@@ -462,7 +436,9 @@ export function ReservationList({
                           size="sm"
                           variant="ghost"
                           className="h-9 w-9 p-0"
-                          aria-label={t("reservations.editAria", { name: r.customer_name })}
+                          aria-label={t("reservations.editAria", {
+                            name: r.customer_name,
+                          })}
                           title={t("reservations.edit")}
                           disabled={busyId === r.id}
                           onClick={() => onEdit(r)}
@@ -475,7 +451,9 @@ export function ReservationList({
                           size="sm"
                           variant="ghost"
                           className="h-9 w-9 p-0"
-                          aria-label={t("floor.cancelReservationAria", { name: r.customer_name })}
+                          aria-label={t("floor.cancelReservationAria", {
+                            name: r.customer_name,
+                          })}
                           title={t("reservations.cancel")}
                           disabled={busyId === r.id}
                           onClick={() => onCancel(r)}
@@ -491,6 +469,66 @@ export function ReservationList({
           })}
         </ul>
       </div>
+
+      {/* only when there is something to act on: the list keeps the room */}
+      {canPlan &&
+        (selected.size > 0 ||
+          (filter === "unassigned" && unassigned.length > 0) ||
+          movable.length > 0) && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted p-2">
+            {selected.size > 0 ? (
+              <>
+                <span className="text-sm font-medium">
+                  {t("reservations.selectedCount", { count: selected.size })}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-9"
+                  onClick={() => onSelectedChange(new Set())}
+                >
+                  {t("reservations.clearSelection")}
+                </Button>
+              </>
+            ) : (
+              <>
+                {filter === "unassigned" && unassigned.length > 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9"
+                    onClick={() =>
+                      onSelectedChange(new Set(unassigned.map((r) => r.id)))
+                    }
+                  >
+                    {t("reservations.selectAll", { count: unassigned.length })}
+                  </Button>
+                )}
+                {movable.length > 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9"
+                    onClick={() =>
+                      onSelectedChange(new Set(movable.map((r) => r.id)))
+                    }
+                  >
+                    {t("reservations.selectToMove")}
+                  </Button>
+                )}
+              </>
+            )}
+            <Button
+              size="sm"
+              className="ml-auto h-9"
+              disabled={selected.size === 0}
+              onClick={() => onAssign(Array.from(selected))}
+            >
+              <Sparkles className="mr-1.5 h-4 w-4" />
+              {t("reservations.assignSelected", { count: selected.size })}
+            </Button>
+          </div>
+        )}
     </div>
   );
 }
