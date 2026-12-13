@@ -58,6 +58,8 @@ export type TableMarkTone =
   | "picked"
   | "moved"
   | "held"
+  /** Already has a booking on the day shown (Prenotazioni): soft yellow */
+  | "booked"
   | "late"
   | "overdue";
 export interface TableMark {
@@ -74,6 +76,7 @@ const MARK_SHAPE: Record<TableMarkTone, string> = {
   picked: "fill-violet-500/30 stroke-violet-600",
   moved: "fill-amber-400/40 stroke-amber-500",
   held: "fill-zinc-400/30 stroke-zinc-500",
+  booked: "fill-yellow-300/40 stroke-yellow-500 group-hover:fill-yellow-300/60",
   late: "fill-fuchsia-500/30 stroke-fuchsia-600",
   overdue: "fill-fuchsia-600/60 stroke-fuchsia-700",
 };
@@ -473,7 +476,7 @@ function MapTable({
   );
   const strokeWidth = mark?.ring
     ? 3.5
-    : mark?.tone && mark.tone !== "held"
+    : mark?.tone && mark.tone !== "held" && mark.tone !== "booked"
       ? 3
       : 1.75;
   const dash = mark?.tone === "held" ? "4 3" : undefined;

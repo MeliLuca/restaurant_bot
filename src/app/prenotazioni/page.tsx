@@ -164,6 +164,19 @@ export default function ReservationsPage() {
 
   const focused = reservations.find((r) => r.id === focusId);
   const listMarks = new Map<string, TableMark>();
+  // every party of the day already on a table, in yellow; names of parties
+  // sharing a table at different times read one after the other
+  reservations.forEach((r) => {
+    if (r.status !== "booked" && r.status !== "seated") return;
+    r.table_ids.forEach((id) => {
+      const prev = listMarks.get(id);
+      listMarks.set(id, {
+        tone: "booked",
+        label: prev?.label ? `${prev.label} · ${r.customer_name}` : r.customer_name,
+      });
+    });
+  });
+  // the one pointed at in the list, in violet
   for (const id of focused?.table_ids ?? []) {
     listMarks.set(id, { tone: "picked", label: focused!.customer_name });
   }
