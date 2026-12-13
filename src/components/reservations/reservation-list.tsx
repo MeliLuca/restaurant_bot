@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowDown,
   ArrowLeftRight,
+  ArrowUp,
   Armchair,
   Hand,
   Lock,
@@ -20,11 +22,28 @@ import type { FloorMap, Reservation, TableTag } from "@/lib/database.types";
 import type { TranslationKey } from "@/lib/i18n/dictionaries";
 import { useT } from "@/lib/i18n/use-translation";
 import { minutesLate } from "@/lib/reservations/late";
+import {
+  DEFAULT_SORT,
+  nextSort,
+  parseSort,
+  SORT_KEYS,
+  sortReservations,
+  type ReservationSort,
+  type SortKey,
+} from "@/lib/reservations/sort";
 import type { FloorContext } from "@/lib/smart-floor/types";
 import { cn } from "@/lib/utils";
 import { tableNamesOf, useTimeFormat } from "./format";
 
 type Filter = "active" | "unassigned" | "closed";
+
+/** One choice per device, shared by Prenotazioni, Sala and the phone */
+const SORT_STORAGE_KEY = "rms.reservations.sort";
+const SORT_LABEL: Record<SortKey, TranslationKey> = {
+  time: "reservations.sortTime",
+  name: "reservations.sortName",
+  people: "reservations.sortPeople",
+};
 
 const FILTERS: { value: Filter; labelKey: TranslationKey }[] = [
   { value: "active", labelKey: "reservations.filterActive" },
@@ -95,6 +114,15 @@ export function ReservationList({
   const t = useT();
   const time = useTimeFormat();
   const [filter, setFilter] = useState<Filter>("active");
+  const [sort, setSort] = useState<ReservationSort>(DEFAULT_SORT);
+  useEffect(() => {
+    setSort(parseSort(window.localStorage.getItem(SORT_STORAGE_KEY)));
+  }, []);
+  function pickSort(key: SortKey) {
+    const next = nextSort(sort, key);
+    setSort(next);
+    window.localStorage.setItem(SORT_STORAGE_KEY, `${next.key}:${next.dir}`);
+  }
   const tagById = useMemo(() => new Map(tags.map((tg) => [tg.id, tg])), [tags]);
 
   const active = reservations.filter(
@@ -103,7 +131,7 @@ export function ReservationList({
   const unassigned = active.filter(
     (r) => r.status === "booked" && r.table_ids.length === 0,
   );
-  const shown =
+  const filtered =
     filter === "active"
       ? active
       : filter === "unassigned"
@@ -111,6 +139,7 @@ export function ReservationList({
         : reservations.filter(
             (r) => r.status === "cancelled" || r.status === "no_show",
           );
+  const shown = sortReservations(filtered, sort);
   const covers = active.reduce((sum, r) => sum + r.party_size, 0);
   // booked on tables of a room that takes no bookings any more: to move
   const closedRoomOf = (r: Reservation): string | null => {
@@ -170,6 +199,42 @@ export function ReservationList({
             {f.value === "unassigned" && unassigned.length > 0 && ` (${unassigned.length})`}
           </button>
         ))}
+      </div>
+
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label={t("reservations.sortLabel")}
+      >
+        <span className="text-xs text-muted-foreground">{t("reservations.sortLabel")}</span>
+        {SORT_KEYS.map((key) => {
+          const on = sort.key === key;
+          const Arrow = sort.dir === "asc" ? ArrowUp : ArrowDown;
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={on}
+              aria-label={
+                on
+                  ? t(sort.dir === "asc" ? "reservations.sortAsc" : "reservations.sortDesc", {
+                      key: t(SORT_LABEL[key]),
+                    })
+                  : t(SORT_LABEL[key])
+              }
+              onClick={() => pickSort(key)}
+              className={cn(
+                "flex h-9 items-center gap-1 rounded-md border px-2.5 text-sm transition-colors",
+                on
+                  ? "border-foreground/40 bg-accent font-medium"
+                  : "text-muted-foreground hover:bg-accent",
+              )}
+            >
+              {t(SORT_LABEL[key])}
+              {on && <Arrow className="h-3.5 w-3.5" />}
+            </button>
+          );
+        })}
       </div>
 
       {canPlan && (
