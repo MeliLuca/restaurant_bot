@@ -118,6 +118,8 @@ export default function ReservationsPage() {
   const reservations = snapshot?.reservations ?? [];
   const tables = snapshot?.tables ?? [];
   const isToday = day === dayKey(new Date());
+  // the Lista books on the day it shows, so it may change it until saved
+  const dayEditable = view.kind === "list" || (view.kind === "bulk" && !pendingReview);
   const seatFlow = useSeatFlow({
     maps,
     canPlan,
@@ -175,7 +177,7 @@ export default function ReservationsPage() {
             size="icon"
             className="h-11 w-11"
             aria-label={t("reservations.prevDay")}
-            disabled={view.kind !== "list"}
+            disabled={!dayEditable}
             onClick={() => setDay((d) => shiftDay(d, -1))}
           >
             <ChevronLeft className="h-4 w-4" />
@@ -185,7 +187,7 @@ export default function ReservationsPage() {
             className="h-11 w-44"
             value={day}
             aria-label={t("floor.date")}
-            disabled={view.kind !== "list"}
+            disabled={!dayEditable}
             onChange={(e) => e.target.value && setDay(e.target.value)}
           />
           <Button
@@ -193,7 +195,7 @@ export default function ReservationsPage() {
             size="icon"
             className="h-11 w-11"
             aria-label={t("reservations.nextDay")}
-            disabled={view.kind !== "list"}
+            disabled={!dayEditable}
             onClick={() => setDay((d) => shiftDay(d, 1))}
           >
             <ChevronRight className="h-4 w-4" />
@@ -238,6 +240,7 @@ export default function ReservationsPage() {
       ) : view.kind === "bulk" ? (
         <BulkEntry
           day={day}
+          onDayChange={setDay}
           tags={snapshot?.tags ?? []}
           onDone={(ids) => {
             if (!ids || ids.length === 0) return setView({ kind: "list" });

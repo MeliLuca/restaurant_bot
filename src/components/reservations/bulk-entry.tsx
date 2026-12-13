@@ -23,6 +23,7 @@ const START_ROWS = 5;
 interface BulkEntryProps {
   /** "YYYY-MM-DD": every row is booked on this day */
   day: string;
+  onDayChange: (day: string) => void;
   tags: TableTag[];
   /** null = back without saving; ids = saved, go arrange the floor */
   onDone: (savedIds: string[] | null) => void;
@@ -33,7 +34,7 @@ interface BulkEntryProps {
  * unassigned, then the page opens the usual assignment preview.
  * The phone is never required here: it can be added later from Modifica.
  */
-export function BulkEntry({ day, tags, onDone }: BulkEntryProps) {
+export function BulkEntry({ day, onDayChange, tags, onDone }: BulkEntryProps) {
   const t = useT();
   const lang = useLangStore((s) => s.lang);
   const [rows, setRows] = useState<BulkRow[]>(() =>
@@ -154,6 +155,14 @@ export function BulkEntry({ day, tags, onDone }: BulkEntryProps) {
           <ArrowLeft className="mr-1 h-4 w-4" /> {t("reservations.backToList")}
         </Button>
         <h2 className="text-lg font-semibold">{t("reservations.bulkTitle")}</h2>
+        <Input
+          type="date"
+          className="ml-2 h-10 w-44"
+          value={day}
+          aria-label={t("floor.date")}
+          disabled={busy}
+          onChange={(e) => e.target.value && onDayChange(e.target.value)}
+        />
         <span className="text-sm capitalize text-muted-foreground">{dayLabel}</span>
       </div>
       <p className="text-sm text-muted-foreground">{t("reservations.bulkHint")}</p>
