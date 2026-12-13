@@ -8,7 +8,7 @@ import { BulkEntry } from "@/components/reservations/bulk-entry";
 import { MonthCalendar } from "@/components/reservations/month-calendar";
 import { PlanReview } from "@/components/reservations/plan-review";
 import { TableChange } from "@/components/reservations/table-change";
-import { PlanningMap } from "@/components/reservations/planning-map";
+import { PlanningMap, type PlanningJoin } from "@/components/reservations/planning-map";
 import { ReservationForm } from "@/components/reservations/reservation-form";
 import { ReservationList } from "@/components/reservations/reservation-list";
 import { tableNamesOf } from "@/components/reservations/format";
@@ -164,6 +164,16 @@ export default function ReservationsPage() {
 
   const focused = reservations.find((r) => r.id === focusId);
   const listMarks = new Map<string, TableMark>();
+  // tables pushed together for a party: dashed outline (violet for the one in focus)
+  const listJoins: PlanningJoin[] = reservations
+    .filter(
+      (r) => (r.status === "booked" || r.status === "seated") && r.table_ids.length > 1,
+    )
+    .map((r) => ({
+      key: r.id,
+      tableIds: r.table_ids,
+      tone: r.id === focusId ? "picked" : "booked",
+    }));
   // every party of the day already on a table, in yellow; names of parties
   // sharing a table at different times read one after the other
   reservations.forEach((r) => {
@@ -381,6 +391,7 @@ export default function ReservationsPage() {
               activeMapId={activeMapId}
               onActiveMapChange={setActiveMapId}
               marks={listMarks}
+              joins={listJoins}
               focusTableIds={focused?.table_ids}
             />
           </div>

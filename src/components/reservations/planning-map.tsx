@@ -6,13 +6,28 @@ import {
   type TableMark,
 } from "@/components/floor-map/floor-map-view";
 import type { FloorMap, RestaurantTable } from "@/lib/database.types";
-import { bookableMaps } from "@/lib/floor/maps";
+import type { Geom } from "@/lib/floor/geometry";
+import { bookableMaps, geomOf } from "@/lib/floor/maps";
+import { hullPath } from "@/lib/smart-floor/hull";
 import { useT } from "@/lib/i18n/use-translation";
 import { cn } from "@/lib/utils";
 
 const NO_SPLITS = new Map<string, (string | null)[]>();
 const NO_LINKS = new Map<string, string[]>();
 const NOTHING_DIMMED = new Set<string>();
+const HULL_PAD = 9;
+
+/** Tables pushed together for one party: a dashed line around them */
+export interface PlanningJoin {
+  key: string;
+  tableIds: string[];
+  tone: "booked" | "picked";
+}
+
+const JOIN_STYLE: Record<PlanningJoin["tone"], string> = {
+  booked: "fill-yellow-300/15 stroke-yellow-600",
+  picked: "fill-violet-500/10 stroke-violet-500",
+};
 
 interface PlanningMapProps {
   maps: FloorMap[];
@@ -20,6 +35,8 @@ interface PlanningMapProps {
   activeMapId: string | null;
   onActiveMapChange: (id: string) => void;
   marks: Map<string, TableMark>;
+  /** Joined tables to outline (only groups of 2 or more are drawn) */
+  joins?: PlanningJoin[];
   /** Bring the room holding these tables into view when they change */
   focusTableIds?: string[];
   onTableClick?: (table: RestaurantTable) => void;
@@ -39,6 +56,7 @@ export function PlanningMap({
   activeMapId,
   onActiveMapChange,
   marks,
+  joins,
   focusTableIds,
   onTableClick,
   header,
@@ -65,9 +83,36 @@ export function PlanningMap({
     );
   }
 
+  const onMap = new Map<string, Geom>();
+  tables.forEach((tb) => {
+    if (tb.map_id === active.id && tb.x !== null) onMap.set(tb.id, geomOf(tb));
+  });
+  const outlined = (joins ?? []).filter(
+    (j) => j.tableIds.length > 1 && j.tableIds.every((id) => onMap.has(id)),
+  );
+  const underlay =
+    outlined.length > 0 ? (
+      <g aria-hidden className="pointer-events-none">
+        {outlined.map((j) => (
+          <path
+            key={j.key}
+            d={hullPath(
+              j.tableIds.map((id) => onMap.get(id)!),
+              HULL_PAD,
+            )}
+            strokeWidth={2}
+            strokeDasharray="7 4"
+            strokeLinejoin="round"
+            className={JOIN_STYLE[j.tone]}
+          />
+        ))}
+      </g>
+    ) : undefined;
+
   return (
     <FloorMapView
       map={active}
+      underlay={underlay}
       tables={tables.filter((tb) => tb.map_id === active.id)}
       splitsByTable={NO_SPLITS}
       linkedByTable={NO_LINKS}
