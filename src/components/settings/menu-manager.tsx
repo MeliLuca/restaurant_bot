@@ -1005,6 +1005,14 @@ function LineNotesCard({ categories }: { categories: Category[] }) {
   // the note whose categories are open in the side panel
   const [openId, setOpenId] = useState<string | null>(null);
   const openNote = notes.find((n) => n.id === openId) ?? null;
+  // the side panel lists categories A→Z, not in menu order
+  const sortedCategories = useMemo(
+    () =>
+      [...categories].sort((a, b) =>
+        a.name.localeCompare(b.name, "it", { sensitivity: "base" }),
+      ),
+    [categories],
+  );
   const categoryName = useMemo(
     () => new Map(categories.map((c) => [c.id, c.name])),
     [categories],
@@ -1013,7 +1021,8 @@ function LineNotesCard({ categories }: { categories: Category[] }) {
   function categoriesLabel(n: LineNoteWithCategories): string {
     const names = n.category_ids
       .map((id) => categoryName.get(id))
-      .filter((x): x is string => !!x);
+      .filter((x): x is string => !!x)
+      .sort((a, b) => a.localeCompare(b, "it", { sensitivity: "base" }));
     return names.length === 0 ? t("menu.lineNoteAllCategories") : names.join(", ");
   }
 
@@ -1151,7 +1160,7 @@ function LineNotesCard({ categories }: { categories: Category[] }) {
                 <span className="font-medium">{categoriesLabel(openNote)}</span>
               </p>
               <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
-                {categories.map((c) => {
+                {sortedCategories.map((c) => {
                   const on = openNote.category_ids.includes(c.id);
                   return (
                     <button
