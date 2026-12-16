@@ -28,6 +28,7 @@ export function data(
       pantry: [burrata, crudo, pistacchio, salame, pomodoro, mozzarella],
       byItem,
       quickNotes: [],
+      noteCategories: {},
     },
   };
 }

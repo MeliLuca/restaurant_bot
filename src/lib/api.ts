@@ -320,6 +320,9 @@ export interface VariationData {
   /** Note rapide ("Ben cotta", "Prima"), in display order. Offered on EVERY
    * line, not just modifiable dishes — "Con ghiaccio" belongs on a drink. */
   quickNotes: string[];
+  /** Note name → category ids it is limited to. Absent or empty = offered on
+   * every category. Filter with `notesForCategory`. */
+  noteCategories: Record<string, string[]>;
 }
 
 /**
@@ -341,7 +344,11 @@ export async function fetchVariationData(): Promise<VariationData> {
       .from("menu_items")
       .select("id, ingredients(id, name, price)")
       .eq("allows_variations", true),
-    sb.from("line_notes").select("name").order("sort_order").order("name"),
+    sb
+      .from("line_notes")
+      .select("name, line_note_categories(category_id)")
+      .order("sort_order")
+      .order("name"),
   ]);
   if (pantryRes.error) throw new Error(pantryRes.error.message);
   if (dishRes.error) throw new Error(dishRes.error.message);
@@ -361,6 +368,12 @@ export async function fetchVariationData(): Promise<VariationData> {
     pantry: pantryRes.data as VariationOption[],
     byItem,
     quickNotes: notesRes.data.map((n) => n.name),
+    noteCategories: Object.fromEntries(
+      notesRes.data.map((n) => [
+        n.name,
+        (n.line_note_categories ?? []).map((c) => c.category_id),
+      ]),
+    ),
   };
 }
 
@@ -723,7 +736,7 @@ export async function sendTakeawayToKitchen(
       .from("orders")
       .insert({
         order_type: "takeaway",
-        customer_name: customerName.trim(),
+        customer_name: customerName.trim() || null,
         tax_rate: TAX_RATE,
         opened_by: openedBy,
       })
@@ -804,8 +817,9 @@ export async function createDeliveryOrder(
   name: string,
   openedBy: string | null,
 ): Promise<{ orderId: string; deliveryNumber: number }> {
+  // Optional: an empty name is stored as NULL (never '', which the
+  // one-open-name index would treat as a name) and shown as #N meanwhile.
   const trimmed = name.trim();
-  if (!trimmed) throw new Error("A name is required");
   const sb = getSupabase();
   const deliveryNumber = await nextDeliveryNumber();
 
@@ -813,7 +827,7 @@ export async function createDeliveryOrder(
     .from("orders")
     .insert({
       order_type: "takeaway",
-      customer_name: trimmed,
+      customer_name: trimmed || null,
       delivery_number: deliveryNumber,
       tax_rate: TAX_RATE,
       opened_by: openedBy,
@@ -823,7 +837,9 @@ export async function createDeliveryOrder(
   if (error) throw new Error(error.message);
 
   // Remember the name for next time (ignore the conflict if it already exists).
-  await sb.from("delivery_labels").upsert({ name: trimmed }, { onConflict: "name" });
+  if (trimmed) {
+    await sb.from("delivery_labels").upsert({ name: trimmed }, { onConflict: "name" });
+  }
 
   return { orderId: data.id, deliveryNumber };
 }

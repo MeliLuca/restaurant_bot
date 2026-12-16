@@ -1026,6 +1026,38 @@ export interface Database {
         };
         Relationships: [];
       };
+      line_note_categories: {
+        Row: {
+          /** A note with rows here is offered only on dishes of these
+           * categories; a note with none is offered everywhere */
+          note_id: string;
+          category_id: string;
+        };
+        Insert: {
+          note_id: string;
+          category_id: string;
+        };
+        Update: {
+          note_id?: string;
+          category_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "line_note_categories_note_id_fkey";
+            columns: ["note_id"];
+            isOneToOne: false;
+            referencedRelation: "line_notes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "line_note_categories_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       menu_item_ingredients: {
         Row: {
           menu_item_id: string;
@@ -1601,6 +1633,8 @@ export type Role = Database["public"]["Tables"]["roles"]["Row"];
 export type AppUser = Database["public"]["Tables"]["app_users"]["Row"];
 export type TableTag = Database["public"]["Tables"]["table_tags"]["Row"];
 export type LineNote = Database["public"]["Tables"]["line_notes"]["Row"];
+export type LineNoteCategory =
+  Database["public"]["Tables"]["line_note_categories"]["Row"];
 export type Ingredient = Database["public"]["Tables"]["ingredients"]["Row"];
 export type OrderItemModifier =
   Database["public"]["Tables"]["order_item_modifiers"]["Row"];

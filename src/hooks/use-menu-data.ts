@@ -12,7 +12,7 @@ import type { Category, RestaurantTable } from "@/lib/database.types";
 import type { MenuItemView } from "@/lib/menu-display";
 import { useT } from "@/lib/i18n/use-translation";
 
-const NO_VARIATIONS: VariationData = { pantry: [], byItem: {}, quickNotes: [] };
+const NO_VARIATIONS: VariationData = { pantry: [], byItem: {}, quickNotes: [], noteCategories: {} };
 
 interface MenuData {
   categories: Category[];
