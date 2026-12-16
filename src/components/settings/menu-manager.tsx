@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Ban,
@@ -57,6 +57,7 @@ import {
 import type {
   Category,
   Ingredient,
+  LineNote,
   Printer,
 } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
@@ -704,6 +705,7 @@ function ItemRow({
   onToggleSelect: (id: string) => void;
 }) {
   const t = useT();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   return (
     <div
       className={cn(
@@ -792,15 +794,21 @@ function ItemRow({
         className="h-10 w-10 shrink-0 text-muted-foreground"
         aria-label={t("menu.deleteItemAria", { name: item.name })}
         disabled={busy}
-        onClick={() =>
+        onClick={() => setConfirmOpen(true)}
+      >
+        <Trash2 className="h-4 w-4" />
+      </Button>
+      <ConfirmDeleteDialog
+        name={confirmOpen ? item.name : null}
+        busy={busy}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={() =>
           run(
             () => deleteMenuItem(item.id),
             t("menu.nameDeleted", { name: item.name }),
           )
         }
-      >
-        <Trash2 className="h-4 w-4" />
-      </Button>
+      />
     </div>
   );
 }
@@ -821,6 +829,7 @@ function IngredientsCard({
   const [newPrice, setNewPrice] = useState("");
   const [filter, setFilter] = useState("");
   const [editing, setEditing] = useState<Ingredient | null>(null);
+  const [deleting, setDeleting] = useState<Ingredient | null>(null);
 
   const usage = useMemo(() => {
     const m = new Map<string, number>();
@@ -907,12 +916,7 @@ function IngredientsCard({
                 aria-label={t("menu.deleteIngredientAria", { name: g.name })}
                 disabled={busy}
                 className="text-muted-foreground hover:text-foreground disabled:opacity-50"
-                onClick={() =>
-                  run(
-                    () => deleteIngredient(g.id),
-                    t("menu.nameDeleted", { name: g.name }),
-                  )
-                }
+                onClick={() => setDeleting(g)}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -956,6 +960,29 @@ function IngredientsCard({
           {t("menu.ingredientPriceHelp")}
         </p>
       </CardContent>
+      <ConfirmDeleteDialog
+        name={deleting?.name ?? null}
+        busy={busy}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => {
+          if (!deleting) return;
+          const g = deleting;
+          return run(
+            () => deleteIngredient(g.id),
+            t("menu.nameDeleted", { name: g.name }),
+          );
+        }}
+      >
+        {deleting && (
+          <p className="text-sm">
+            {(usage.get(deleting.id) ?? 0) === 1
+              ? t("menu.confirmDeleteIngredientUsageOne")
+              : t("menu.confirmDeleteIngredientUsage", {
+                  count: usage.get(deleting.id) ?? 0,
+                })}
+          </p>
+        )}
+      </ConfirmDeleteDialog>
       <IngredientDialog
         ingredient={editing}
         busy={busy}
@@ -1006,6 +1033,7 @@ function LineNotesCard({ categories }: { categories: Category[] }) {
     }
   }
   const [newNote, setNewNote] = useState("");
+  const [deleting, setDeleting] = useState<LineNote | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -1082,12 +1110,7 @@ function LineNotesCard({ categories }: { categories: Category[] }) {
                 aria-label={t("menu.deleteLineNoteAria", { name: n.name })}
                 disabled={busy}
                 className="text-muted-foreground hover:text-foreground disabled:opacity-50"
-                onClick={() =>
-                  run(
-                    () => deleteLineNote(n.id),
-                    t("menu.nameDeleted", { name: n.name }),
-                  )
-                }
+                onClick={() => setDeleting(n)}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -1140,7 +1163,73 @@ function LineNotesCard({ categories }: { categories: Category[] }) {
           {t("menu.lineNotesHelp")}
         </p>
       </CardContent>
+      <ConfirmDeleteDialog
+        name={deleting?.name ?? null}
+        busy={busy}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => {
+          if (!deleting) return;
+          const n = deleting;
+          return run(
+            () => deleteLineNote(n.id),
+            t("menu.nameDeleted", { name: n.name }),
+          );
+        }}
+      />
     </Card>
+  );
+}
+
+/** Asks before a delete: one stray tap on a chip's X used to wipe an
+ *  ingredient and every dish link with it (cascade), no way back. Open while
+ *  `name` is non-null; closes itself once the confirmed action settles. */
+function ConfirmDeleteDialog({
+  name,
+  busy,
+  onClose,
+  onConfirm,
+  children,
+}: {
+  name: string | null;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: () => Promise<void> | void;
+  children?: React.ReactNode;
+}) {
+  const t = useT();
+  // keep the last name through the close animation, else the title flashes “”
+  const lastName = useRef(name);
+  if (name !== null) lastName.current = name;
+  return (
+    <Dialog open={name !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>
+            {t("menu.confirmDeleteTitle", { name: lastName.current ?? "" })}
+          </DialogTitle>
+        </DialogHeader>
+        {children}
+        <p className="text-sm text-muted-foreground">
+          {t("menu.confirmDeleteIrreversible")}
+        </p>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={busy}
+            onClick={async () => {
+              await onConfirm();
+              onClose();
+            }}
+          >
+            {t("common.confirm")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

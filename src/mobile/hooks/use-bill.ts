@@ -1,11 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  fetchOpenOrderById,
-  fetchTables,
-  type OpenOrder,
-} from "@/lib/api";
+import { fetchOpenOrderById, fetchTables, type OpenOrder } from "@/lib/api";
 
 interface BillData {
   bill: OpenOrder | null;
@@ -72,7 +68,9 @@ export function useBill(orderId: string): BillData {
   const order = bill?.order;
   const label =
     order?.order_type === "takeaway"
-      ? (order.customer_name ?? "")
+      ? // not named yet: tonight's number, as the list shows it
+        order.customer_name ||
+        (order.delivery_number != null ? `#${order.delivery_number}` : "")
       : order?.subtable
         ? `${tableName ?? ""}/${order.subtable}`
         : (tableName ?? "");

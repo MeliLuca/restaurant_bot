@@ -103,7 +103,10 @@ export function useOrderActions({
 
   const [busy, setBusy] = useState(false);
 
-  const hasTarget = mode === "table" ? !!tableId : !!takeawayName;
+  // a take-away may be nameless (named at "Rivedi", or never): its order id
+  // is target enough
+  const hasTarget =
+    mode === "table" ? !!tableId : !!takeawayOrderId || !!takeawayName;
   // the order's own count wins; the draft answer covers a check not created yet
   const covers = openOrder?.order.covers ?? draftCovers;
   // Only the table's first order asks — once any order exists (even a
@@ -122,7 +125,7 @@ export function useOrderActions({
       ? subtable
         ? `${tableName}/${subtable}`
         : tableName
-      : takeawayName;
+      : takeawayName || t("takeaway.unnamedShort");
 
   // Printing is best-effort: the order is already saved, so a dead printer
   // warns instead of failing the send.
@@ -155,14 +158,17 @@ export function useOrderActions({
       if (!openOrder && covers == null) throw new Error(t("pos.coversAsk"));
       return sendToKitchen(tableId!, lines, subtable, userId, covers);
     }
+    // from the store, not this render: the phone may have just named the
+    // take-away at "Rivedi", in the same tap as this send
+    const name = useTicketStore.getState().takeawayName ?? "";
     const round = await sendTakeawayToKitchen(
       takeawayOrderId,
-      takeawayName!,
+      name,
       lines,
       userId,
     );
     // binds the freshly created order id so the next send appends to it
-    setTakeaway(round.orderId, takeawayName!);
+    setTakeaway(round.orderId, name);
     return round;
   }
 
@@ -176,7 +182,12 @@ export function useOrderActions({
       // Only now: until the refetch lands there is no order on screen, and
       // the draft is what keeps the covers prompt from re-opening meanwhile.
       dropDraftCovers();
-      toast.success(t("pos.orderSent", { label: targetLabel ?? "" }));
+      const label =
+        mode === "table"
+          ? targetLabel
+          : useTicketStore.getState().takeawayName ||
+            t("takeaway.unnamedShort");
+      toast.success(t("pos.orderSent", { label: label ?? "" }));
       await printRound(round);
       return true;
     } catch (e) {

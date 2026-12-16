@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { Minus, Plus, Trash2, X } from "lucide-react";
 import { formatMoney } from "@/lib/constants";
@@ -25,6 +26,7 @@ export function TicketLinesSheetB({
   total,
   busy,
   onSend,
+  top,
 }: {
   onClose: () => void;
   onEditModifiers: (line: TicketLine) => void;
@@ -32,6 +34,8 @@ export function TicketLinesSheetB({
   total: number;
   busy: boolean;
   onSend: () => void;
+  /** Above the lines — the take-away name box */
+  top?: ReactNode;
 }) {
   const t = useT();
   const lines = useTicketStore((s) => s.lines);
@@ -52,6 +56,8 @@ export function TicketLinesSheetB({
         </button>
         <h2 className="flex-1 text-base font-semibold">{t("m.reviewRound")}</h2>
       </header>
+
+      {top}
 
       <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
         {lines.length === 0 && (

@@ -41,12 +41,23 @@ import { TakeawayCapacityBanner } from "@/components/takeaway/capacity-banner";
 import { MHeader } from "./m-header";
 import { VariationScreen } from "./variation-screen";
 import { TicketLinesSheet } from "./ticket-lines";
+import { TakeawayNameField, useTakeawayNameDraft } from "./takeaway-name-field";
 import { useUiTestRun } from "@/mobile/variants/ui-test";
 
 /** What this screen is adding items to */
 export type OrderTarget =
   | { kind: "table"; tableId: string; subtable: string | null }
-  | { kind: "takeaway"; orderId: string; name: string };
+  | {
+      kind: "takeaway";
+      orderId: string;
+      /** "" until named (the name is optional, it can come at "Rivedi") */
+      name: string;
+      /** tonight's #N, the header's title while there is no name */
+      number: number | null;
+      /** the root order: a rename moves the root and its follow-ups */
+      rootOrderId: string;
+      onRenamed?: (name: string) => void;
+    };
 
 /**
  * Order taking for one target — a (table, subtable), or a take-away. The flow
@@ -78,6 +89,8 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
     target.kind === "takeaway" ? target.orderId : null,
     target.kind === "takeaway" ? target.name : "",
   );
+  // the customer name, editable at "Rivedi" (null for a table)
+  const nameDraft = useTakeawayNameDraft(target);
 
   const backHref =
     target.kind === "takeaway"
@@ -123,11 +136,15 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
     backToCategories,
   } = useMenuSearch(items, categories);
   const orderedCounts = useOrderedCounts();
-  const suggestion = useCustomDishSuggestion(query, {
-    categories,
-    items,
-    variations,
-  }, matches);
+  const suggestion = useCustomDishSuggestion(
+    query,
+    {
+      categories,
+      items,
+      variations,
+    },
+    matches,
+  );
   const keyboardInset = useKeyboardInset();
   // A/B/C UI test: same measuring points in every variant
   const uiTest = useUiTestRun("order", takeaway ? null : (table?.name ?? null));
@@ -156,7 +173,9 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
         <MHeader title={t("pos.noAccessTitle")} backHref={backHref} />
         <div className="flex flex-col items-center gap-3 p-6 text-center">
           <TriangleAlert className="h-10 w-10 text-amber-500" />
-          <p className="text-sm text-muted-foreground">{t("pos.noAccessBody")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t("pos.noAccessBody")}
+          </p>
         </div>
       </>
     );
@@ -237,6 +256,8 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
   }
 
   async function handleSend() {
+    // the name first: the kitchen slip prints what the order row says
+    if (nameDraft && !(await nameDraft.commit())) return;
     const sentLines = lines.length;
     const ok = await send();
     if (ok) {
@@ -258,7 +279,8 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
         <MHeader
           title={
             target.kind === "takeaway"
-              ? target.name
+              ? target.name ||
+                t("takeaway.unnamed", { number: target.number ?? "?" })
               : subtable
                 ? `${table?.name ?? ""}/${subtable}`
                 : (table?.name ?? "…")
@@ -286,10 +308,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
 
         {takeaway && (
           <div className="px-3 pt-3">
-            <TakeawayCapacityBanner
-              openOrder={openOrder}
-              onChanged={refresh}
-            />
+            <TakeawayCapacityBanner openOrder={openOrder} onChanged={refresh} />
           </div>
         )}
 
@@ -398,6 +417,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
           total={pendingTotal}
           busy={busy}
           onSend={() => void handleSend()}
+          top={nameDraft && <TakeawayNameField draft={nameDraft} />}
         />
       )}
 

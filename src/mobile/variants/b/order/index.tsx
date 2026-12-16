@@ -43,6 +43,10 @@ import type { OrderTarget } from "@/mobile/components/order-screen";
 import { OrderHeaderB } from "./header";
 import { VariationSheetB } from "./variation-sheet";
 import { TicketLinesSheetB } from "./ticket-lines";
+import {
+  TakeawayNameField,
+  useTakeawayNameDraft,
+} from "@/mobile/components/takeaway-name-field";
 import { useUiTestRun } from "@/mobile/variants/ui-test";
 
 export { VariationSheetB } from "./variation-sheet";
@@ -74,6 +78,8 @@ export function OrderScreenB({ target }: { target: OrderTarget }) {
     target.kind === "takeaway" ? target.orderId : null,
     target.kind === "takeaway" ? target.name : "",
   );
+  // the customer name, editable at "Rivedi" (null for a table)
+  const nameDraft = useTakeawayNameDraft(target);
 
   const backHref =
     target.kind === "takeaway"
@@ -119,11 +125,15 @@ export function OrderScreenB({ target }: { target: OrderTarget }) {
     backToCategories,
   } = useMenuSearch(items, categories);
   const orderedCounts = useOrderedCounts();
-  const suggestion = useCustomDishSuggestion(query, {
-    categories,
-    items,
-    variations,
-  }, matches);
+  const suggestion = useCustomDishSuggestion(
+    query,
+    {
+      categories,
+      items,
+      variations,
+    },
+    matches,
+  );
   const keyboardInset = useKeyboardInset();
   // A/B/C UI test: same measuring points in every variant
   const uiTest = useUiTestRun("order", takeaway ? null : (table?.name ?? null));
@@ -152,7 +162,9 @@ export function OrderScreenB({ target }: { target: OrderTarget }) {
         <MHeader title={t("pos.noAccessTitle")} backHref={backHref} />
         <div className="flex flex-col items-center gap-3 p-6 text-center">
           <TriangleAlert className="h-10 w-10 text-amber-500" />
-          <p className="text-sm text-muted-foreground">{t("pos.noAccessBody")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t("pos.noAccessBody")}
+          </p>
         </div>
       </>
     );
@@ -233,6 +245,8 @@ export function OrderScreenB({ target }: { target: OrderTarget }) {
   }
 
   async function handleSend() {
+    // the name first: the kitchen slip prints what the order row says
+    if (nameDraft && !(await nameDraft.commit())) return;
     const sentLines = lines.length;
     const ok = await send();
     if (ok) {
@@ -255,7 +269,8 @@ export function OrderScreenB({ target }: { target: OrderTarget }) {
           prefix={takeaway ? undefined : t("uiab.bOrder.tablePrefix")}
           title={
             target.kind === "takeaway"
-              ? target.name
+              ? target.name ||
+                t("takeaway.unnamed", { number: target.number ?? "?" })
               : subtable
                 ? `${table?.name ?? ""}/${subtable}`
                 : (table?.name ?? "…")
@@ -283,10 +298,7 @@ export function OrderScreenB({ target }: { target: OrderTarget }) {
 
         {takeaway && (
           <div className="px-3 pt-3">
-            <TakeawayCapacityBanner
-              openOrder={openOrder}
-              onChanged={refresh}
-            />
+            <TakeawayCapacityBanner openOrder={openOrder} onChanged={refresh} />
           </div>
         )}
 
@@ -395,6 +407,7 @@ export function OrderScreenB({ target }: { target: OrderTarget }) {
           total={pendingTotal}
           busy={busy}
           onSend={() => void handleSend()}
+          top={nameDraft && <TakeawayNameField draft={nameDraft} />}
         />
       )}
 

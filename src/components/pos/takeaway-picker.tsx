@@ -125,7 +125,11 @@ export function TakeawayPicker({
                       <ShoppingBag className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <span className="min-w-0">
                         <span className="block truncate font-medium">
-                          {o.customer_name}
+                          {o.customer_name || (
+                            <span className="italic text-muted-foreground">
+                              {t("takeaway.noName")}
+                            </span>
+                          )}
                         </span>
                         <span className="block text-xs text-muted-foreground">
                           {o.pickup_at === null

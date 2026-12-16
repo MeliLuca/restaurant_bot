@@ -10,12 +10,17 @@ import { OrderScreen } from "./order-screen";
  *
  * The table flow can name its target from the URL alone; a take-away's name
  * lives on the order, so it is fetched once before the shared screen binds the
- * ticket. Waiting is deliberate: binding a nameless take-away would put an
- * empty label on the header, the kitchen slip, and the checkout toast.
+ * ticket. The name may be empty — it is optional and can be filled in at
+ * "Rivedi" — so the header falls back to the nightly #N, and the kitchen slip
+ * reads "Asporto #N" until a name is saved.
  */
 export function TakeawayOrderScreen({ orderId }: { orderId: string }) {
   const t = useT();
-  const [name, setName] = useState<string | null>(null);
+  const [order, setOrder] = useState<{
+    name: string;
+    number: number | null;
+    rootOrderId: string;
+  } | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -23,7 +28,12 @@ export function TakeawayOrderScreen({ orderId }: { orderId: string }) {
     void fetchOpenOrderById(orderId)
       .then((o) => {
         if (!alive) return;
-        if (o) setName(o.order.customer_name ?? "");
+        if (o)
+          setOrder({
+            name: o.order.customer_name ?? "",
+            number: o.order.delivery_number ?? null,
+            rootOrderId: o.order.parent_order_id ?? o.order.id,
+          });
         else setFailed(true);
       })
       .catch(() => {
@@ -37,9 +47,18 @@ export function TakeawayOrderScreen({ orderId }: { orderId: string }) {
   if (failed) {
     return <p className="p-4 text-sm text-destructive">{t("m.loadFailed")}</p>;
   }
-  if (name === null) {
+  if (order === null) {
     return <p className="p-4 text-muted-foreground">{t("common.loading")}</p>;
   }
 
-  return <OrderScreen target={{ kind: "takeaway", orderId, name }} />;
+  return (
+    <OrderScreen
+      target={{
+        kind: "takeaway",
+        orderId,
+        ...order,
+        onRenamed: (name) => setOrder((o) => (o ? { ...o, name } : o)),
+      }}
+    />
+  );
 }

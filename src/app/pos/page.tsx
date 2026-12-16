@@ -35,6 +35,7 @@ export default function PosPage() {
   const mode = useTicketStore((s) => s.mode);
   const tableId = useTicketStore((s) => s.tableId);
   const takeawayName = useTicketStore((s) => s.takeawayName);
+  const takeawayOrderId = useTicketStore((s) => s.takeawayOrderId);
   const addItem = useTicketStore((s) => s.addItem);
   const lines = useTicketStore((s) => s.lines);
   const canTakeOrders = usePermission("take_orders");
@@ -92,7 +93,8 @@ export default function PosPage() {
   // what the covers prompt puts on the ticket; null when the house has none
   const copertoItem = items.find((i) => i.is_coperto) ?? null;
 
-  const hasTarget = mode === "table" ? !!tableId : !!takeawayName;
+  const hasTarget =
+    mode === "table" ? !!tableId : !!takeawayOrderId || !!takeawayName;
 
   function handleAdd(item: MenuItemView): boolean {
     if (!hasTarget) {

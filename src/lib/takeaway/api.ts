@@ -62,6 +62,33 @@ export async function createTakeawayOrder(
 /** Recognisable by the screens so they can show their own wording */
 export const DUPLICATE_NAME = "takeaway/duplicate-name";
 
+/**
+ * Name (or rename) a take-away after it was opened — the phone lets the name
+ * wait until "Rivedi". The root and its follow-ups move together: they read as
+ * one customer only while they share the name. Empty clears it (NULL, #N).
+ */
+export async function renameTakeawayOrder(
+  rootOrderId: string,
+  name: string,
+): Promise<void> {
+  const trimmed = name.trim();
+  const sb = getSupabase();
+  const { error } = await sb
+    .from("orders")
+    .update({ customer_name: trimmed || null })
+    .or(`id.eq.${rootOrderId},parent_order_id.eq.${rootOrderId}`);
+  if (error) {
+    throw error.message.includes("uniq_open_root_takeaway_name")
+      ? new Error(DUPLICATE_NAME)
+      : new Error(error.message);
+  }
+  if (trimmed) {
+    await sb
+      .from("delivery_labels")
+      .upsert({ name: trimmed }, { onConflict: "name" });
+  }
+}
+
 /** What the take-away board is filtered to */
 export type TakeawayStatusFilter = "open" | "closed" | "all";
 
@@ -84,11 +111,11 @@ export async function fetchTakeawayOrders(
   if (status === "open") {
     query = query.eq("status", "open");
   } else if (status === "closed") {
-    query = query.neq("status", "open").gte("opened_at", dayStart.toISOString());
+    query = query
+      .neq("status", "open")
+      .gte("opened_at", dayStart.toISOString());
   } else {
-    query = query.or(
-      `status.eq.open,opened_at.gte.${dayStart.toISOString()}`,
-    );
+    query = query.or(`status.eq.open,opened_at.gte.${dayStart.toISOString()}`);
   }
 
   const { data, error } = await query
@@ -291,7 +318,8 @@ export function suggestDistinctName(name: string, openOrders: Order[]): string {
   const base = name.trim();
   for (let n = 2; n < 100; n += 1) {
     const candidate = `${base} ${n}`;
-    if (findOpenTakeawayByName(candidate, openOrders) === null) return candidate;
+    if (findOpenTakeawayByName(candidate, openOrders) === null)
+      return candidate;
   }
   return base;
 }

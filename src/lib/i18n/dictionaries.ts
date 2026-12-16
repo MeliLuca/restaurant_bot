@@ -200,6 +200,12 @@ export const it = {
   },
   // Take-away: pickup times, slot grid, the take-away list
   takeaway: {
+    unnamed: "Asporto #{number}",
+    unnamedShort: "asporto senza nome",
+    noName: "Senza nome",
+    nameOptional: "Nome (facoltativo)",
+    customerName: "Nome cliente",
+    orderBtn: "Ordina",
     pickupTime: "Orario di arrivo",
     pickupTimeBody: "Quando passa il cliente a ritirare.",
     rightAway: "Subito",
@@ -1284,6 +1290,12 @@ export const it = {
     noIngredientsYet:
       "Ancora nessun ingrediente — aggiungine, poi collegali alle voci di menù.",
     deleteIngredientAria: "Elimina ingrediente {name}",
+    confirmDeleteTitle: "Eliminare “{name}”?",
+    confirmDeleteIngredientUsage:
+      "L'ingrediente eliminato è associato a {count} elementi del Menù",
+    confirmDeleteIngredientUsageOne:
+      "L'ingrediente eliminato è associato a 1 elemento del Menù",
+    confirmDeleteIrreversible: "L'operazione non si può annullare.",
     newIngredientPlaceholder: "Nuovo ingrediente (es. Mozzarella)",
     newIngredientAria: "Nome nuovo ingrediente",
     noPrinterOption: "Solo ricevuta — nessuna comanda di produzione",
@@ -2046,6 +2058,12 @@ export const en: typeof it = {
     couldNotStartDelivery: "Could not start delivery",
   },
   takeaway: {
+    unnamed: "Take-away #{number}",
+    unnamedShort: "unnamed take-away",
+    noName: "No name",
+    nameOptional: "Name (optional)",
+    customerName: "Customer name",
+    orderBtn: "Order",
     pickupTime: "Pickup time",
     pickupTimeBody: "When the customer is coming to collect.",
     rightAway: "Right away",
@@ -3110,6 +3128,12 @@ export const en: typeof it = {
     noIngredientsYet:
       "No ingredients yet — add some, then attach them to menu items.",
     deleteIngredientAria: "Delete ingredient {name}",
+    confirmDeleteTitle: "Delete “{name}”?",
+    confirmDeleteIngredientUsage:
+      "The deleted ingredient is linked to {count} menu items",
+    confirmDeleteIngredientUsageOne:
+      "The deleted ingredient is linked to 1 menu item",
+    confirmDeleteIrreversible: "This cannot be undone.",
     newIngredientPlaceholder: "New ingredient (e.g. Mozzarella)",
     newIngredientAria: "New ingredient name",
     noPrinterOption: "Receipt only — no production slip",

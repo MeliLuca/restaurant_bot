@@ -140,7 +140,10 @@ export async function loadOrderPrintContext(
       ticketNumber: order.ticket_number,
       tableName: tables?.name ?? null,
       subtable: order.subtable,
-      customerName: order.customer_name,
+      // a take-away not named yet prints as "Asporto #N"
+      customerName:
+        order.customer_name ??
+        (order.delivery_number != null ? `#${order.delivery_number}` : null),
       serverName: app_users?.name ?? null,
       openedAt: new Date().toISOString(), // slips/receipts show firing time
       covers: order.covers,

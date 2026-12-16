@@ -26,7 +26,7 @@ import { useTicketStore } from "@/stores/ticket-store";
 import { mRoutes } from "@/mobile/lib/routes";
 
 /**
- * Starting a take-away from the phone: name, time, go.
+ * Starting a take-away from the phone: name (optional), time, go.
  *
  * The same three decisions the till asks for, in the same order, with the same
  * two answers when the name is already taken — a waiter who takes a call in
@@ -88,9 +88,12 @@ export function NewTakeawaySheet({
     try {
       const { orderId } = await create();
       setTakeaway(orderId, label);
-      await onCreated();
-      onClose();
+      // Straight to the menu: the sheet stays up (busy) until the order
+      // screen replaces this one, so the list never flashes in between and
+      // looks like the tap only created the order. The list refresh is not
+      // awaited — nobody is looking at it.
       router.push(mRoutes.takeawayOrder(orderId));
+      void onCreated();
     } catch (e) {
       const message = e instanceof Error ? e.message : "";
       toast.error(
@@ -111,10 +114,9 @@ export function NewTakeawaySheet({
         </SheetTitle>
 
         <Input
-          autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={t("floor.nameLabelPlaceholder")}
+          placeholder={t("takeaway.nameOptional")}
           aria-label={t("floor.deliveryNameAria")}
           className="h-12 text-base"
         />
@@ -198,7 +200,8 @@ export function NewTakeawaySheet({
         ) : (
           <button
             type="button"
-            disabled={busy || !name.trim()}
+            // the name is optional: it can be added at "Rivedi"
+            disabled={busy}
             onClick={() =>
               void go(
                 () => createTakeawayOrder(name.trim(), pickupAt, userId),
@@ -207,7 +210,7 @@ export function NewTakeawaySheet({
             }
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50"
           >
-            <Plus className="h-5 w-5" /> {t("floor.startDeliveryOrder")}
+            <Plus className="h-5 w-5" /> {t("takeaway.orderBtn")}
           </button>
         )}
       </SheetContent>

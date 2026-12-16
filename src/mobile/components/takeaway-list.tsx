@@ -8,10 +8,7 @@ import { Input } from "@/components/ui/input";
 import { LoadDot, pressureDetail } from "@/components/takeaway/load-dot";
 import { formatMoney } from "@/lib/constants";
 import { arrangeFamilies } from "@/lib/takeaway/families";
-import {
-  createFollowUpOrder,
-  fetchTakeawayOrders,
-} from "@/lib/takeaway/api";
+import { createFollowUpOrder, fetchTakeawayOrders } from "@/lib/takeaway/api";
 import {
   buildSlots,
   formatTime,
@@ -272,7 +269,11 @@ export function TakeawayList() {
                             </span>
                           )}
                           <span className="truncate font-semibold">
-                            {o.customer_name}
+                            {o.customer_name || (
+                              <span className="italic text-muted-foreground">
+                                {t("takeaway.noName")}
+                              </span>
+                            )}
                           </span>
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">

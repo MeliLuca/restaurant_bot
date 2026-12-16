@@ -22,7 +22,10 @@ import {
 import { arrangeFamilies } from "@/lib/takeaway/families";
 import type { SlotPressure } from "@/lib/takeaway/load";
 import { urgencyOf } from "@/lib/takeaway/urgency";
-import { createFollowUpOrder, type TakeawayStatusFilter } from "@/lib/takeaway/api";
+import {
+  createFollowUpOrder,
+  type TakeawayStatusFilter,
+} from "@/lib/takeaway/api";
 import type { Order } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
 import { cn } from "@/lib/utils";
@@ -228,7 +231,8 @@ export function TakeawayBoard({
                   : `${group.label} – ${group.endLabel}`}
               </span>
               <span className="text-xs text-muted-foreground">
-                {group.at !== null && pressureDetail(pressureAt?.(group.at) ?? null)
+                {group.at !== null &&
+                pressureDetail(pressureAt?.(group.at) ?? null)
                   ? `${pressureDetail(pressureAt?.(group.at) ?? null)} · `
                   : ""}
                 {t("takeaway.slotOrders", { count: group.items.length })}
@@ -266,7 +270,11 @@ export function TakeawayBoard({
                             </span>
                           )}
                           <span className="truncate font-medium">
-                            {o.customer_name}
+                            {o.customer_name || (
+                              <span className="italic text-muted-foreground">
+                                {t("takeaway.noName")}
+                              </span>
+                            )}
                           </span>
                           {row.isFollowUp && (
                             <span className="shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
@@ -293,7 +301,10 @@ export function TakeawayBoard({
                           {o.status === "open"
                             ? t("floor.openLower")
                             : t("takeaway.closedLower")}{" "}
-                          · {t("takeaway.openedAt", { time: formatTime(o.opened_at) })}
+                          ·{" "}
+                          {t("takeaway.openedAt", {
+                            time: formatTime(o.opened_at),
+                          })}
                         </div>
                       </div>
                       {canTakeOrders && o.status === "open" && (

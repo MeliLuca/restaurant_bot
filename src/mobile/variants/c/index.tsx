@@ -4,13 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { notesForCategory } from "@/lib/pos/variation-selection";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  Minus,
-  ReceiptText,
-  Search,
-  TriangleAlert,
-  X,
-} from "lucide-react";
+import { Minus, ReceiptText, Search, TriangleAlert, X } from "lucide-react";
 import { CoversChip, CoversPrompt } from "@/components/order/covers-prompt";
 import { CategoryFilterChip } from "@/components/menu/category-filter-chip";
 import { categoryEmoji } from "@/lib/category-icons";
@@ -47,6 +41,10 @@ import { MHeader } from "@/mobile/components/m-header";
 // the compact bottom sheet built for B fixes the same frictions here
 import { VariationSheetB as VariationScreen } from "@/mobile/variants/b/order/variation-sheet";
 import { TicketLinesSheet } from "@/mobile/components/ticket-lines";
+import {
+  TakeawayNameField,
+  useTakeawayNameDraft,
+} from "@/mobile/components/takeaway-name-field";
 import type { OrderTarget } from "@/mobile/components/order-screen";
 import { useUiTestRun } from "@/mobile/variants/ui-test";
 
@@ -78,6 +76,8 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
     target.kind === "takeaway" ? target.orderId : null,
     target.kind === "takeaway" ? target.name : "",
   );
+  // the customer name, editable at "Rivedi" (null for a table)
+  const nameDraft = useTakeawayNameDraft(target);
 
   const backHref =
     target.kind === "takeaway"
@@ -118,11 +118,15 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
     categoryCounts,
   } = useMenuSearch(items, categories);
   const orderedCounts = useOrderedCounts();
-  const suggestion = useCustomDishSuggestion(query, {
-    categories,
-    items,
-    variations,
-  }, matches);
+  const suggestion = useCustomDishSuggestion(
+    query,
+    {
+      categories,
+      items,
+      variations,
+    },
+    matches,
+  );
   const keyboardInset = useKeyboardInset();
   const uiTest = useUiTestRun("order", takeaway ? null : (table?.name ?? null));
   const { mark } = uiTest;
@@ -165,7 +169,9 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
         <MHeader title={t("pos.noAccessTitle")} backHref={backHref} />
         <div className="flex flex-col items-center gap-3 p-6 text-center">
           <TriangleAlert className="h-10 w-10 text-amber-500" />
-          <p className="text-sm text-muted-foreground">{t("pos.noAccessBody")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t("pos.noAccessBody")}
+          </p>
         </div>
       </>
     );
@@ -251,6 +257,8 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
   }
 
   async function handleSend() {
+    // the name first: the kitchen slip prints what the order row says
+    if (nameDraft && !(await nameDraft.commit())) return;
     const sentLines = lines.length;
     const ok = await send();
     if (ok) {
@@ -263,7 +271,7 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
   const tableName = table?.name ?? "…";
   const title =
     target.kind === "takeaway"
-      ? target.name
+      ? target.name || t("takeaway.unnamed", { number: target.number ?? "?" })
       : subtable
         ? `${tableName}/${subtable}`
         : /^\d+$/.test(tableName)
@@ -429,21 +437,21 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
                   ))}
                 </div>
               ) : (
-              <MenuList
-                key={chip ?? "all"}
-                categories={categories}
-                items={shown}
-                counts={orderedCounts}
-                query={query}
-                variant="rows"
-                onAdd={handleTapAdd}
-                onRemove={handleRemove}
-                onLongPress={(item) => {
-                  uiTest.mark("variation");
-                  composeOpenedAt.current = Date.now();
-                  setComposeItem(item);
-                }}
-              />
+                <MenuList
+                  key={chip ?? "all"}
+                  categories={categories}
+                  items={shown}
+                  counts={orderedCounts}
+                  query={query}
+                  variant="rows"
+                  onAdd={handleTapAdd}
+                  onRemove={handleRemove}
+                  onLongPress={(item) => {
+                    uiTest.mark("variation");
+                    composeOpenedAt.current = Date.now();
+                    setComposeItem(item);
+                  }}
+                />
               )}
             </div>
           </>
@@ -492,6 +500,7 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
           total={pendingTotal}
           busy={busy}
           onSend={() => void handleSend()}
+          top={nameDraft && <TakeawayNameField draft={nameDraft} />}
         />
       )}
 
