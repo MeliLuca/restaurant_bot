@@ -63,6 +63,7 @@ import type {
 } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
 import { buildHaystack, normalize, tokenize } from "@/lib/menu-search";
+import { dishesUsingIngredient } from "@/lib/ingredient-dishes";
 import { CategoryPicker } from "./category-picker";
 import { cn } from "@/lib/utils";
 
@@ -479,6 +480,7 @@ export function MenuManager({
           <IngredientsCard
             ingredients={ingredients}
             items={items}
+            categories={categories}
             busy={busy}
             run={run}
           />
@@ -817,11 +819,13 @@ function ItemRow({
 function IngredientsCard({
   ingredients,
   items,
+  categories,
   busy,
   run,
 }: {
   ingredients: Ingredient[];
   items: MenuItemWithIngredients[];
+  categories: Category[];
   busy: boolean;
   run: (action: () => Promise<void>, success: string) => Promise<void>;
 }) {
@@ -831,6 +835,12 @@ function IngredientsCard({
   const [filter, setFilter] = useState("");
   const [editing, setEditing] = useState<Ingredient | null>(null);
   const [deleting, setDeleting] = useState<Ingredient | null>(null);
+  // the ingredient whose dishes are listed in the side panel
+  const [viewing, setViewing] = useState<Ingredient | null>(null);
+  const viewingGroups = useMemo(
+    () => (viewing ? dishesUsingIngredient(items, categories, viewing.id) : []),
+    [viewing, items, categories],
+  );
 
   const usage = useMemo(() => {
     const m = new Map<string, number>();
@@ -892,17 +902,27 @@ function IngredientsCard({
           {shown.map((g) => (
             <span
               key={g.id}
-              className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm"
-            >
-              {g.name}
-              {g.price > 0 && (
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  +{formatMoney(g.price)}
-                </span>
+              className={cn(
+                "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm",
+                viewing?.id === g.id && "border-primary bg-primary/10",
               )}
-              <span className="text-xs text-muted-foreground">
-                {usage.get(g.id) ?? 0}
-              </span>
+            >
+              <button
+                type="button"
+                className="flex items-center gap-1.5"
+                aria-label={t("menu.ingredientDishesAria", { name: g.name })}
+                onClick={() => setViewing(g)}
+              >
+                {g.name}
+                {g.price > 0 && (
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                    +{formatMoney(g.price)}
+                  </span>
+                )}
+                <span className="text-xs text-muted-foreground">
+                  {usage.get(g.id) ?? 0}
+                </span>
+              </button>
               <button
                 type="button"
                 aria-label={t("menu.editIngredientAria", { name: g.name })}
@@ -961,6 +981,48 @@ function IngredientsCard({
           {t("menu.ingredientPriceHelp")}
         </p>
       </CardContent>
+      <Sheet open={viewing !== null} onOpenChange={(o) => !o && setViewing(null)}>
+        <SheetContent side="right">
+          {viewing && (
+            <div className="flex h-full flex-col gap-3 px-5 pb-5">
+              <SheetTitle className="text-lg font-semibold">
+                {t("menu.ingredientDishesTitle", { name: viewing.name })}
+              </SheetTitle>
+              <p className="text-sm text-muted-foreground">
+                {t("menu.ingredientDishesCount", {
+                  count: usage.get(viewing.id) ?? 0,
+                })}
+              </p>
+              <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+                {viewingGroups.length === 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    {t("menu.ingredientDishesEmpty")}
+                  </p>
+                )}
+                {viewingGroups.map((grp) => (
+                  <section key={grp.category} className="flex flex-col gap-1">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      {grp.category}
+                    </h3>
+                    <ul className="flex flex-col">
+                      {grp.dishes.map((d) => (
+                        <li key={d.id} className="border-b py-2 text-sm last:border-b-0">
+                          <span className="font-medium">{d.title}</span>
+                          {d.caption && (
+                            <span className="block text-xs text-muted-foreground">
+                              {d.caption}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
       <ConfirmDeleteDialog
         name={deleting?.name ?? null}
         busy={busy}

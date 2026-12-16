@@ -1344,6 +1344,10 @@ export const it = {
     lineNotesHelp:
       "Istruzioni gratuite per cucina e pizzeria: si toccano dalla matita della riga e si stampano in comanda. Tocca una nota per scegliere su quali categorie compare.",
     lineNoteAllCategories: "Tutte le categorie",
+    ingredientDishesTitle: "Piatti con “{name}”",
+    ingredientDishesCount: "Usato in {count} piatti",
+    ingredientDishesEmpty: "Nessun piatto usa questo ingrediente.",
+    ingredientDishesAria: "Vedi i piatti con {name}",
     lineNoteCategoriesTitle: "Categorie per “{name}”",
     lineNoteCategoriesHint:
       "La nota compare solo sui piatti di queste categorie. Nessuna selezionata = compare ovunque.",
@@ -3181,6 +3185,10 @@ export const en: typeof it = {
     lineNotesHelp:
       "Free instructions for the kitchen: tapped from the line's pencil and printed on the comanda. Tap a note to choose which categories it shows on.",
     lineNoteAllCategories: "All categories",
+    ingredientDishesTitle: "Dishes with “{name}”",
+    ingredientDishesCount: "Used in {count} dishes",
+    ingredientDishesEmpty: "No dish uses this ingredient.",
+    ingredientDishesAria: "See dishes with {name}",
     lineNoteCategoriesTitle: "Categories for “{name}”",
     lineNoteCategoriesHint:
       "The note shows only on dishes of these categories. None selected = shows everywhere.",
