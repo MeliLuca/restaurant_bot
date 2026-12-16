@@ -736,7 +736,7 @@ export async function sendTakeawayToKitchen(
       .from("orders")
       .insert({
         order_type: "takeaway",
-        customer_name: customerName.trim() || null,
+        customer_name: customerName.trim(),
         tax_rate: TAX_RATE,
         opened_by: openedBy,
       })
@@ -817,9 +817,8 @@ export async function createDeliveryOrder(
   name: string,
   openedBy: string | null,
 ): Promise<{ orderId: string; deliveryNumber: number }> {
-  // Optional: an empty name is stored as NULL (never '', which the
-  // one-open-name index would treat as a name) and shown as #N meanwhile.
   const trimmed = name.trim();
+  if (!trimmed) throw new Error("A name is required");
   const sb = getSupabase();
   const deliveryNumber = await nextDeliveryNumber();
 
@@ -827,7 +826,7 @@ export async function createDeliveryOrder(
     .from("orders")
     .insert({
       order_type: "takeaway",
-      customer_name: trimmed || null,
+      customer_name: trimmed,
       delivery_number: deliveryNumber,
       tax_rate: TAX_RATE,
       opened_by: openedBy,
@@ -837,9 +836,7 @@ export async function createDeliveryOrder(
   if (error) throw new Error(error.message);
 
   // Remember the name for next time (ignore the conflict if it already exists).
-  if (trimmed) {
-    await sb.from("delivery_labels").upsert({ name: trimmed }, { onConflict: "name" });
-  }
+  await sb.from("delivery_labels").upsert({ name: trimmed }, { onConflict: "name" });
 
   return { orderId: data.id, deliveryNumber };
 }
