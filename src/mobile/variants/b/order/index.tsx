@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { notesForCategory } from "@/lib/pos/variation-selection";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ReceiptText, TriangleAlert } from "lucide-react";
@@ -430,7 +431,12 @@ export function OrderScreenB({ target }: { target: OrderTarget }) {
           variationsAllowed={hasVariations(editLine.menuItemId)}
           canEditPrice={canOverridePrice}
           initialModifiers={editLine.modifiers}
-          quickNotes={variations.quickNotes}
+          quickNotes={notesForCategory(
+            variations.quickNotes,
+            variations.noteCategories,
+            items.find((i) => i.id === editLine.menuItemId)?.category_id,
+            editLine.notes ?? [],
+          )}
           initialNotes={editLine.notes ?? []}
           onClose={() => setEditLine(null)}
           onConfirm={(mods, basePrice, notes) => {
@@ -450,7 +456,11 @@ export function OrderScreenB({ target }: { target: OrderTarget }) {
           pantry={variations.pantry}
           variationsAllowed={hasVariations(composeItem.id)}
           canEditPrice={canOverridePrice}
-          quickNotes={variations.quickNotes}
+          quickNotes={notesForCategory(
+            variations.quickNotes,
+            variations.noteCategories,
+            composeItem.category_id,
+          )}
           onClose={() => setComposeItem(null)}
           onConfirm={(mods, basePrice, notes, quantity) =>
             handleCompose(composeItem, mods, basePrice, notes, quantity)
