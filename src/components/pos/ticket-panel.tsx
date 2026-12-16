@@ -74,8 +74,6 @@ interface TicketPanelProps {
   openTakeaways: Order[];
   /** Pantry + per-dish ingredients; key presence in `byItem` gates the editor */
   variations: VariationData;
-  /** menu_item_id → category_id, to offer only the note rapide of the dish's category */
-  categoryByItem: Record<string, string>;
   onOrderChanged: () => Promise<void>;
   /** Linked-table members (live), for the 🔗 chip and link dialog */
   links: TableLink[];
@@ -90,7 +88,6 @@ export function TicketPanel({
   openSplits,
   openTakeaways,
   variations,
-  categoryByItem,
   onOrderChanged,
   links,
   onLinksChanged,
@@ -553,7 +550,7 @@ export function TicketPanel({
             ? notesForCategory(
                 variations.quickNotes,
                 variations.noteCategories,
-                categoryByItem[editLine.menuItemId],
+                variations.categoryByItem[editLine.menuItemId],
                 editLine.notes ?? [],
               )
             : []

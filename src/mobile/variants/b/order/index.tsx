@@ -434,7 +434,7 @@ export function OrderScreenB({ target }: { target: OrderTarget }) {
           quickNotes={notesForCategory(
             variations.quickNotes,
             variations.noteCategories,
-            items.find((i) => i.id === editLine.menuItemId)?.category_id,
+            variations.categoryByItem[editLine.menuItemId],
             editLine.notes ?? [],
           )}
           initialNotes={editLine.notes ?? []}

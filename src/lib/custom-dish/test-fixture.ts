@@ -29,6 +29,7 @@ export function data(
       byItem,
       quickNotes: [],
       noteCategories: {},
+      categoryByItem: {},
     },
   };
 }

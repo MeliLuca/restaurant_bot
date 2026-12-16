@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ReceiptText, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -91,11 +91,6 @@ export default function PosPage() {
   const labelOf = makeMenuLabeller(categories);
   // what the covers prompt puts on the ticket; null when the house has none
   const copertoItem = items.find((i) => i.is_coperto) ?? null;
-  // note rapide are offered per category of the dish being edited
-  const categoryByItem = useMemo(
-    () => Object.fromEntries(items.map((i) => [i.id, i.category_id])),
-    [items],
-  );
 
   const hasTarget = mode === "table" ? !!tableId : !!takeawayName;
 
@@ -170,7 +165,6 @@ export default function PosPage() {
       openSplits={openSplits}
       openTakeaways={openTakeaways}
       variations={variations}
-      categoryByItem={categoryByItem}
       onOrderChanged={refreshOrder}
       links={links}
       onLinksChanged={refreshLinks}

@@ -323,6 +323,26 @@ export interface VariationData {
   /** Note name → category ids it is limited to. Absent or empty = offered on
    * every category. Filter with `notesForCategory`. */
   noteCategories: Record<string, string[]>;
+  /** menu_item_id → category_id for EVERY dish, unavailable and "Fuori menù"
+   * included — a line already on the bill keeps its dish's note rapide even
+   * when the dish has since dropped out of the tappable menu. */
+  categoryByItem: Record<string, string>;
+}
+
+/** id → category_id of every menu item, paged past PostgREST's row cap. */
+async function fetchCategoryByItem(): Promise<Record<string, string>> {
+  const PAGE = 1000;
+  const out: Record<string, string> = {};
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await getSupabase()
+      .from("menu_items")
+      .select("id, category_id")
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    for (const r of data) out[r.id] = r.category_id;
+    if (data.length < PAGE) return out;
+  }
 }
 
 /**
@@ -334,7 +354,7 @@ export interface VariationData {
  */
 export async function fetchVariationData(): Promise<VariationData> {
   const sb = getSupabase();
-  const [pantryRes, dishRes, notesRes] = await Promise.all([
+  const [pantryRes, dishRes, notesRes, categoryByItem] = await Promise.all([
     sb
       .from("ingredients")
       .select("id, name, price")
@@ -349,6 +369,7 @@ export async function fetchVariationData(): Promise<VariationData> {
       .select("name, line_note_categories(category_id)")
       .order("sort_order")
       .order("name"),
+    fetchCategoryByItem(),
   ]);
   if (pantryRes.error) throw new Error(pantryRes.error.message);
   if (dishRes.error) throw new Error(dishRes.error.message);
@@ -374,6 +395,7 @@ export async function fetchVariationData(): Promise<VariationData> {
         (n.line_note_categories ?? []).map((c) => c.category_id),
       ]),
     ),
+    categoryByItem,
   };
 }
 
