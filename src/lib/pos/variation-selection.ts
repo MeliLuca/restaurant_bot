@@ -160,6 +160,25 @@ export function addablePantry(
   };
 }
 
+/** The note rapide to offer on a dish of `categoryId`: those limited to that
+ * category plus those with no category at all (offered everywhere). A note
+ * already on the line stays in the list even outside the filter — the editor
+ * tells note rapide from free text by list membership, so dropping it would
+ * turn it into a "nota personalizzata". Keeps `quickNotes` order. */
+export function notesForCategory(
+  quickNotes: string[],
+  noteCategories: Record<string, string[]>,
+  categoryId: string | null | undefined,
+  current: string[] = [],
+): string[] {
+  return quickNotes.filter((n) => {
+    const cats = noteCategories[n];
+    if (!cats || cats.length === 0) return true;
+    if (categoryId && cats.includes(categoryId)) return true;
+    return current.includes(n);
+  });
+}
+
 /** Toggle a note rapida on a line. The result follows the configured list's
  * order, not tap order, so the kitchen always reads them the same way round;
  * a note deleted from the list since goes last rather than vanishing. */
