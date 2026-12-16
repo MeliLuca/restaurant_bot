@@ -73,11 +73,27 @@ function LineDetails({
   );
 }
 
+/** Pizze and bruschette are titled by their codice: with the codice in its
+ * own column the title becomes the toppings, so no codice is printed twice
+ * or out of the column. */
+function withCodeColumn(
+  title: string,
+  ingredients: string | null | undefined,
+  codice: string | null | undefined,
+  suffix = "",
+): { title: string; ingredients: string | null } {
+  if (codice && title === codice && ingredients) {
+    return { title: ingredients + suffix, ingredients: null };
+  }
+  return { title: title + suffix, ingredients: ingredients ?? null };
+}
+
 /** One bill line: `4× 1204` and the price, details underneath. The whole row
  * is the tap target: it toggles the line in the selection the toolbar acts on. */
 function BillRow({
   quantity,
   title,
+  codice,
   icon,
   badge,
   ingredients,
@@ -90,6 +106,10 @@ function BillRow({
 }: {
   quantity: number;
   title: string;
+  /** Listino codice: a grey chip in its own fixed-width column between the
+   * description and the (fixed-width) price, so every line's codice sits at
+   * the same place (user request 2026-12-13). */
+  codice?: string | null;
   icon?: React.ReactNode;
   badge?: React.ReactNode;
   ingredients?: string | null;
@@ -142,7 +162,14 @@ function BillRow({
           notes={notes}
         />
       </span>
-      <span className="shrink-0 text-right font-medium tabular-nums">
+      <span className="flex w-12 shrink-0">
+        {codice && (
+          <span className="rounded bg-zinc-200 px-1.5 py-0.5 font-mono text-xs leading-4 text-zinc-700 tabular-nums dark:bg-zinc-700 dark:text-zinc-200">
+            {codice}
+          </span>
+        )}
+      </span>
+      <span className="w-[4.5rem] shrink-0 whitespace-nowrap text-right font-medium tabular-nums">
         {formatMoney(price)}
       </span>
     </button>
@@ -606,12 +633,15 @@ export function TicketLines({
           <div className="flex flex-col">
             {lines.map((l) => {
               const key = `p:${l.lineId}`;
+              const codice = l.customName ? null : l.codice;
+              const shown = withCodeColumn(l.name, l.ingredients, codice);
               return (
                 <BillRow
                   key={l.lineId}
                   quantity={l.quantity}
-                  title={l.name}
-                  ingredients={l.ingredients}
+                  title={shown.title}
+                  codice={codice}
+                  ingredients={shown.ingredients}
                   modifiers={l.modifiers.map((m) => ({
                     key: `${m.ingredientId}:${m.isRemoval}`,
                     name: m.name,
@@ -657,7 +687,14 @@ export function TicketLines({
             <div className="flex flex-col">
               {round.rows.map((row) => {
                 const i = row.rows[0];
-                const label = sentLabel(row);
+                const codice = i.custom_name ? null : i.menu_items?.codice;
+                const base = orderItemLabel(i.menu_items, fallbackName, i.custom_name);
+                const label = withCodeColumn(
+                  base.title,
+                  base.ingredients,
+                  codice,
+                  i.fraction_of ? ` (1/${i.fraction_of})` : "",
+                );
                 const shownQty = pending[row.key] ?? row.quantity;
                 const removing = pending[row.key] === 0;
                 const key = `s:${row.key}`;
@@ -665,7 +702,8 @@ export function TicketLines({
                   <BillRow
                     key={row.key}
                     quantity={removing ? row.quantity : shownQty}
-                    title={label.name}
+                    title={label.title}
+                    codice={codice}
                     icon={
                       row.isCoperto ? (
                         <Users className="h-3.5 w-3.5 shrink-0" />
@@ -724,15 +762,21 @@ export function TicketLines({
           {paidOpen && (
             <div className="flex flex-col text-muted-foreground/60 line-through">
               {sections.paid.map((i) => {
-                const label = orderItemLabel(i.menu_items, fallbackName, i.custom_name);
+                const codice = i.custom_name ? null : i.menu_items?.codice;
+                const base = orderItemLabel(i.menu_items, fallbackName, i.custom_name);
+                const label = withCodeColumn(
+                  base.title,
+                  base.ingredients,
+                  codice,
+                  i.fraction_of ? ` (1/${i.fraction_of})` : "",
+                );
                 return (
                   <BillRow
                     key={i.id}
                     quantity={i.quantity}
+                    codice={codice}
                     icon={i.source === "qr" && <QrLineIcon />}
-                    title={
-                      label.title + (i.fraction_of ? ` (1/${i.fraction_of})` : "")
-                    }
+                    title={label.title}
                     ingredients={label.ingredients}
                     modifiers={sentModifierRows(i)}
                     notes={parseModifiers(i.notes)}

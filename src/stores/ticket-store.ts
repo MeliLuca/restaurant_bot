@@ -28,6 +28,9 @@ export interface TicketLine {
   /** Ingredient caption shown under `name`; set only where the name alone
    * would not identify the dish, i.e. when `name` is a bare codice */
   ingredients?: string | null;
+  /** Listino codice of the dish, shown as a grey chip on the bill (display
+   * only, like `name`) */
+  codice?: string | null;
   /** Base menu price; the charged price adds the modifier adjustments */
   unitPrice: number;
   quantity: number;
@@ -164,6 +167,7 @@ interface TicketState {
   addItem: (
     item: Pick<MenuItem, "id" | "name" | "price"> & {
       ingredients?: string | null;
+      codice?: string | null;
     },
     modifiers?: SelectedModifier[],
   ) => void;
@@ -175,6 +179,7 @@ interface TicketState {
   composeVariation: (
     item: Pick<MenuItem, "id" | "name" | "price"> & {
       ingredients?: string | null;
+      codice?: string | null;
     },
     count: number,
     change: VariationChange,
@@ -340,6 +345,7 @@ export const useTicketStore = create<TicketState>((set) => ({
             menuItemId: item.id,
             name: item.name,
             ingredients: item.ingredients ?? null,
+          codice: item.codice ?? null,
             unitPrice: item.price,
             quantity: 1,
             modifiers,
@@ -365,6 +371,7 @@ export const useTicketStore = create<TicketState>((set) => ({
               menuItemId: item.id,
               name: item.name,
               ingredients: item.ingredients ?? null,
+              codice: item.codice ?? null,
               unitPrice: item.price,
               quantity: count,
               modifiers: [],
@@ -400,6 +407,7 @@ export const useTicketStore = create<TicketState>((set) => ({
           menuItemId: item.id,
           name: item.name,
           ingredients: item.ingredients ?? null,
+          codice: item.codice ?? null,
           unitPrice: basePrice ?? item.price,
           quantity: pieces,
           modifiers,
