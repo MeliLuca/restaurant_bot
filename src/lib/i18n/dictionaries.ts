@@ -1330,7 +1330,12 @@ export const it = {
     lineNoteAdded: "Nota “{name}” aggiunta",
     lineNoteNoComma: "Una nota non può contenere virgole.",
     lineNotesHelp:
-      "Istruzioni gratuite per cucina e pizzeria: si toccano dalla matita della riga e si stampano in comanda.",
+      "Istruzioni gratuite per cucina e pizzeria: si toccano dalla matita della riga e si stampano in comanda. Tocca una nota per scegliere su quali categorie compare.",
+    lineNoteAllCategories: "Tutte le categorie",
+    lineNoteCategoriesTitle: "Categorie per “{name}”",
+    lineNoteCategoriesHint:
+      "La nota compare solo sui piatti di queste categorie. Nessuna selezionata = compare ovunque.",
+    lineNoteCategoriesAria: "Scegli le categorie della nota {name}",
     editIngredientAria: "Modifica ingrediente {name}",
     ingredientSaved: "Ingrediente “{name}” salvato",
     editIngredientTitle: "Modifica {name}",
@@ -3150,7 +3155,12 @@ export const en: typeof it = {
     lineNoteAdded: "Note “{name}” added",
     lineNoteNoComma: "A note can't contain commas.",
     lineNotesHelp:
-      "Free instructions for the kitchen: tapped from the line's pencil and printed on the comanda.",
+      "Free instructions for the kitchen: tapped from the line's pencil and printed on the comanda. Tap a note to choose which categories it shows on.",
+    lineNoteAllCategories: "All categories",
+    lineNoteCategoriesTitle: "Categories for “{name}”",
+    lineNoteCategoriesHint:
+      "The note shows only on dishes of these categories. None selected = shows everywhere.",
+    lineNoteCategoriesAria: "Choose categories for note {name}",
     editIngredientAria: "Edit ingredient {name}",
     ingredientSaved: "Ingredient “{name}” saved",
     editIngredientTitle: "Edit {name}",

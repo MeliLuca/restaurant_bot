@@ -45,6 +45,8 @@ import {
   deleteLineNote,
   deleteMenuItem,
   fetchLineNotes,
+  setLineNoteCategories,
+  type LineNoteWithCategories,
   setMenuItemIngredients,
   updateIngredient,
   updateMenuItem,
@@ -55,7 +57,6 @@ import {
 import type {
   Category,
   Ingredient,
-  LineNote,
   Printer,
 } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
@@ -480,7 +481,7 @@ export function MenuManager({
             run={run}
           />
 
-          <LineNotesCard />
+          <LineNotesCard categories={categories} />
         </>
       )}
 
@@ -970,9 +971,40 @@ function IngredientsCard({
  * one-tap buttons in the POS line editor. Owns its own list rather than riding
  * the page's refresh — nothing else on this page reads it.
  */
-function LineNotesCard() {
+function LineNotesCard({ categories }: { categories: Category[] }) {
   const t = useT();
-  const [notes, setNotes] = useState<LineNote[]>([]);
+  const [notes, setNotes] = useState<LineNoteWithCategories[]>([]);
+  // the note whose categories are open for editing below the chips
+  const [openId, setOpenId] = useState<string | null>(null);
+  const openNote = notes.find((n) => n.id === openId) ?? null;
+  const categoryName = useMemo(
+    () => new Map(categories.map((c) => [c.id, c.name])),
+    [categories],
+  );
+
+  function categoriesLabel(n: LineNoteWithCategories): string {
+    const names = n.category_ids
+      .map((id) => categoryName.get(id))
+      .filter((x): x is string => !!x);
+    return names.length === 0 ? t("menu.lineNoteAllCategories") : names.join(", ");
+  }
+
+  async function toggleCategory(n: LineNoteWithCategories, categoryId: string) {
+    const next = n.category_ids.includes(categoryId)
+      ? n.category_ids.filter((id) => id !== categoryId)
+      : [...n.category_ids, categoryId];
+    setBusy(true);
+    try {
+      await setLineNoteCategories(n.id, next);
+      setNotes((ns) =>
+        ns.map((x) => (x.id === n.id ? { ...x, category_ids: next } : x)),
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+    } finally {
+      setBusy(false);
+    }
+  }
   const [newNote, setNewNote] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -1028,9 +1060,23 @@ function LineNotesCard() {
           {notes.map((n) => (
             <span
               key={n.id}
-              className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm"
+              className={cn(
+                "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm",
+                openId === n.id && "border-primary bg-primary/10",
+              )}
             >
-              {n.name}
+              <button
+                type="button"
+                className="flex flex-col items-start text-left"
+                aria-expanded={openId === n.id}
+                aria-label={t("menu.lineNoteCategoriesAria", { name: n.name })}
+                onClick={() => setOpenId((id) => (id === n.id ? null : n.id))}
+              >
+                <span>{n.name}</span>
+                <span className="text-xs text-muted-foreground">
+                  {categoriesLabel(n)}
+                </span>
+              </button>
               <button
                 type="button"
                 aria-label={t("menu.deleteLineNoteAria", { name: n.name })}
@@ -1048,6 +1094,36 @@ function LineNotesCard() {
             </span>
           ))}
         </div>
+        {openNote && (
+          <div className="flex flex-col gap-2 rounded-md border p-3">
+            <p className="text-sm font-medium">
+              {t("menu.lineNoteCategoriesTitle", { name: openNote.name })}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t("menu.lineNoteCategoriesHint")}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {categories.map((c) => {
+                const on = openNote.category_ids.includes(c.id);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={on}
+                    onClick={() => toggleCategory(openNote, c.id)}
+                    className={cn(
+                      "min-h-10 rounded-full border px-3 py-1.5 text-sm disabled:opacity-50",
+                      on && "border-primary bg-primary text-primary-foreground",
+                    )}
+                  >
+                    {c.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <form onSubmit={handleAdd} className="flex gap-2">
           <Input
             value={newNote}

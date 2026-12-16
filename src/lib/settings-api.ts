@@ -244,14 +244,38 @@ export async function setIngredientAvailability(
 // Note rapide (line_notes)
 // ---------------------------------------------------------------------------
 
-export async function fetchLineNotes(): Promise<LineNote[]> {
+/** A note rapida with the categories it is limited to (empty = all). */
+export type LineNoteWithCategories = LineNote & { category_ids: string[] };
+
+export async function fetchLineNotes(): Promise<LineNoteWithCategories[]> {
   const { data, error } = await getSupabase()
     .from("line_notes")
-    .select("*")
+    .select("*, line_note_categories(category_id)")
     .order("sort_order")
     .order("name");
   if (error) throw new Error(error.message);
-  return data;
+  return data.map(({ line_note_categories, ...n }) => ({
+    ...n,
+    category_ids: (line_note_categories ?? []).map((c) => c.category_id),
+  }));
+}
+
+/** Replace the categories a note is offered on. Empty = every category. */
+export async function setLineNoteCategories(
+  noteId: string,
+  categoryIds: string[],
+): Promise<void> {
+  const sb = getSupabase();
+  const { error: delError } = await sb
+    .from("line_note_categories")
+    .delete()
+    .eq("note_id", noteId);
+  if (delError) throw new Error(delError.message);
+  if (categoryIds.length === 0) return;
+  const { error } = await sb
+    .from("line_note_categories")
+    .insert(categoryIds.map((category_id) => ({ note_id: noteId, category_id })));
+  if (error) throw new Error(error.message);
 }
 
 /** New notes go to the end of the list, after the house's own. */
