@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { formatMoney } from "@/lib/constants";
 import {
   createCategory,
@@ -1001,7 +1002,7 @@ function IngredientsCard({
 function LineNotesCard({ categories }: { categories: Category[] }) {
   const t = useT();
   const [notes, setNotes] = useState<LineNoteWithCategories[]>([]);
-  // the note whose categories are open for editing below the chips
+  // the note whose categories are open in the side panel
   const [openId, setOpenId] = useState<string | null>(null);
   const openNote = notes.find((n) => n.id === openId) ?? null;
   const categoryName = useMemo(
@@ -1095,15 +1096,18 @@ function LineNotesCard({ categories }: { categories: Category[] }) {
             >
               <button
                 type="button"
-                className="flex flex-col items-start text-left"
-                aria-expanded={openId === n.id}
+                className="flex items-center gap-1.5"
+                title={categoriesLabel(n)}
                 aria-label={t("menu.lineNoteCategoriesAria", { name: n.name })}
-                onClick={() => setOpenId((id) => (id === n.id ? null : n.id))}
+                onClick={() => setOpenId(n.id)}
               >
-                <span>{n.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  {categoriesLabel(n)}
-                </span>
+                {n.name}
+                {n.category_ids.length > 0 && (
+                  // limited to some categories: a count, never the list
+                  <span className="rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground">
+                    {n.category_ids.length}
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -1117,36 +1121,6 @@ function LineNotesCard({ categories }: { categories: Category[] }) {
             </span>
           ))}
         </div>
-        {openNote && (
-          <div className="flex flex-col gap-2 rounded-md border p-3">
-            <p className="text-sm font-medium">
-              {t("menu.lineNoteCategoriesTitle", { name: openNote.name })}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t("menu.lineNoteCategoriesHint")}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {categories.map((c) => {
-                const on = openNote.category_ids.includes(c.id);
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    disabled={busy}
-                    aria-pressed={on}
-                    onClick={() => toggleCategory(openNote, c.id)}
-                    className={cn(
-                      "min-h-10 rounded-full border px-3 py-1.5 text-sm disabled:opacity-50",
-                      on && "border-primary bg-primary text-primary-foreground",
-                    )}
-                  >
-                    {c.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
         <form onSubmit={handleAdd} className="flex gap-2">
           <Input
             value={newNote}
@@ -1163,6 +1137,44 @@ function LineNotesCard({ categories }: { categories: Category[] }) {
           {t("menu.lineNotesHelp")}
         </p>
       </CardContent>
+      <Sheet open={openNote !== null} onOpenChange={(o) => !o && setOpenId(null)}>
+        <SheetContent side="right">
+          {openNote && (
+            <div className="flex h-full flex-col gap-3 px-5 pb-5">
+              <SheetTitle className="text-lg font-semibold">
+                {t("menu.lineNoteCategoriesTitle", { name: openNote.name })}
+              </SheetTitle>
+              <p className="text-sm text-muted-foreground">
+                {t("menu.lineNoteCategoriesHint")}
+              </p>
+              <p className="text-sm">
+                <span className="font-medium">{categoriesLabel(openNote)}</span>
+              </p>
+              <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+                {categories.map((c) => {
+                  const on = openNote.category_ids.includes(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      disabled={busy}
+                      aria-pressed={on}
+                      onClick={() => toggleCategory(openNote, c.id)}
+                      className={cn(
+                        "flex min-h-11 items-center justify-between rounded-md border px-3 text-left text-sm disabled:opacity-50",
+                        on && "border-primary bg-primary/10 font-medium",
+                      )}
+                    >
+                      {c.name}
+                      {on && <Check className="h-4 w-4 text-primary" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
       <ConfirmDeleteDialog
         name={deleting?.name ?? null}
         busy={busy}
