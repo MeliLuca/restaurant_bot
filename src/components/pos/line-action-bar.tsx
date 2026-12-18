@@ -6,6 +6,7 @@ import {
   Euro,
   Minus,
   Plus,
+  Printer,
   SlidersHorizontal,
   Trash2,
   X,
@@ -31,6 +32,8 @@ export interface SelectionToolbarProps {
   editLineHint?: string;
   onEditPrice?: () => void;
   onMove?: () => void;
+  /** Ristampa (2026-12-18): the sent lines picked, under RISTAMPA */
+  onReprint?: () => void;
   onRemove?: () => void;
 }
 
@@ -44,6 +47,7 @@ export function SelectionToolbar({
   editLineHint,
   onEditPrice,
   onMove,
+  onReprint,
   onRemove,
 }: SelectionToolbarProps) {
   const t = useT();
@@ -150,6 +154,16 @@ export function SelectionToolbar({
         >
           <ArrowRightLeft />
           <span className={label}>{t("cassa.lines.move")}</span>
+        </Button>
+        <Button
+          variant="outline"
+          className="h-11 px-2.5"
+          aria-label={t("reprint.button")}
+          disabled={off(onReprint)}
+          onClick={onReprint}
+        >
+          <Printer />
+          <span className={label}>{t("reprint.button")}</span>
         </Button>
         <Button
           variant="outline"

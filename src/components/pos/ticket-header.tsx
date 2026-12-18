@@ -7,6 +7,7 @@ import {
   Link2,
   MoreHorizontal,
   Plus,
+  Printer,
   ShoppingBag,
   Trash2,
   X,
@@ -24,6 +25,7 @@ import { TakeawayCaption } from "@/components/takeaway/takeaway-caption";
 import { PickupTimeControl } from "@/components/takeaway/pickup-time-control";
 import { SplitPicker, type SplitMenuState } from "./split-picker";
 import { TablePicker } from "./table-picker";
+import { ReprintComandeDialog } from "@/components/printing/reprint-comande-dialog";
 
 /** Who the ticket is for: dine-in table (+ sub-bill) or take-away, plus the
  * table-level chips (covers, links, cambio tavolo). Reads and sets the target
@@ -143,6 +145,20 @@ export function TicketHeader({
       ]
     : [];
 
+  // Ristampa comande (2026-12-18): any open bill, table or take-away
+  const [reprintOpen, setReprintOpen] = useState(false);
+  const menuItems: ActionMenuItem[] = openOrder
+    ? [
+        ...actions,
+        {
+          key: "reprint",
+          label: t("reprint.menuItem"),
+          icon: <Printer className="h-4 w-4" />,
+          onSelect: () => setReprintOpen(true),
+        },
+      ]
+    : actions;
+
   return (
     <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
       {/* Target: the way in to every table and take-away */}
@@ -241,17 +257,23 @@ export function TicketHeader({
         </>
       )}
 
-      {actions.length > 0 && (
+      {menuItems.length > 0 && (
         <div className="ml-auto">
           <ActionMenu
             trigger={<MoreHorizontal className="h-5 w-5" />}
             label={t("cassa.header.tableActions")}
-            items={actions}
+            items={menuItems}
             side="bottom"
             align="end"
           />
         </div>
       )}
+
+      <ReprintComandeDialog
+        orderId={openOrder?.order.id ?? null}
+        open={reprintOpen}
+        onOpenChange={setReprintOpen}
+      />
 
       <TablePicker
         open={pickerOpen}

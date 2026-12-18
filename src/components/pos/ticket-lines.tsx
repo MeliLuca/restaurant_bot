@@ -22,6 +22,7 @@ import { useT } from "@/lib/i18n/use-translation";
 import { TakeawayCapacityBanner } from "@/components/takeaway/capacity-banner";
 import type { PriceEditLine, PriceEditTarget } from "./price-edit-dialog";
 import { SelectionToolbar } from "./line-action-bar";
+import { useReprint } from "@/hooks/use-reprint";
 import { QrLineIcon } from "@/lib/qr-ordering/badges";
 
 interface ModifierRow {
@@ -568,6 +569,16 @@ export function TicketLines({
     p.kind === "sent" && !p.row.isCoperto ? p.row.rows.map((i) => i.id) : [],
   );
 
+  // Ristampa (2026-12-18): the sent, non-coperto lines picked (unsent ones
+  // are ignored: they haven't printed yet)
+  const reprintIds = picked.flatMap((p) =>
+    p.kind === "sent" && !p.row.isCoperto ? p.row.rows.map((i) => i.id) : [],
+  );
+  const reprint = useReprint(orderId, { enabled: false });
+  const reprintSelected = async () => {
+    if (await reprint.reprintItems(reprintIds)) clearSelection();
+  };
+
   const timeFormat = useMemo(
     () =>
       new Intl.DateTimeFormat(undefined, {
@@ -590,7 +601,7 @@ export function TicketLines({
       {hasTarget && (
         <SelectionToolbar
           count={picked.length}
-          busy={busy}
+          busy={busy || reprint.busy}
           onClear={clearSelection}
           onDecrease={() => step(-1)}
           onIncrease={() => step(1)}
@@ -608,6 +619,7 @@ export function TicketLines({
               ? () => onOpenMove(moveIds)
               : undefined
           }
+          onReprint={reprintIds.length > 0 ? () => void reprintSelected() : undefined}
           onRemove={removeSelected}
         />
       )}
