@@ -19,7 +19,7 @@ regole scritte caso per caso.
   a una riga identica se c'è.
 - **Pressione lunga (o "Variazioni") in Rivedi**: cambia **tutta la riga**. Su
   3× Margherita, togliere la mozzarella dà 3× senza mozzarella. Per variarne
-  una sola si usa la pressione lunga dal menù.
+  una sola tra quelle già in ordine: − sulla riga, poi pressione lunga dal menù.
 - Il coperto è una riga come le altre, sempre in cima.
 
 ## Come
