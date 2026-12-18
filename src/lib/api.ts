@@ -13,6 +13,7 @@ import {
 import type { VariationOption } from "@/lib/pos/variation-selection";
 import { compareTableNames } from "@/lib/floor/maps";
 import { linkTables } from "@/lib/floor/links";
+import { deleteTableParked } from "@/lib/parked/api";
 import { getSupabase } from "@/lib/supabase/client";
 import { lockedMinutes, OnlinePaymentLockedError } from "@/lib/qr-ordering/helpers";
 import {
@@ -1520,6 +1521,8 @@ export async function cancelTableOrders(tableId: string): Promise<number> {
       .eq("status", "open");
     if (error) throw new Error(error.message);
   }
+  // first: a table with a parked order cannot be freed
+  await deleteTableParked(tableId);
   await updateTableStatus(tableId, "available");
   return orderIds.length;
 }

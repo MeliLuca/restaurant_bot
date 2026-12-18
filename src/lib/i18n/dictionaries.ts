@@ -10,6 +10,8 @@ import { aiEn, aiIt } from "./ai";
 // The Cassa ticket's reworked parts keep their strings in their own files too
 import { cassaEn, cassaIt } from "./cassa";
 // Ordina dal tavolo (QR), staff side
+// Ordine in pausa
+import { parkedEn, parkedIt } from "./parked";
 import { qrEn, qrIt } from "./qr";
 // Mobile A/B/C UI test (2026-12-11)
 import { uiabEn, uiabIt } from "./uiab";
@@ -1877,6 +1879,7 @@ export const it = {
   cassa: cassaIt,
   uiab: uiabIt,
   qr: qrIt,
+  parked: parkedIt,
 };
 
 type DeepStringRecord = { [key: string]: string | DeepStringRecord };
@@ -3715,6 +3718,7 @@ export const en: typeof it = {
   cassa: cassaEn,
   uiab: uiabEn,
   qr: qrEn,
+  parked: parkedEn,
 };
 
 // Dotted-path key union derived from the Italian shape, for autocomplete and

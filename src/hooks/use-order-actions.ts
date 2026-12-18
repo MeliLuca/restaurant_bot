@@ -17,11 +17,16 @@ import {
   type SentRound,
 } from "@/lib/api";
 import { warnOnSlipFailures } from "@/components/printing/print-warnings";
+import { useParkActions } from "@/hooks/use-park-actions";
+import { parkedSync } from "@/lib/parked/instance";
+import { keyOfParked, type ParkedOrder } from "@/lib/parked/rules";
+import { useParkedOrders, useParkedStore } from "@/stores/parked-store";
 import { formatMoney } from "@/lib/constants";
 import { fetchLinkedOpenBills, type LinkedBill } from "@/lib/floor/links";
 import { useT } from "@/lib/i18n/use-translation";
 import { useAuthStore } from "@/stores/auth-store";
 import {
+  targetKey,
   useDraftCovers,
   useTicketStore,
   type TicketMode,
@@ -49,6 +54,10 @@ interface OrderActions {
    * before it can send — see the guard in sendPendingLines. */
   needsCovers: boolean;
   send: () => Promise<boolean>;
+  /** Pausa: true when parked (the caller then leaves the screen) */
+  pause: () => Promise<boolean>;
+  /** The parked order of the current target, if any */
+  parked: ParkedOrder | null;
   checkout: () => Promise<CheckoutOutcome>;
   /** Open bills on tables linked to this one — asked right before paying, so
    * the UI can warn. Empty for take-aways, unlinked tables, or on error. */
@@ -102,6 +111,26 @@ export function useOrderActions({
   const clearTicket = useTicketStore((s) => s.clearTicket);
 
   const [busy, setBusy] = useState(false);
+  const key = useTicketStore(targetKey);
+  const { rows: parkedRows, loaded: parkedLoaded } = useParkedOrders();
+  const parked = parkedRows.find((r) => keyOfParked(r) === key) ?? null;
+  const { pause: park } = useParkActions();
+
+  async function pause(): Promise<boolean> {
+    setBusy(true);
+    try {
+      return await park();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Before lines go to the kitchen: false if another device took them */
+  async function takeLines(): Promise<boolean> {
+    if (!key || (await parkedSync.take(key))) return true;
+    toast.error(t("parked.notSent"));
+    return false;
+  }
 
   // a take-away may be nameless (named at "Rivedi", or never): its order id
   // is target enough
@@ -118,6 +147,9 @@ export function useOrderActions({
     mode === "table" &&
     hasTarget &&
     openOrderLoaded &&
+    // a parked order already answered it, maybe on another device
+    parkedLoaded &&
+    !parked &&
     !openOrder &&
     covers == null;
   const targetLabel =
@@ -175,8 +207,11 @@ export function useOrderActions({
   async function send(): Promise<boolean> {
     if (!hasTarget) return false;
     setBusy(true);
+    let sent = false;
     try {
+      if (!(await takeLines())) return false;
       const round = await sendPendingLines();
+      sent = true;
       clearLines();
       await onOrderChanged();
       // Only now: until the refetch lands there is no order on screen, and
@@ -191,6 +226,8 @@ export function useOrderActions({
       await printRound(round);
       return true;
     } catch (e) {
+      // still ours and unsent: put the row back so a dead phone keeps it
+      if (!sent && key) void parkedSync.checkpoint([key]).catch(() => {});
       toast.error(e instanceof Error ? e.message : t("pos.couldNotSend"));
       return false;
     } finally {
@@ -206,6 +243,7 @@ export function useOrderActions({
       let orderId = openOrder?.order.id ?? null;
       let round: SentRound | null = null;
       if (lines.length > 0) {
+        if (!(await takeLines())) return { kind: "failed" };
         round = await sendPendingLines();
         orderId = round.orderId;
         clearLines();
@@ -226,9 +264,14 @@ export function useOrderActions({
       dropDraftCovers();
       clearTicket();
       await onOrderChanged();
+      // a parked order keeps the table: no dirty/available question
+      await useParkedStore.getState().refresh();
+      const held = useParkedStore
+        .getState()
+        .rows.some((r) => r.table_id === closedTableId);
 
       let outcome: CheckoutOutcome;
-      if (mode === "table" && tableClosed && closedTableId) {
+      if (mode === "table" && tableClosed && closedTableId && !held) {
         // Whole table is free — the caller asks dirty vs. available.
         outcome = {
           kind: "table-freed",
@@ -332,6 +375,8 @@ export function useOrderActions({
     covers,
     needsCovers,
     send,
+    pause,
+    parked,
     checkout,
     linkedOpenBills,
     amendSentItem,
