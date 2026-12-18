@@ -1536,36 +1536,46 @@ export async function fetchTableOpenOrdersSummary(tableId: string): Promise<Tabl
 
 /**
  * PROVVISORIO — "Elimina ordini del tavolo": every open order on the table
- * (all sub-bills) is cancelled, so it drops out of the night's count
- * (Statistiche serata, Analisi and the Chiusura serata slip all skip
- * cancelled orders). Not a physical delete: the rows stay, recoverable.
+ * (all sub-bills) is physically deleted (irreversible), so it is in no count
+ * of the night (Statistiche serata, Analisi, Chiusura serata slip).
  * Held comande of those orders are discarded and the table is freed.
  */
 export async function cancelTableOrders(tableId: string): Promise<number> {
-  const sb = getSupabase();
   const { orderIds } = await fetchTableOpenOrdersSummary(tableId);
-  for (const id of orderIds) await assertNotPayingOnline(id, "all");
-
-  if (orderIds.length > 0) {
-    const { data: held, error: heldError } = await sb
-      .from("print_jobs")
-      .select("id")
-      .in("order_id", orderIds)
-      .eq("status", "held");
-    if (heldError) throw new Error(heldError.message);
-    if (held.length > 0) await discardHeldJobs(held.map((j) => j.id));
-
-    const { error } = await sb
-      .from("orders")
-      .update({ status: "cancelled", closed_at: new Date().toISOString() })
-      .in("id", orderIds)
-      .eq("status", "open");
-    if (error) throw new Error(error.message);
-  }
+  await cancelOpenOrders(orderIds);
   // first: a table with a parked order cannot be freed
   await deleteTableParked(tableId);
   await updateTableStatus(tableId, "available");
   return orderIds.length;
+}
+
+/** PROVVISORIO — same as cancelTableOrders for one take-away bill: the open
+ * order is deleted and its held comande discarded. */
+export async function cancelTakeawayOrder(orderId: string): Promise<void> {
+  await cancelOpenOrders([orderId]);
+}
+
+async function cancelOpenOrders(orderIds: string[]): Promise<void> {
+  const sb = getSupabase();
+  for (const id of orderIds) await assertNotPayingOnline(id, "all");
+  if (orderIds.length === 0) return;
+
+  const { data: held, error: heldError } = await sb
+    .from("print_jobs")
+    .select("id")
+    .in("order_id", orderIds)
+    .eq("status", "held");
+  if (heldError) throw new Error(heldError.message);
+  if (held.length > 0) await discardHeldJobs(held.map((j) => j.id));
+
+  // Physical delete: items, modifiers and payments go with the order
+  // (on delete cascade), so nothing is left in any count of the night.
+  const { error } = await sb
+    .from("orders")
+    .delete()
+    .in("id", orderIds)
+    .eq("status", "open");
+  if (error) throw new Error(error.message);
 }
 
 /** "Chiusura della serata": print the night by category on the CASSA

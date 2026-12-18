@@ -47,10 +47,14 @@ export function stem(word: string): string {
   return /[aeio]$/.test(word) ? word.slice(0, -1) : word;
 }
 
+// Spellings of the same word, folded to one on both sides of a match: the
+// listino says "TEE PESCA", a waiter types tè / the / thè / tea (2026-12-16).
+const WORD_ALIASES: Record<string, string> = { te: "tee", the: "tee", tea: "tee" };
+
 /** Normalised, stemmed words — the unit both sides of a match are built from. */
 export function tokenize(s: string): string[] {
   const normalized = normalize(s);
-  return normalized ? normalized.split(" ").map(stem) : [];
+  return normalized ? normalized.split(" ").map((w) => stem(WORD_ALIASES[w] ?? w)) : [];
 }
 
 /**

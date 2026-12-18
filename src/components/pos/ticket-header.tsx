@@ -143,7 +143,18 @@ export function TicketHeader({
             ]
           : []),
       ]
-    : [];
+    : isTakeaway && openOrder && onDeleteOrders
+      ? [
+          {
+            key: "delete-orders",
+            label: t("cassa.header.deleteTakeaway"),
+            icon: <Trash2 className="h-4 w-4" />,
+            onSelect: onDeleteOrders,
+            disabled: busy,
+            destructive: true,
+          },
+        ]
+      : [];
 
   // Ristampa comande (2026-12-18): any open bill, table or take-away
   const [reprintOpen, setReprintOpen] = useState(false);
@@ -261,7 +272,7 @@ export function TicketHeader({
         <div className="ml-auto">
           <ActionMenu
             trigger={<MoreHorizontal className="h-5 w-5" />}
-            label={t("cassa.header.tableActions")}
+            label={t(isTable ? "cassa.header.tableActions" : "cassa.header.takeawayActions")}
             items={menuItems}
             side="bottom"
             align="end"

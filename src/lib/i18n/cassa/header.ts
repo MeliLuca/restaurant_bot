@@ -25,13 +25,19 @@ export const it = {
   deleteOrders: "Elimina ordini tavolo",
   deleteTitle: "Eliminare gli ordini del tavolo {name}?",
   deleteBody:
-    "Tutti i conti aperti del tavolo ({count}, totale {total}) vengono annullati e tolti dal conteggio della serata. Il tavolo torna libero.",
+    "Tutti i conti aperti del tavolo ({count}, totale {total}) vengono eliminati definitivamente (non recuperabili) e tolti da ogni conteggio della serata. Il tavolo torna libero.",
   deletePaidWarning:
     "Attenzione: su questi conti sono già stati incassati {amount}, che spariranno dal conteggio.",
   deleteConfirm: "Elimina ordini",
   deleteCancel: "Annulla",
   deleteDone: "Ordini del tavolo {name} eliminati",
   deleteFailed: "Eliminazione non riuscita",
+  deleteTakeaway: "Elimina conto asporto",
+  takeawayActions: "Azioni asporto",
+  deleteTakeawayTitle: "Eliminare il conto d'asporto di {name}?",
+  deleteTakeawayBody:
+    "Il conto aperto (totale {total}) viene eliminato definitivamente (non recuperabile) e tolto da ogni conteggio della serata.",
+  deleteTakeawayDone: "Conto d'asporto di {name} eliminato",
   deleteNothing: "Nessun ordine aperto su questo tavolo",
 };
 
@@ -59,12 +65,18 @@ export const en: typeof it = {
   deleteOrders: "Delete table orders",
   deleteTitle: "Delete the orders of table {name}?",
   deleteBody:
-    "Every open bill on the table ({count}, total {total}) is cancelled and removed from tonight's count. The table becomes free.",
+    "Every open bill on the table ({count}, total {total}) is permanently deleted (cannot be recovered) and removed from every count of the night. The table becomes free.",
   deletePaidWarning:
     "Warning: {amount} was already taken on these bills and will disappear from the count.",
   deleteConfirm: "Delete orders",
   deleteCancel: "Cancel",
   deleteDone: "Orders of table {name} deleted",
   deleteFailed: "Delete failed",
+  deleteTakeaway: "Delete take-away bill",
+  takeawayActions: "Take-away actions",
+  deleteTakeawayTitle: "Delete the take-away bill of {name}?",
+  deleteTakeawayBody:
+    "The open bill (total {total}) is permanently deleted (cannot be recovered) and removed from every count of the night.",
+  deleteTakeawayDone: "Take-away bill of {name} deleted",
   deleteNothing: "No open order on this table",
 };

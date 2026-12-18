@@ -16,6 +16,7 @@ import { CoversPrompt } from "@/components/order/covers-prompt";
 import { MoveBillForm, type MoveDone } from "@/components/order/move-bill-form";
 import {
   cancelTableOrders,
+  cancelTakeawayOrder,
   createDeliveryOrder,
   fetchDeliveryLabels,
   fetchTableOpenOrdersSummary,
@@ -100,6 +101,7 @@ export function TicketPanel({
     mode,
     tableId,
     tableName,
+    takeawayName,
     subtable,
     lines,
     setTable,
@@ -227,17 +229,42 @@ export function TicketPanel({
   // PROVVISORIO — "Elimina ordini tavolo": cancels every open bill of the
   // table (all sub-bills) after a confirmation naming the table and total.
   const [deleteInfo, setDeleteInfo] = useState<
-    (TableOrdersSummary & { tableId: string; tableName: string }) | null
+    | (TableOrdersSummary & {
+        tableId: string | null;
+        name: string;
+        takeaway: boolean;
+      })
+    | null
   >(null);
   async function openDeleteOrders() {
-    if (!tableId) return;
     try {
+      if (mode === "takeaway") {
+        if (!openOrder) {
+          toast.info(t("cassa.header.deleteNothing"));
+          return;
+        }
+        setDeleteInfo({
+          orderIds: [openOrder.order.id],
+          total: openOrder.order.total,
+          paidAmount: openOrder.payments.reduce((s, p) => s + p.amount, 0),
+          tableId: null,
+          name: takeawayName ?? "",
+          takeaway: true,
+        });
+        return;
+      }
+      if (!tableId) return;
       const summary = await fetchTableOpenOrdersSummary(tableId);
       if (summary.orderIds.length === 0) {
         toast.info(t("cassa.header.deleteNothing"));
         return;
       }
-      setDeleteInfo({ ...summary, tableId, tableName: tableName ?? "" });
+      setDeleteInfo({
+        ...summary,
+        tableId,
+        name: tableName ?? "",
+        takeaway: false,
+      });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("cassa.header.deleteFailed"));
     }
@@ -246,8 +273,16 @@ export function TicketPanel({
     if (!deleteInfo) return;
     setPanelBusy(true);
     try {
-      await cancelTableOrders(deleteInfo.tableId);
-      toast.success(t("cassa.header.deleteDone", { name: deleteInfo.tableName }));
+      if (deleteInfo.takeaway) await cancelTakeawayOrder(deleteInfo.orderIds[0]);
+      else if (deleteInfo.tableId) await cancelTableOrders(deleteInfo.tableId);
+      toast.success(
+        t(
+          deleteInfo.takeaway
+            ? "cassa.header.deleteTakeawayDone"
+            : "cassa.header.deleteDone",
+          { name: deleteInfo.name },
+        ),
+      );
       setDeleteInfo(null);
       // cancelled with the bill: unsent dishes must not be stashed and parked
       useTicketStore
@@ -642,13 +677,23 @@ export function TicketPanel({
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {t("cassa.header.deleteTitle", { name: deleteInfo?.tableName ?? "" })}
+              {t(
+                deleteInfo?.takeaway
+                  ? "cassa.header.deleteTakeawayTitle"
+                  : "cassa.header.deleteTitle",
+                { name: deleteInfo?.name ?? "" },
+              )}
             </DialogTitle>
             <DialogDescription>
-              {t("cassa.header.deleteBody", {
-                count: deleteInfo?.orderIds.length ?? 0,
-                total: formatMoney(deleteInfo?.total ?? 0),
-              })}
+              {t(
+                deleteInfo?.takeaway
+                  ? "cassa.header.deleteTakeawayBody"
+                  : "cassa.header.deleteBody",
+                {
+                  count: deleteInfo?.orderIds.length ?? 0,
+                  total: formatMoney(deleteInfo?.total ?? 0),
+                },
+              )}
             </DialogDescription>
           </DialogHeader>
           {hasParked && (

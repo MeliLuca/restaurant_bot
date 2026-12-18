@@ -92,3 +92,14 @@ describe("search ranking (2026-12-11)", () => {
     expect(searchMenu(idx, "carciofi prosciutto").map((i) => i.id).sort()).toEqual(["p1", "p2", "p3"]);
   });
 });
+
+describe("tè spellings (2026-12-16)", () => {
+  const idx = buildMenuIndex(
+    [item("t1", "sec", "TEE PESCA MEDIA"), item("t2", "sec", "TEE LIMONE PICCOLA"), item("x", "sec", "Pollo fritto")],
+    categories,
+  );
+  it.each(["tee", "the", "tea", "tè", "thè", "te"])("'%s' finds the tè", (q) => {
+    expect(searchMenu(idx, `${q} limone`).map((i) => i.id)).toEqual(["t2"]);
+    expect(searchMenu(idx, q).map((i) => i.id).sort()).toEqual(["t1", "t2"]);
+  });
+});
