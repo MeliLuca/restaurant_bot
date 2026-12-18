@@ -25,13 +25,23 @@ const pz = (quantity: number, name: string, ingredients: string[], modifiers: st
 describe("compact slip rows", () => {
   // User correction 2026-12-18: no column — ingredients right after the head,
   // continuation lines with a short indent (modifierIndent, 3 on COMANDA).
-  it("section title once, ingredients right after the head, no padding", () => {
+  it("section title once, ingredients right after the head, blank line between products", () => {
     const { texts } = print([pz(3, "BASE", ["salsiccia", "friarielli"]), pz(2, "* BIANCA *", ["patate"])]);
     expect(texts).toEqual([
       "PIZZE",
       "3  BASE SALSICCIA, FRIARIELLI",
+      "",
       "2  * BIANCA * PATATE",
     ]);
+  });
+
+  it("blank line between every product, also plain ones and across sections, none at the end", () => {
+    const { texts } = print([
+      { quantity: 2, name: "Tagliata", modifiers: [] },
+      { quantity: 1, name: "Patatine", modifiers: [] },
+      pz(1, "BASE", ["funghi"]),
+    ]);
+    expect(texts).toEqual([" 2 TAGLIATA", "", " 1 PATATINE", "", "PIZZE", "1  BASE FUNGHI"]);
   });
 
   it("wraps with a short indent, filling the line, never past the columns", () => {

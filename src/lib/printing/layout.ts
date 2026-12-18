@@ -269,8 +269,14 @@ function layoutItems(
   const GAP = "\u0001";
   const head = (l: (typeof lines)[number]) => `${l.quantity}${GAP}${GAP}${up(l.name)}`;
   const unGap = (t: string) => t.split(GAP).join(" ");
+  // Comande (user request 2026-12-18): one blank line between products, never
+  // after the last one; the conto and the "others" summary keep gapLines.
+  const spaced = !money && !prefix;
   let section: string | undefined;
+  let firstProduct = true;
   for (const line of lines) {
+    if (spaced && !firstProduct) b.blank(Math.max(1, block.gapLines), block.id);
+    firstProduct = false;
     if (line.section !== section && line.section) b.push(line.section, { ...style, bold: true }, block.id);
     section = line.section;
     if (line.section) {
@@ -316,7 +322,7 @@ function layoutItems(
         b.push(`${indent}${modLine}`, modStyle, block.id);
       }
     }
-    b.blank(block.gapLines, block.id);
+    if (!spaced) b.blank(block.gapLines, block.id);
   }
 }
 
