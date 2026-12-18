@@ -217,3 +217,27 @@ describe("ordine in pausa: correzioni", () => {
     expect(unsentKeys(s())).toEqual(["t:B:"]);
   });
 });
+
+describe("coperto stays one row", () => {
+  beforeEach(() => useTicketStore.setState(initial, true));
+  const coperto = { id: "m-cop", name: "Coperto", price: 1.5, is_coperto: true };
+  const s = () => useTicketStore.getState();
+
+  it("+ on the coperto from the menu raises the covers line", () => {
+    s().setCopertoLine(coperto, 4);
+    s().addPiece(coperto);
+    const lines = s().lines;
+    expect(lines).toHaveLength(1);
+    expect(lines[0].quantity).toBe(5);
+    expect(lines[0].coperto).toBe(true);
+  });
+
+  it("+ on the coperto with no covers line yet makes a flagged one", () => {
+    s().addPiece(coperto);
+    s().addPiece(coperto);
+    const lines = s().lines;
+    expect(lines).toHaveLength(1);
+    expect(lines[0].quantity).toBe(2);
+    expect(lines[0].coperto).toBe(true);
+  });
+});

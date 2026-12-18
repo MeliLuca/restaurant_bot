@@ -100,6 +100,19 @@ export function isPlainLineOf(l: TicketLine, menuItemId: string): boolean {
   return isTapMergeable(l, menuItemId, []);
 }
 
+/** The pending covers line: the coperto product with no variation or note */
+function copertoLineOf(
+  lines: TicketLine[],
+  menuItemId: string,
+): TicketLine | undefined {
+  return lines.find(
+    (l) =>
+      l.menuItemId === menuItemId &&
+      l.modifiers.length === 0 &&
+      !l.notes?.length,
+  );
+}
+
 /** The line a "−" next to a dish in the menu takes one from: the newest
  *  plain row of the dish; failing that, the dish's newest row */
 export function lineToDecrement(
@@ -155,7 +168,11 @@ export interface TicketState {
   /** Same for every target whose key starts so: a whole table, a take-away */
   dropTargets: (prefix: string) => void;
   /** Put a parked order's lines back on their target, ahead of local ones */
-  restoreTarget: (key: string, lines: TicketLine[], covers: number | null) => void;
+  restoreTarget: (
+    key: string,
+    lines: TicketLine[],
+    covers: number | null,
+  ) => void;
 
   /** Switch dine-in / take-away; the in-progress ticket is stashed as a draft */
   setMode: (mode: TicketMode) => void;
@@ -179,6 +196,8 @@ export interface TicketState {
   addPiece: (
     item: Pick<MenuItem, "id" | "name" | "price"> & {
       ingredients?: string | null;
+      /** the coperto is the one exception: it stays one row with a count */
+      is_coperto?: boolean;
     },
   ) => void;
   /** Phone review "+": one more piece just like this row, inserted right
@@ -400,7 +419,7 @@ export const useTicketStore = create<TicketState>((set) => ({
             menuItemId: item.id,
             name: item.name,
             ingredients: item.ingredients ?? null,
-          codice: item.codice ?? null,
+            codice: item.codice ?? null,
             unitPrice: item.price,
             quantity: 1,
             modifiers,
@@ -410,20 +429,49 @@ export const useTicketStore = create<TicketState>((set) => ({
     }),
 
   addPiece: (item) =>
-    set((state) => ({
-      lines: [
-        ...state.lines,
-        {
-          lineId: nextLineId(),
-          menuItemId: item.id,
-          name: item.name,
-          ingredients: item.ingredients ?? null,
-          unitPrice: item.price,
-          quantity: 1,
-          modifiers: [],
-        },
-      ],
-    })),
+    set((state) => {
+      if (item.is_coperto) {
+        const existing = copertoLineOf(state.lines, item.id);
+        if (existing) {
+          return {
+            lines: state.lines.map((l) =>
+              l.lineId === existing.lineId
+                ? { ...l, quantity: l.quantity + 1, coperto: true }
+                : l,
+            ),
+          };
+        }
+        return {
+          lines: [
+            {
+              lineId: nextLineId(),
+              menuItemId: item.id,
+              name: item.name,
+              ingredients: null,
+              unitPrice: item.price,
+              quantity: 1,
+              modifiers: [],
+              coperto: true,
+            },
+            ...state.lines,
+          ],
+        };
+      }
+      return {
+        lines: [
+          ...state.lines,
+          {
+            lineId: nextLineId(),
+            menuItemId: item.id,
+            name: item.name,
+            ingredients: item.ingredients ?? null,
+            unitPrice: item.price,
+            quantity: 1,
+            modifiers: [],
+          },
+        ],
+      };
+    }),
 
   repeatLine: (lineId) =>
     set((state) => {
@@ -449,12 +497,7 @@ export const useTicketStore = create<TicketState>((set) => ({
 
   setCopertoLine: (item, quantity) =>
     set((state) => {
-      const existing = state.lines.find(
-        (l) =>
-          l.menuItemId === item.id &&
-          l.modifiers.length === 0 &&
-          !l.notes?.length,
-      );
+      const existing = copertoLineOf(state.lines, item.id);
       if (quantity <= 0) {
         return existing
           ? { lines: state.lines.filter((l) => l.lineId !== existing.lineId) }
