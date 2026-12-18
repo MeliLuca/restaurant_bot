@@ -38,14 +38,12 @@ export interface TicketLine {
   /** Note rapide for the kitchen ("Ben cotta", "Prima"); free, printed under
    * the line. Absent and [] both mean none. */
   notes?: string[];
-  /** Put there by the covers prompt: a table has one, however often it is
-   * answered */
+  /** The cover charge: always the first line */
   coperto?: boolean;
   /** Price manually overridden for this ticket only (never the menu) */
   priceOverridden?: boolean;
   /** "Fuori menù" line (AI prototype): its own name, written to
-   * order_items.custom_name and printed instead of the placeholder item's.
-   * Such a line is never merged with another. */
+   * order_items.custom_name and printed instead of the placeholder item's. */
   customName?: string;
   /** "Su misura" request snapshot (search card or AI dialog), frozen when
    * the line was added; written to order_items.custom_spec for the
@@ -61,50 +59,55 @@ export function lineUnitPrice(line: TicketLine): number {
 let lineSeq = 0;
 const nextLineId = () => `line-${Date.now()}-${++lineSeq}`;
 
-/** Two selections are mergeable when they picked exactly the same variations.
- * The direction is part of the key: added and removed are disjoint by
- * construction, but merging "no mozzarella" into "extra mozzarella" because
- * they name the same ingredient would be a silent, expensive mistake. */
-function sameModifiers(a: SelectedModifier[], b: SelectedModifier[]): boolean {
-  if (a.length !== b.length) return false;
-  const key = (m: SelectedModifier) => `${m.ingredientId}:${m.isRemoval}`;
-  const sortedB = [...b].map(key).sort();
-  return [...a]
-    .map(key)
-    .sort()
-    .every((k, i) => k === sortedB[i]);
+/** Everything that makes a line what it is, whatever order it was chosen in.
+ * Lines with the same key are the same thing ordered more than once. A
+ * modifier's direction is part of it: "no mozzarella" must never join "extra
+ * mozzarella". */
+function contentKey(l: TicketLine): string {
+  return JSON.stringify([
+    l.menuItemId,
+    l.unitPrice,
+    l.modifiers
+      .map((m) =>
+        [m.ingredientId, m.isRemoval, m.priceAdjustment, m.creditPrice ?? 0].join(":"),
+      )
+      .sort(),
+    [...(l.notes ?? [])].sort(),
+    l.customName ?? null,
+    l.customSpec ?? null,
+  ]);
 }
 
-/** The line a plain tap of this dish (with these variations) adds to */
-function isTapMergeable(
-  l: TicketLine,
-  menuItemId: string,
-  modifiers: SelectedModifier[],
-): boolean {
-  return (
-    l.menuItemId === menuItemId &&
-    !l.notes?.length &&
-    !l.customName &&
-    // a su misura line is its own request (counted in the analytics):
-    // tapping the same dish again is a separate dish
-    !l.customSpec &&
-    // a hand-priced line is its own: the next tap is at list price
-    !l.priceOverridden &&
-    sameModifiers(l.modifiers, modifiers)
-  );
+/** The shape every list of pending lines is kept in: the coperto first, and
+ * equal lines joined into the first of them with the quantities summed. */
+function tidy(lines: TicketLine[]): TicketLine[] {
+  const byKey = new Map<string, TicketLine>();
+  for (const l of [
+    ...lines.filter((l) => l.coperto),
+    ...lines.filter((l) => !l.coperto),
+  ]) {
+    const key = contentKey(l);
+    const same = byKey.get(key);
+    byKey.set(key, same ? { ...same, quantity: same.quantity + l.quantity } : l);
+  }
+  return Array.from(byKey.values());
 }
 
-/** The dish's "plain" pending line: where a + on the menu lands. There is
- *  at most one, since every plain tap merges into it. */
-export function isPlainLineOf(l: TicketLine, menuItemId: string): boolean {
-  return isTapMergeable(l, menuItemId, []);
-}
-
-/** What the variation form chose for a piece; null = list price */
+/** What the variation form chose; basePrice null = price left alone */
 export interface PieceChange {
   modifiers: SelectedModifier[];
   notes: string[];
   basePrice: number | null;
+}
+
+function applyChange(l: TicketLine, change: PieceChange): TicketLine {
+  const { modifiers, notes, basePrice } = change;
+  const changed = { ...l, modifiers, notes };
+  return basePrice === null ? changed : withPrice(changed, basePrice);
+}
+
+function withPrice(l: TicketLine, unitPrice: number): TicketLine {
+  return { ...l, unitPrice, priceOverridden: true };
 }
 
 /** The pending covers line: the coperto product with no variation or note */
@@ -120,25 +123,25 @@ function copertoLineOf(
   );
 }
 
-/** The line a "−" next to a dish in the menu takes one from: the newest
- *  plain row of the dish; failing that, the dish's newest row */
+/** The dish as the menu sells it: nothing changed on it */
+function isPlain(l: TicketLine): boolean {
+  return (
+    l.modifiers.length === 0 &&
+    !l.notes?.length &&
+    !l.customName &&
+    !l.customSpec &&
+    !l.priceOverridden
+  );
+}
+
+/** The line a "−" next to a dish in the menu takes one from: its plain row;
+ *  failing that, the dish's newest row */
 export function lineToDecrement(
   lines: TicketLine[],
   menuItemId: string,
 ): TicketLine | undefined {
-  return (
-    lines.filter((l) => isPlainLineOf(l, menuItemId)).at(-1) ??
-    lastLineOf(lines, menuItemId)
-  );
-}
-
-/** The dish's newest row in list order: what a long press on the menu
- *  edits (one row per piece, so the last one added) */
-export function lastLineOf(
-  lines: TicketLine[],
-  menuItemId: string,
-): TicketLine | undefined {
-  return lines.filter((l) => l.menuItemId === menuItemId).at(-1);
+  const ofDish = lines.filter((l) => l.menuItemId === menuItemId);
+  return ofDish.find(isPlain) ?? ofDish.at(-1);
 }
 
 export { calcTotals };
@@ -189,31 +192,17 @@ export interface TicketState {
   setSubtable: (subtable: string | null) => void;
   /** Target a take-away: an existing open order, or a new customer name */
   setTakeaway: (orderId: string | null, name: string) => void;
-  /** A fresh tap never carries notes, so it only merges into a line that
-   * has none — "ben cotta" must not quietly apply to the next pizza too. */
+  /** One more piece of a dish, on the row of the pieces just like it or on a
+   * new one. `change` is what the variation form chose: the piece goes on the
+   * order already varied. */
   addItem: (
     item: Pick<MenuItem, "id" | "name" | "price"> & {
       ingredients?: string | null;
       codice?: string | null;
-    },
-    modifiers?: SelectedModifier[],
-  ) => void;
-  /** Phone "+" and long press: always a new row of one piece, never merged —
-   * so each piece can be varied on its own (spec 2026-12-18-una-riga-per-pezzo).
-   * `change` is what the long-press form chose: the piece goes on the order
-   * already varied. */
-  addPiece: (
-    item: Pick<MenuItem, "id" | "name" | "price"> & {
-      ingredients?: string | null;
-      codice?: string | null;
-      /** the coperto is the one exception: it stays one row with a count */
       is_coperto?: boolean;
     },
     change?: PieceChange,
   ) => void;
-  /** Phone review "+": one more piece just like this row, inserted right
-   * after it; on the coperto it raises the quantity instead */
-  repeatLine: (lineId: string) => void;
   /** The covers prompt's answer, as a ticket line: the pending coperto line
    * becomes `quantity` — added at the top so it reads (and prints) first,
    * removed at 0. Only the plain line is touched, never one carrying notes. */
@@ -221,22 +210,17 @@ export interface TicketState {
     item: Pick<MenuItem, "id" | "name" | "price">,
     quantity: number,
   ) => void;
-  /** Append ready-made lines (AI "Scrivi l'ordine"), each as its own line —
-   * never merged, since the reader already checked them one by one */
+  /** Put ready-made lines on the ticket (su misura, AI "Scrivi l'ordine") */
   addLines: (lines: Omit<TicketLine, "lineId">[]) => void;
   removeItem: (lineId: string) => void;
   /** Quantities below 1 remove the line */
   setQuantity: (lineId: string, quantity: number) => void;
-  /** Override a pending line's BASE price for this ticket only */
-  setLinePrice: (lineId: string, unitPrice: number) => void;
-  /** Replace a pending line's ingredients (add/remove after it's on the
-   * ticket) and its notes; the charged price re-derives from the new
-   * modifier set */
-  setLineModifiers: (
-    lineId: string,
-    modifiers: SelectedModifier[],
-    notes: string[],
-  ) => void;
+  /** Override pending lines' BASE price, by lineId, for this ticket only. All
+   * at once: a row repriced on its own could join a row still to be priced. */
+  setLinePrices: (prices: Record<string, number>) => void;
+  /** Change a whole pending line from the variation form: ingredients, notes
+   * and price in one go. The charged price re-derives from the modifiers. */
+  editLine: (lineId: string, change: PieceChange) => void;
   /** Record how many guests the current target is for, before its order
    * exists. Once it does, orders.covers is the truth and this is dropped. */
   setDraftCovers: (covers: number) => void;
@@ -341,10 +325,10 @@ export const useTicketStore = create<TicketState>((set) => ({
       const local = parked.some((l) => l.coperto)
         ? all.filter((l) => !l.coperto)
         : all;
-      const lines = [
+      const lines = tidy([
         ...parked.map((l) => ({ ...l, lineId: nextLineId() })),
         ...local,
-      ];
+      ]);
       return {
         ...(current
           ? { lines }
@@ -408,112 +392,24 @@ export const useTicketStore = create<TicketState>((set) => ({
       });
     }),
 
-  addItem: (item, modifiers = []) =>
+  addItem: (item, change) =>
     set((state) => {
-      const existing = state.lines.find((l) =>
-        isTapMergeable(l, item.id, modifiers),
-      );
-      if (existing) {
-        return {
-          lines: state.lines.map((l) =>
-            l.lineId === existing.lineId
-              ? { ...l, quantity: l.quantity + 1 }
-              : l,
-          ),
-        };
-      }
-      return {
-        lines: [
-          ...state.lines,
-          {
-            lineId: nextLineId(),
-            menuItemId: item.id,
-            name: item.name,
-            ingredients: item.ingredients ?? null,
-            codice: item.codice ?? null,
-            unitPrice: item.price,
-            quantity: 1,
-            modifiers,
-          },
-        ],
+      const plain: TicketLine = {
+        lineId: nextLineId(),
+        menuItemId: item.id,
+        name: item.name,
+        ingredients: item.ingredients ?? null,
+        codice: item.codice ?? null,
+        unitPrice: item.price,
+        quantity: 1,
+        modifiers: [],
+        ...(item.is_coperto ? { coperto: true } : {}),
       };
-    }),
-
-  addPiece: (item, change) =>
-    set((state) => {
-      const changed =
-        !!change &&
-        (change.modifiers.length > 0 ||
-          change.notes.length > 0 ||
-          change.basePrice !== null);
-      // a coperto with a note of its own is a row of its own, like before
-      if (item.is_coperto && !changed) {
-        const existing = copertoLineOf(state.lines, item.id);
-        if (existing) {
-          return {
-            lines: state.lines.map((l) =>
-              l.lineId === existing.lineId
-                ? { ...l, quantity: l.quantity + 1, coperto: true }
-                : l,
-            ),
-          };
-        }
-        return {
-          lines: [
-            {
-              lineId: nextLineId(),
-              menuItemId: item.id,
-              name: item.name,
-              ingredients: null,
-              unitPrice: item.price,
-              quantity: 1,
-              modifiers: [],
-              coperto: true,
-            },
-            ...state.lines,
-          ],
-        };
-      }
       return {
-        lines: [
+        lines: tidy([
           ...state.lines,
-          {
-            lineId: nextLineId(),
-            menuItemId: item.id,
-            name: item.name,
-            codice: item.codice ?? null,
-            ingredients: item.ingredients ?? null,
-            unitPrice: change?.basePrice ?? item.price,
-            quantity: 1,
-            modifiers: change?.modifiers ?? [],
-            notes: change?.notes ?? [],
-            ...(change && change.basePrice !== null
-              ? { priceOverridden: true }
-              : {}),
-          },
-        ],
-      };
-    }),
-
-  repeatLine: (lineId) =>
-    set((state) => {
-      const at = state.lines.findIndex((l) => l.lineId === lineId);
-      if (at < 0) return {};
-      const line = state.lines[at];
-      if (line.coperto) {
-        return {
-          lines: state.lines.map((l) =>
-            l.lineId === lineId ? { ...l, quantity: l.quantity + 1 } : l,
-          ),
-        };
-      }
-      const copy: TicketLine = { ...line, lineId: nextLineId(), quantity: 1 };
-      return {
-        lines: [
-          ...state.lines.slice(0, at + 1),
-          copy,
-          ...state.lines.slice(at + 1),
-        ],
+          change ? applyChange(plain, change) : plain,
+        ]),
       };
     }),
 
@@ -551,10 +447,10 @@ export const useTicketStore = create<TicketState>((set) => ({
 
   addLines: (lines) =>
     set((state) => ({
-      lines: [
+      lines: tidy([
         ...state.lines,
         ...lines.map((l) => ({ ...l, lineId: nextLineId() })),
-      ],
+      ]),
     })),
 
   removeItem: (lineId) =>
@@ -572,17 +468,21 @@ export const useTicketStore = create<TicketState>((set) => ({
             ),
     })),
 
-  setLinePrice: (lineId, unitPrice) =>
+  setLinePrices: (prices) =>
     set((state) => ({
-      lines: state.lines.map((l) =>
-        l.lineId === lineId ? { ...l, unitPrice, priceOverridden: true } : l,
+      lines: tidy(
+        state.lines.map((l) =>
+          l.lineId in prices ? withPrice(l, prices[l.lineId]) : l,
+        ),
       ),
     })),
 
-  setLineModifiers: (lineId, modifiers, notes) =>
+  editLine: (lineId, change) =>
     set((state) => ({
-      lines: state.lines.map((l) =>
-        l.lineId === lineId ? { ...l, modifiers, notes } : l,
+      lines: tidy(
+        state.lines.map((l) =>
+          l.lineId === lineId ? applyChange(l, change) : l,
+        ),
       ),
     })),
 

@@ -1,5 +1,8 @@
 # Una riga per pezzo: variazioni diverse sullo stesso piatto (telefono)
 
+> **Superato lo stesso giorno** per +, Ripeti e riepilogo: le righe uguali si
+> raggruppano (`2026-12-18-righe-uguali-raggruppate-design.md`).
+
 Data: 2026-12-18 · Stato: approvato 2026-12-18 · Sostituisce il test V1/V2
 (`2026-12-12-variazione-su-pezzi-design.md`)
 

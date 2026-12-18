@@ -92,9 +92,8 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
   });
 
   const lines = useTicketStore((s) => s.lines);
-  const addPiece = useTicketStore((s) => s.addPiece);
-  const setLineModifiers = useTicketStore((s) => s.setLineModifiers);
-  const setLinePrice = useTicketStore((s) => s.setLinePrice);
+  const addItem = useTicketStore((s) => s.addItem);
+  const updateLine = useTicketStore((s) => s.editLine);
   const setDraftCovers = useTicketStore((s) => s.setDraftCovers);
   const setCopertoLine = useTicketStore((s) => s.setCopertoLine);
   const setQuantity = useTicketStore((s) => s.setQuantity);
@@ -198,7 +197,7 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
 
   function handleAdd(item: MenuItemView) {
     const label = labelOf(item);
-    addPiece({ ...item, name: label.title, ingredients: label.ingredients });
+    addItem({ ...item, name: label.title, ingredients: label.ingredients });
   }
 
   /** A tap on a result: add one; from a search, hand the field back empty
@@ -229,7 +228,7 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
 
   function insertNewPiece(item: MenuItemView, change: PieceChange) {
     const label = labelOf(item);
-    addPiece(
+    addItem(
       { ...item, name: label.title, ingredients: label.ingredients },
       change,
     );
@@ -533,10 +532,9 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
           )}
           initialNotes={editLine.notes ?? []}
           onClose={() => setEditLine(null)}
-          onConfirm={(mods, basePrice, notes) => {
-            setLineModifiers(editLine.lineId, mods, notes);
-            if (basePrice !== null) setLinePrice(editLine.lineId, basePrice);
-          }}
+          onConfirm={(modifiers, basePrice, notes) =>
+            updateLine(editLine.lineId, { modifiers, basePrice, notes })
+          }
         />
       )}
 

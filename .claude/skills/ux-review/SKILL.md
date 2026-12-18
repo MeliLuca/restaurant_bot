@@ -13,7 +13,7 @@ Users: waiters standing, in a hurry, phone in one hand (`/m`); cashier at the co
 
 ## Core (both surfaces) — NN/g heuristics, Shneiderman, ISO 9241-110
 - **Status visible.** Every action answers in <0.1 s (feels direct), <1 s keeps flow; >1 s show spinner, >10 s progress + way out. Send/print: show pending / done / failed.
-- **Object first, then action.** User picks *which* thing (that pizza, that line, that table), then the verb. A group ("1202 ×3") is not an actionable object.
+- **Object first, then action.** User picks *which* thing (that pizza, that line, that table), then the verb. An order row is one object, quantity included: an action on "1202 ×3" applies to all 3.
 - **Direct manipulation.** Touch/click the thing itself. Never add a separate control (stepper, checkboxes, arrows) just to choose *which pieces* to act on. Qty −/+ on a row is fine: it is the thing.
 - **Recognition over recall.** State written on the element: variations under the line (−mozzarella, +alici), badges (QR, sent/pending, paused). Nothing to remember between screens.
 - **One word = one meaning, one gesture = one meaning** (consistency, Jakob's law). Same label never names two different actions; system state never silently changes what a gesture does.
@@ -28,7 +28,7 @@ Users: waiters standing, in a hurry, phone in one hand (`/m`); cashier at the co
 ## Mobile (`/m`, phone, PWA/Android shell)
 - **Targets ≥44×44 px** (Apple 44 pt, Material 48 dp; WCAG 2.5.8 floor is 24 px, 2.5.5 is 44). ≥8 px between targets. Small icon → enlarge hit area with padding.
 - **One-handed reach.** Primary/frequent actions in lower–middle screen (bottom bar, bottom sheet). Nothing frequent in top corners. Destructive away from the thumb's resting spot.
-- **Gestures:** tap = primary action; `+` adds, `−` removes; **long press = open the variation form**: on a menu dish it is for ONE new piece (confirm puts it on the order already varied, X adds nothing; never ask to add it with + first), on an order row it edits that row. Never reuse a standard gesture for a custom meaning, never make a gesture the only path: every long-press action also reachable by a visible control. Long press via `src/hooks/use-long-press.ts`, not a copied timer. Give feedback while pressing.
+- **Gestures:** tap = primary action; `+` adds, `−` removes; **long press = open the variation form**: on a menu dish it is for ONE new piece (confirm puts it on the order already varied, X adds nothing; never ask to add it with + first), on an order row it edits that whole row (3× stays 3×). Never reuse a standard gesture for a custom meaning, never make a gesture the only path: every long-press action also reachable by a visible control. Long press via `src/hooks/use-long-press.ts`, not a copied timer. Give feedback while pressing.
 - **No hover** on touch: nothing only discoverable on hover.
 - **Bottom sheets** for contextual choices; full-screen only for multi-step flows. Sheet keeps the main action reachable without scrolling.
 - **Text input last resort**: prefer chips, steppers, recent items. Correct `inputMode` (numeric for qty/price). Keyboard must not cover the field/action.
@@ -45,12 +45,12 @@ Users: waiters standing, in a hurry, phone in one hand (`/m`); cashier at the co
 - **Tables/lists**: sortable where useful, sticky header, empty state that says what to do next.
 
 ## Project patterns (decided with the owner 2026-12-18)
-- **One line per piece while ordering, grouped later.** In order taking each piece is its own line (1202, 1202 −mozzarella, 1202 −pomodoro +alici). Comande and conto group equal lines. A default that re-merges pieces already placed is a bug.
+- **Equal pieces are one row with a quantity** (same dish, variations, notes, price), on phone and cassa; +/− change that quantity. A different variation is its own row. The rule lives only in `src/stores/ticket-store.ts` (`contentKey`, `tidy`): screens never group. "One line per piece" shipped and the owner reversed it the same day.
 - **One step to a varied piece.** Long press on the dish, choose, confirm: the piece is on the order already varied. Requiring an add first and a variation after shipped once and the owner rejected it.
-- **Ripeti duplicates a line** with its variations; never make the user rebuild a variation.
+- **+ on a varied row adds one more just like it**; never make the user rebuild a variation.
 
 ## Anti-patterns already shipped here — do not repeat
 - Same word, two meanings: "+ Aggiungi" ingredient in variation sheet (`pos.addSection`) next to "Aggiungi €12,50" adding the dish to the order (`m.addToOrder`).
 - Long press that sometimes varies existing pieces and sometimes adds a new one (system picks).
-- "How many of the 3?" selector (stepper / checkboxes) to choose pieces to vary: a group treated as an object (branch `feat/variazione-pezzi`, V1/V2).
+- "How many of the 3?" selector (stepper / checkboxes) to choose pieces to vary (branch `feat/variazione-pezzi`, V1/V2).
 - Inline-expanding chips in settings to show their details.

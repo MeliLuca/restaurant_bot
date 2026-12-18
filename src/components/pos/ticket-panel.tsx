@@ -107,8 +107,8 @@ export function TicketPanel({
     setTable,
     setSubtable,
     setTakeaway,
-    setLinePrice,
-    setLineModifiers,
+    setLinePrices,
+    editLine: updateLine,
     setDraftCovers,
     setCopertoLine,
     clearTicket,
@@ -367,10 +367,16 @@ export function TicketPanel({
   // Manual price override, on one line or a multi-selection — pending lines
   // are pure store state; only sent ones hit the DB, one row after another.
   async function applyPriceEdit(target: PriceEditTarget, prices: number[]) {
+    const pendingPrices: Record<string, number> = {};
+    target.lines.forEach((line, n) => {
+      if (line.kind === "pending") pendingPrices[line.id] = prices[n];
+    });
+    setLinePrices(pendingPrices);
     for (let n = 0; n < target.lines.length; n++) {
       const line = target.lines[n];
-      if (line.kind === "pending") setLinePrice(line.id, prices[n]);
-      else await setSentPrice(line.id, prices[n], target.name);
+      if (line.kind === "sent") {
+        await setSentPrice(line.id, prices[n], target.name);
+      }
     }
   }
 
@@ -631,10 +637,9 @@ export function TicketPanel({
         onClose={() => setEditLine(null)}
         onConfirm={(modifiers, basePrice, notes) => {
           if (!editLine) return;
-          setLineModifiers(editLine.lineId, modifiers, notes);
           // null means the base was left alone — don't flag the line as
           // manually priced just because the editor was opened.
-          if (basePrice !== null) setLinePrice(editLine.lineId, basePrice);
+          updateLine(editLine.lineId, { modifiers, basePrice, notes });
         }}
       />
       {openOrder && (

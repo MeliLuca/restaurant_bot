@@ -105,9 +105,8 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
   });
 
   const lines = useTicketStore((s) => s.lines);
-  const addPiece = useTicketStore((s) => s.addPiece);
-  const setLineModifiers = useTicketStore((s) => s.setLineModifiers);
-  const setLinePrice = useTicketStore((s) => s.setLinePrice);
+  const addItem = useTicketStore((s) => s.addItem);
+  const updateLine = useTicketStore((s) => s.editLine);
   const setDraftCovers = useTicketStore((s) => s.setDraftCovers);
   const setCopertoLine = useTicketStore((s) => s.setCopertoLine);
   const setQuantity = useTicketStore((s) => s.setQuantity);
@@ -208,7 +207,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
     // demand, from the line itself — same rule as the desktop till. The menu
     // label rides along so a pizza stays "1202" once it is on the ticket.
     const label = labelOf(item);
-    addPiece({ ...item, name: label.title, ingredients: label.ingredients });
+    addItem({ ...item, name: label.title, ingredients: label.ingredients });
   }
 
   /** "−" next to a dish in the list: one fewer, without opening Rivedi. Takes
@@ -230,7 +229,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
 
   function insertNewPiece(item: MenuItemView, change: PieceChange) {
     const label = labelOf(item);
-    addPiece(
+    addItem(
       { ...item, name: label.title, ingredients: label.ingredients },
       change,
     );
@@ -454,10 +453,9 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
           )}
           initialNotes={editLine.notes ?? []}
           onClose={() => setEditLine(null)}
-          onConfirm={(mods, basePrice, notes) => {
-            setLineModifiers(editLine.lineId, mods, notes);
-            if (basePrice !== null) setLinePrice(editLine.lineId, basePrice);
-          }}
+          onConfirm={(modifiers, basePrice, notes) =>
+            updateLine(editLine.lineId, { modifiers, basePrice, notes })
+          }
         />
       )}
 

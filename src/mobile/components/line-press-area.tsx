@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * A ticket row's body in the phone review: a long press opens that row's
- * variations (one row = one piece, spec 2026-12-18-una-riga-per-pezzo).
+ * variations, for all the pieces on it (spec
+ * 2026-12-18-righe-uguali-raggruppate).
  * Taps pass straight through to whatever the children do; only the click
  * the browser sends after a long press is swallowed, in the capture phase,
  * so a row button underneath does not also toggle. Same fill feedback as a

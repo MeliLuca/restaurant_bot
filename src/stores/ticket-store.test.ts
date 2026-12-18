@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { lastLineOf, lineToDecrement, linesFor, unsentKeys, useTicketStore, type SelectedModifier } from "./ticket-store";
+import { lineToDecrement, linesFor, unsentKeys, useTicketStore, type SelectedModifier } from "./ticket-store";
 import { buildCustomSpec } from "@/lib/custom-dish/spec";
 import { proposal } from "@/lib/custom-dish/proposal-fixture";
 
@@ -18,7 +18,7 @@ describe("ticket merging with su misura lines", () => {
       menuItemId: base.id, name: base.name, unitPrice: base.price, quantity: 1,
       modifiers: [pist], customSpec: buildCustomSpec(proposal(), "variation", "search"),
     }]);
-    useTicketStore.getState().addItem(base, [pist]);
+    useTicketStore.getState().addItem(base, { modifiers: [pist], notes: [], basePrice: null });
     const lines = useTicketStore.getState().lines;
     expect(lines).toHaveLength(2);
     expect(lines.find((l) => l.customSpec)?.quantity).toBe(1);
@@ -33,63 +33,99 @@ describe("ticket merging with su misura lines", () => {
   });
 });
 
-describe("one row per piece", () => {
+describe("equal lines are one line", () => {
   beforeEach(() => useTicketStore.setState(initial, true));
 
-  const diavola = { id: "m-dia", name: "Diavola", price: 8 };
   const margherita = { id: "m-mar", name: "Margherita", price: 6 };
-  const coperto = { id: "m-cop", name: "Coperto", price: 1.5 };
-  const noFunghi: SelectedModifier = {
-    ingredientId: "fun", name: "Funghi", priceAdjustment: 0, isRemoval: true,
+  const diavola = { id: "m-dia", name: "Diavola", price: 8 };
+  const noMozzarella: SelectedModifier = {
+    ingredientId: "moz", name: "Mozzarella", priceAdjustment: 0, isRemoval: true,
+  };
+  const extraMozzarella: SelectedModifier = {
+    ingredientId: "moz", name: "Mozzarella", priceAdjustment: 1, isRemoval: false,
   };
   const s = () => useTicketStore.getState();
+  const quantities = () => s().lines.map((l) => l.quantity);
+  const varied = (modifiers: SelectedModifier[], notes: string[] = [], basePrice: number | null = null) =>
+    ({ modifiers, notes, basePrice });
 
-  it("addPiece never merges", () => {
-    s().addPiece(diavola);
-    s().addPiece(diavola);
-    s().addPiece(diavola);
-    const lines = s().lines;
-    expect(lines).toHaveLength(3);
-    expect(lines.every((l) => l.quantity === 1)).toBe(true);
+  it("a varied piece joins an identical one, in any order of choices", () => {
+    s().addItem(margherita, varied([noMozzarella, pist], ["Prima", "Ben cotta"]));
+    s().addItem(margherita, varied([pist, noMozzarella], ["Ben cotta", "Prima"]));
+    expect(quantities()).toEqual([2]);
   });
 
-  it("repeatLine inserts a copy right after", () => {
-    s().addPiece(margherita);
-    s().addPiece(diavola);
-    const b = s().lines[1];
-    s().setLineModifiers(b.lineId, [noFunghi], ["Prima"]);
-    s().addPiece(margherita);
-    s().repeatLine(b.lineId);
-    const lines = s().lines;
-    expect(lines.map((l) => l.menuItemId)).toEqual(["m-mar", "m-dia", "m-dia", "m-mar"]);
-    expect(lines[2].lineId).not.toBe(b.lineId);
-    expect(lines[2].modifiers).toEqual([noFunghi]);
-    expect(lines[2].notes).toEqual(["Prima"]);
-    expect(lines[2].quantity).toBe(1);
+  it.each([
+    ["a removal", varied([noMozzarella])],
+    ["an addition of the same ingredient", varied([extraMozzarella])],
+    ["a note", varied([], ["Ben cotta"])],
+    ["a hand price", varied([], [], 5)],
+  ])("%s keeps the piece apart from the plain one", (_, change) => {
+    s().addItem(margherita);
+    s().addItem(margherita, change);
+    s().addItem(margherita);
+    expect(quantities()).toEqual([2, 1]);
   });
 
-  it("repeatLine copies one piece of a multi-piece row", () => {
-    s().addLines([{ menuItemId: diavola.id, name: "Diavola", unitPrice: 8, quantity: 3, modifiers: [] }]);
-    s().repeatLine(s().lines[0].lineId);
-    const lines = s().lines;
-    expect(lines.map((l) => l.quantity)).toEqual([3, 1]);
+  it("adding and removing the same ingredient never join", () => {
+    s().addItem(margherita, varied([noMozzarella]));
+    s().addItem(margherita, varied([extraMozzarella]));
+    expect(quantities()).toEqual([1, 1]);
   });
 
-  it("repeatLine on the coperto bumps its quantity", () => {
-    s().setCopertoLine(coperto, 2);
-    s().repeatLine(s().lines[0].lineId);
-    const lines = s().lines;
-    expect(lines).toHaveLength(1);
-    expect(lines[0].quantity).toBe(3);
+  it("editLine changes the whole row", () => {
+    s().addItem(margherita);
+    s().setQuantity(s().lines[0].lineId, 3);
+    s().editLine(s().lines[0].lineId, varied([noMozzarella]));
+    expect(quantities()).toEqual([3]);
+    expect(s().lines[0].modifiers).toEqual([noMozzarella]);
+    expect(s().lines[0].priceOverridden).toBeFalsy();
   });
 
-  it("lastLineOf returns the newest row of the dish", () => {
-    s().addPiece(diavola);
-    s().addPiece(margherita);
-    s().addPiece(diavola);
-    const lines = s().lines;
-    expect(lastLineOf(lines, diavola.id)?.lineId).toBe(lines[2].lineId);
-    expect(lastLineOf(lines, "nope")).toBeUndefined();
+  it("an edit that makes two rows equal joins them", () => {
+    s().addItem(margherita);
+    s().addItem(diavola);
+    s().addItem(margherita, varied([noMozzarella]));
+    s().editLine(s().lines[2].lineId, varied([]));
+    expect(s().lines.map((l) => [l.menuItemId, l.quantity])).toEqual([["m-mar", 2], ["m-dia", 1]]);
+  });
+
+  it("variations and price of one edit land together, on that row only", () => {
+    s().addItem(margherita);
+    s().addItem(margherita);
+    s().addItem(margherita, varied([noMozzarella]));
+    s().editLine(s().lines[1].lineId, varied([], [], 5));
+    expect(s().lines.map((l) => [l.quantity, l.unitPrice])).toEqual([[2, 6], [1, 5]]);
+    expect(s().lines[1].priceOverridden).toBe(true);
+  });
+
+  it("setLinePrices prices every row before joining equal ones", () => {
+    s().addItem(margherita, varied([], [], 8));
+    s().addItem(margherita);
+    const [a, b] = s().lines;
+    s().setLinePrices({ [a.lineId]: 6, [b.lineId]: 4.5 });
+    expect(s().lines.map((l) => [l.quantity, l.unitPrice])).toEqual([[1, 6], [1, 4.5]]);
+    s().setLinePrices({ [a.lineId]: 5, [b.lineId]: 5 });
+    expect(s().lines.map((l) => [l.quantity, l.unitPrice])).toEqual([[2, 5]]);
+  });
+
+  it("the same su misura dish added twice is one row", () => {
+    const line = {
+      menuItemId: base.id, name: base.name, unitPrice: base.price, quantity: 1,
+      modifiers: [pist], customSpec: buildCustomSpec(proposal(), "variation", "search"),
+    };
+    s().addLines([line]);
+    s().addLines([line]);
+    expect(quantities()).toEqual([2]);
+  });
+
+  it("two off-menu dishes on the same placeholder stay apart", () => {
+    const line = { menuItemId: "ph", unitPrice: 9, quantity: 1, modifiers: [] };
+    s().addLines([
+      { ...line, name: "Pizza X", customName: "Pizza X" },
+      { ...line, name: "Pizza Y", customName: "Pizza Y" },
+    ]);
+    expect(quantities()).toEqual([1, 1]);
   });
 });
 
@@ -99,24 +135,18 @@ describe("lineToDecrement", () => {
   const s = () => useTicketStore.getState();
 
   it("a − after a hand-priced piece takes from a plain piece", () => {
-    s().addPiece(diavola);
-    s().addPiece(diavola);
-    s().setLinePrice(s().lines[1].lineId, 6);
+    s().addItem(diavola);
+    s().addItem(diavola, { modifiers: [], notes: ["Prima"], basePrice: null });
+    s().setLinePrices({ [s().lines[1].lineId]: 6 });
     const line = lineToDecrement(s().lines, diavola.id);
     expect(line?.priceOverridden).toBeFalsy();
     expect(line?.lineId).toBe(s().lines[0].lineId);
   });
 
   it("falls back to the most recent line of the dish", () => {
-    s().addPiece(diavola);
-    s().setLineModifiers(s().lines[0].lineId, [], ["Prima"]);
+    s().addItem(diavola);
+    s().editLine(s().lines[0].lineId, { modifiers: [], notes: ["Prima"], basePrice: null });
     expect(lineToDecrement(s().lines, diavola.id)?.notes).toEqual(["Prima"]);
-  });
-
-  it("takes the newest plain piece when there are several", () => {
-    s().addPiece(diavola);
-    s().addPiece(diavola);
-    expect(lineToDecrement(s().lines, diavola.id)?.lineId).toBe(s().lines[1].lineId);
   });
 });
 
@@ -166,14 +196,16 @@ describe("ordine in pausa: stash per target", () => {
     expect(unsentKeys(s())).toEqual(["t:B:"]);
   });
 
-  it("restoreTarget rigenera i lineId e precede le righe locali", () => {
+  it("restoreTarget rigenera i lineId e unisce le righe uguali a quelle locali", () => {
     s().setTable("A", "T1");
     s().addItem(dish);
     const local = s().lines[0];
-    const parked = [{ ...local, lineId: "old", quantity: 3 }];
+    const other = { ...local, menuItemId: "m-y" };
+    // saved by a phone that still kept one row per piece
+    const parked = [other, { ...local, lineId: "old" }, { ...local, lineId: "old2" }];
     s().restoreTarget("t:A:", parked, 3);
-    expect(s().lines.map((l) => l.quantity)).toEqual([3, 1]);
-    expect(s().lines[0].lineId).not.toBe("old");
+    expect(s().lines.map((l) => [l.menuItemId, l.quantity])).toEqual([["m-y", 1], ["m-x", 3]]);
+    expect(s().lines[1].lineId).not.toBe("old");
     expect(s().draftCovers["t:A:"]).toBe(3);
   });
 
@@ -225,7 +257,7 @@ describe("coperto stays one row", () => {
 
   it("+ on the coperto from the menu raises the covers line", () => {
     s().setCopertoLine(coperto, 4);
-    s().addPiece(coperto);
+    s().addItem(coperto);
     const lines = s().lines;
     expect(lines).toHaveLength(1);
     expect(lines[0].quantity).toBe(5);
@@ -233,8 +265,8 @@ describe("coperto stays one row", () => {
   });
 
   it("+ on the coperto with no covers line yet makes a flagged one", () => {
-    s().addPiece(coperto);
-    s().addPiece(coperto);
+    s().addItem(coperto);
+    s().addItem(coperto);
     const lines = s().lines;
     expect(lines).toHaveLength(1);
     expect(lines[0].quantity).toBe(2);
@@ -251,7 +283,7 @@ describe("long press on the menu: one new piece, already varied", () => {
   const s = () => useTicketStore.getState();
 
   it("goes on an empty order in one step", () => {
-    s().addPiece(pizza, { modifiers: [noMozzarella], notes: ["Ben cotta"], basePrice: null });
+    s().addItem(pizza, { modifiers: [noMozzarella], notes: ["Ben cotta"], basePrice: null });
     const lines = s().lines;
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({
@@ -262,16 +294,16 @@ describe("long press on the menu: one new piece, already varied", () => {
   });
 
   it("leaves the pieces already on the order alone", () => {
-    s().addPiece(pizza);
+    s().addItem(pizza);
     const before = s().lines[0];
-    s().addPiece(pizza, { modifiers: [noMozzarella], notes: [], basePrice: null });
+    s().addItem(pizza, { modifiers: [noMozzarella], notes: [], basePrice: null });
     expect(s().lines).toHaveLength(2);
     expect(s().lines[0]).toEqual(before);
     expect(s().lines[1].modifiers).toEqual([noMozzarella]);
   });
 
   it("a hand price marks only the new piece", () => {
-    s().addPiece(pizza, { modifiers: [], notes: [], basePrice: 6 });
+    s().addItem(pizza, { modifiers: [], notes: [], basePrice: 6 });
     expect(s().lines[0]).toMatchObject({ unitPrice: 6, priceOverridden: true });
   });
 });

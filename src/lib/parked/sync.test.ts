@@ -190,7 +190,8 @@ describe("invio dopo scritture in coda", () => {
     const { sync } = fake();
     addOnA();
     await Promise.all([sync.resume(row()), sync.take(KEY)]);
-    expect(t().lines.map((l) => l.quantity)).toEqual([2, 1]);
+    // 2 resumed + 1 local of the same dish: one row
+    expect(t().lines.map((l) => l.quantity)).toEqual([3]);
   });
 
   it("conto chiuso altrove: le righe non restano a dare errore a ogni pagina", async () => {

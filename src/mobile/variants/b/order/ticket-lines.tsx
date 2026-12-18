@@ -45,7 +45,6 @@ export function TicketLinesSheetB({
   const lines = useTicketStore((s) => s.lines);
   const setQuantity = useTicketStore((s) => s.setQuantity);
   const removeItem = useTicketStore((s) => s.removeItem);
-  const repeatLine = useTicketStore((s) => s.repeatLine);
   const [activeId, setActiveId] = useState<string | null>(null);
 
   return (
@@ -158,14 +157,8 @@ export function TicketLinesSheetB({
                   </span>
                   <button
                     type="button"
-                    aria-label={
-                      l.coperto
-                        ? t("pos.increase", { name: l.name })
-                        : `${t("uiab.var.repeat")} ${l.name}`
-                    }
-                    // one row = one piece: "+" adds another piece just like
-                    // this row, right below it; the coperto keeps a count
-                    onClick={() => repeatLine(l.lineId)}
+                    aria-label={t("pos.increase", { name: l.name })}
+                    onClick={() => setQuantity(l.lineId, l.quantity + 1)}
                     className="flex h-11 w-11 items-center justify-center rounded-lg border bg-card"
                   >
                     <Plus className="h-4 w-4" />
