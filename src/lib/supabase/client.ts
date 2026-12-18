@@ -25,6 +25,12 @@ function fetchWithTimeout(
   // /api/ai/health reporting a module switch flipped long ago).
   init = { ...init, cache: "no-store" };
 
+  // saving an order as the page goes away: without this the browser cancels
+  // the request and the unsent dishes are lost
+  if (String(input instanceof Request ? input.url : input).includes("/rpc/park_order")) {
+    init.keepalive = true;
+  }
+
   // a caller-supplied signal still wins; this only adds a ceiling
   if (init.signal) return fetch(input, init);
 
