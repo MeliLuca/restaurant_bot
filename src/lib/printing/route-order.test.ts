@@ -293,3 +293,84 @@ describe("compact slip lines (2026-12-18)", () => {
     });
   });
 });
+
+describe("slip grouping and order (2026-12-18)", () => {
+  const recipe = (...names: string[]) => names.map((n) => ({ id: n, name: n }));
+  const it_ = (name: string, over: Partial<RoutableItem> = {}): RoutableItem => ({
+    quantity: 1, unit_price: 10, notes: null, modifiers: [], name, target_printer_id: "k", ...over,
+  });
+  const pizza = (name: string, rec: string[], over: Partial<RoutableItem> = {}) =>
+    it_(name, { dishName: name, category: "Pizze", recipe: recipe(...rec), ...over });
+  const slip = (items: RoutableItem[], printers = [printer("k", "CUCINA")]) =>
+    buildProductionPayloads(items, printers, [], company, meta).find((p) => p.printer.id === "k")!.ticket as ProductionTicket;
+  const rows = (t: ProductionTicket) => t.lines.map((l) => [l.quantity, l.name, ...(l.modifiers.length ? [l.modifiers] : [])]);
+
+  it("same dish, same variations → one row, quantities summed", () => {
+    expect(rows(slip([it_("Tagliata"), it_("Tagliata", { quantity: 2 }), it_("Tagliata")]))).toEqual([[4, "Tagliata"]]);
+  });
+
+  it("different note stays apart, after the plain one", () => {
+    expect(rows(slip([it_("Tagliata", { notes: "no rucola" }), it_("Tagliata")]))).toEqual([
+      [1, "Tagliata"],
+      [1, "Tagliata", ["no rucola"]],
+    ]);
+  });
+
+  it("plain first, then varied", () => {
+    const extra = { name: "Bacon", price_adjustment: 1, is_removal: false };
+    expect(rows(slip([it_("Burger", { modifiers: [extra] }), it_("Tagliata")])).map((r) => r[1])).toEqual(["Tagliata", "Burger"]);
+  });
+
+  it("pizza grouped by result", () => {
+    const t = slip([
+      pizza("Base, salsiccia", ["pomodoro", "mozzarella", "salsiccia"]),
+      pizza("Margherita", ["pomodoro", "mozzarella"], {
+        modifiers: [{ ingredient_id: "salsiccia", name: "salsiccia", price_adjustment: 1, is_removal: false }],
+      }),
+    ]);
+    expect(t.lines).toEqual([{ quantity: 2, name: "BASE", ingredients: ["salsiccia"], modifiers: [], section: "PIZZE" }]);
+  });
+
+  it("pizza head order within plain/varied", () => {
+    const t = slip([
+      pizza("Rossa, acciughe", ["pomodoro", "acciughe"]),
+      pizza("Base, funghi", ["pomodoro", "mozzarella", "funghi"]),
+      pizza("Bianca, patate", ["mozzarella", "patate"]),
+    ]);
+    expect(t.lines.map((l) => l.name)).toEqual(["BASE", "* BIANCA *", "* ROSSA *"]);
+  });
+
+  it("varied pizza after plain ones, whatever the head", () => {
+    const t = slip([
+      pizza("Base, funghi", ["pomodoro", "mozzarella", "funghi"], { notes: "ben cotta" }),
+      pizza("Bianca, patate", ["mozzarella", "patate"]),
+    ]);
+    expect(t.lines.map((l) => l.name)).toEqual(["* BIANCA *", "BASE"]);
+  });
+
+  it("sections after plain dishes, PIZZE before BRUSCHETTE before INSALATE", () => {
+    const t = slip([
+      it_("Insalatona base", { dishName: "Insalatona base", category: "Piatti Freddi", recipe: recipe("misticanza") }),
+      it_("Base, rucola", { dishName: "Base, rucola", category: "Bruschette", recipe: recipe("pomodoro", "mozzarella", "rucola") }),
+      pizza("Base, funghi", ["pomodoro", "mozzarella", "funghi"]),
+      it_("Tagliata"),
+    ]);
+    expect(t.lines.map((l) => l.section ?? "-")).toEqual(["-", "PIZZE", "BRUSCHETTE", "INSALATE"]);
+  });
+
+  it("fraction stays apart", () => {
+    const t = slip([
+      pizza("Base, funghi", ["pomodoro", "mozzarella", "funghi"], { fractionOf: 2 }),
+      pizza("Base, funghi", ["pomodoro", "mozzarella", "funghi"]),
+    ]);
+    expect(t.lines.map((l) => l.name)).toEqual(["BASE (1/2)", "BASE"]);
+  });
+
+  it("others grouped, names only", () => {
+    const t = slip(
+      [it_("Tagliata"), it_("Patatine", { target_printer_id: "f" }), it_("Patatine", { target_printer_id: "f" })],
+      [printer("k", "CUCINA"), printer("f", "CUCINA")],
+    );
+    expect(t.others?.[0].lines).toEqual([{ quantity: 2, name: "Patatine", modifiers: [] }]);
+  });
+});

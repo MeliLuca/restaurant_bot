@@ -313,6 +313,51 @@ export function cassaLines(items: RoutableItem[], printers: Printer[] = []): Tic
  * only ever appear on the receipt. A CASSA-typed target still gets a slip
  * (admin chose to route there) rendered with its COMANDA template.
  */
+// Slip order (user request 2026-12-18): dishes without a section first, then
+// PIZZE, BRUSCHETTE, INSALATE; inside each, plain before varied, then by head.
+const SECTION_RANK: Record<string, number> = { PIZZE: 1, BRUSCHETTE: 2, INSALATE: 3 };
+const HEAD_RANK: Record<string, number> = { BASE: 0, INSALATA: 0, "* BIANCA *": 1, "* ROSSA *": 2 };
+const headRank = (name: string) => HEAD_RANK[name.replace(/ \(1\/\d+\)$/, "")] ?? 3;
+
+/**
+ * A production slip's lines (user request 2026-12-18): same printed row →
+ * one row with the quantities summed (a pizza varied into another one's
+ * recipe joins it); plain dishes before varied ones. `plain` skips the
+ * compact layout (the "others" summary: names only).
+ */
+export function slipLines(
+  items: RoutableItem[],
+  opts: { plain?: boolean } = {},
+): ProductionTicket["lines"] {
+  const rows: Array<{ line: ProductionTicket["lines"][number]; varied: boolean; key: string; at: number }> = [];
+  for (const i of items) {
+    const compact = opts.plain ? null : compactLine(i);
+    const line: ProductionTicket["lines"][number] = compact
+      ? { quantity: i.quantity, ...compact }
+      : { quantity: i.quantity, name: i.name, modifiers: itemModifiers(i, modifierLabel) };
+    const varied = i.modifiers.length > 0 || parseModifiers(i.notes).length > 0;
+    const key = [line.section ?? "", line.name, (line.ingredients ?? []).join("\u0001"), line.modifiers.join("\u0001")].join("\u0002");
+    const same = rows.find((r) => r.key === key);
+    if (same) {
+      same.line.quantity += i.quantity;
+      same.varied &&= varied;
+    } else rows.push({ line, varied, key, at: rows.length });
+  }
+  const rank = (r: (typeof rows)[number]) => [
+    r.line.section ? SECTION_RANK[r.line.section] : 0,
+    r.varied ? 1 : 0,
+    r.line.section ? headRank(r.line.name) : 0,
+    r.at,
+  ];
+  return rows
+    .sort((a, b) => {
+      const x = rank(a), y = rank(b);
+      for (let k = 0; k < x.length; k++) if (x[k] !== y[k]) return x[k] - y[k];
+      return 0;
+    })
+    .map((r) => r.line);
+}
+
 export function buildProductionPayloads(
   items: RoutableItem[],
   printers: Printer[],
@@ -335,18 +380,12 @@ export function buildProductionPayloads(
 
   // Food = CUCINA-type stations (pizzeria included); the bar is not food.
   const isFood = (p: Printer) => p.printer_type === "CUCINA";
-  const plainLine = (i: RoutableItem) => ({
-    quantity: i.quantity,
-    name: i.name,
-    modifiers: itemModifiers(i, modifierLabel),
-  });
-
   return Array.from(groups, ([printerId, group]) => {
     const printer = active.get(printerId)!;
     const others = isFood(printer)
       ? Array.from(groups)
           .filter(([id]) => id !== printerId && isFood(active.get(id)!))
-          .map(([id, g]) => ({ station: active.get(id)!.name, lines: g.map(plainLine) }))
+          .map(([id, g]) => ({ station: active.get(id)!.name, lines: slipLines(g, { plain: true }) }))
       : [];
     const ticket: ProductionTicket = {
       kind: printer.printer_type === "BAR" ? "BAR" : "CUCINA",
@@ -356,15 +395,7 @@ export function buildProductionPayloads(
       // production slips show the variation, not its price — the kitchen only
       // needs WHAT to make. modifierLabel signs paid additions/removals
       // (+ Bufala / - Acciughe); the renderer uppercases + asterisks them.
-      lines: group.map((i) => {
-        const pizza = pizzaLine(i);
-        if (pizza) return { quantity: i.quantity, ...pizza };
-        return {
-          quantity: i.quantity,
-          name: i.name,
-          modifiers: itemModifiers(i, modifierLabel),
-        };
-      }),
+      lines: slipLines(group),
       ...(others.length ? { others } : {}),
     };
     return { printer, ticket, template: resolveTemplate(printer, "COMANDA", templates) };
