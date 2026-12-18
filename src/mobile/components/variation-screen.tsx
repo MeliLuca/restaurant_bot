@@ -1,6 +1,5 @@
 "use client";
 
-import { ConversionPreview, PiecePicker } from "@/mobile/variants/shared/piece-picker";
 import { useRef, useState } from "react";
 import { Minus, Plus, Search, X } from "lucide-react";
 import { formatMoney } from "@/lib/constants";
@@ -44,8 +43,8 @@ const MAX_SUGGESTIONS = 8;
  * Two sections — take OFF the dish's own ingredients (always free), put ON
  * anything from the pantry (found by typing, charged on the diminishing
  * scale) — then the note rapide and a free-text custom note, offered on
- * every dish. In "add" mode (long press on a menu row) it also asks how many
- * and confirms with "Aggiungi" instead of "Salva". All the
+ * every dish. It edits one row (one piece) and confirms with "Salva"; it
+ * never adds pieces, only "+" does. All the
  * selection rules and pricing come from @/lib/pos/variation-selection, the same
  * module the desktop dialog uses — only the chrome differs.
  */
@@ -59,8 +58,6 @@ export function VariationScreen({
   initialModifiers = [],
   quickNotes = [],
   initialNotes = [],
-  mode = "edit",
-  available = 0,
   onClose,
   onConfirm,
 }: {
@@ -76,18 +73,11 @@ export function VariationScreen({
   /** Note rapide on offer, in display order */
   quickNotes?: string[];
   initialNotes?: string[];
-  /** "add": a new line from a long press — quantity stepper, "Aggiungi" */
-  mode?: "edit" | "add";
-  /** "add" only: plain pieces of this dish already pending. Above 0 the
-   *  variation converts 1…available of them instead of adding new ones */
-  available?: number;
   onClose: () => void;
   onConfirm: (
     modifiers: SelectedModifier[],
     basePrice: number | null,
     notes: string[],
-    /** Always 1 in "edit" mode */
-    quantity: number,
   ) => void;
 }) {
   const t = useT();
@@ -100,10 +90,6 @@ export function VariationScreen({
   );
   const [customNote, setCustomNote] = useState(
     () => splitLineNotes(initialNotes, quickNotes).custom,
-  );
-  const converting = mode === "add" && available > 0;
-  const [quantity, setQuantity] = useState(() =>
-    converting ? available : 1,
   );
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -328,40 +314,6 @@ export function VariationScreen({
           </p>
         </section>
 
-        {converting && (
-          <PiecePicker
-            total={available}
-            value={quantity}
-            onChange={setQuantity}
-          />
-        )}
-        {mode === "add" && !converting && (
-          <section className="flex items-center justify-between gap-3">
-            <span className="font-semibold">{t("m.quantity")}</span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                aria-label="−"
-                disabled={quantity <= 1}
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="flex h-12 w-12 items-center justify-center rounded-xl border disabled:opacity-40"
-              >
-                <Minus className="h-5 w-5" />
-              </button>
-              <span className="w-10 text-center text-lg font-semibold tabular-nums">
-                {quantity}
-              </span>
-              <button
-                type="button"
-                aria-label="+"
-                onClick={() => setQuantity((q) => q + 1)}
-                className="flex h-12 w-12 items-center justify-center rounded-xl border"
-              >
-                <Plus className="h-5 w-5" />
-              </button>
-            </div>
-          </section>
-        )}
       </div>
 
       <footer className="shrink-0 border-t bg-card p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
@@ -415,25 +367,10 @@ export function VariationScreen({
           <div className="flex justify-between text-base font-semibold">
             <span>{t("pos.total")}</span>
             <span className="tabular-nums">
-              {mode === "add" && quantity > 1 && (
-                <span className="mr-1.5 text-xs font-normal text-muted-foreground">
-                  {quantity} × {formatMoney(total)}
-                </span>
-              )}
-              {formatMoney((Math.round(total * 100) * quantity) / 100)}
+              {formatMoney(total)}
             </span>
           </div>
         </div>
-        {converting && (
-          <div className="mb-2">
-            <ConversionPreview
-              count={quantity}
-              total={available}
-              modifiers={selected}
-              notes={joinLineNotes(notes, customNote)}
-            />
-          </div>
-        )}
         <button
           type="button"
           disabled={canEditPrice && !priceValid}
@@ -442,19 +379,12 @@ export function VariationScreen({
               selected,
               priceChanged ? effectiveBase : null,
               joinLineNotes(notes, customNote),
-              mode === "add" ? quantity : 1,
             );
             onClose();
           }}
           className="flex min-h-14 w-full items-center justify-center rounded-xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50"
         >
-          {converting
-            ? t("uiab.var.applyTo", { count: quantity })
-            : mode === "add"
-            ? quantity > 1
-              ? t("m.addToOrderCount", { count: quantity })
-              : t("m.addToOrder")
-            : t("common.save")}
+          {t("common.save")}
         </button>
       </footer>
     </div>

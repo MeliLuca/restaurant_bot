@@ -100,37 +100,26 @@ export function isPlainLineOf(l: TicketLine, menuItemId: string): boolean {
   return isTapMergeable(l, menuItemId, []);
 }
 
-/** How many plain pieces of a dish are waiting to be sent (0 when none):
- *  the N a long press can vary instead of adding new pieces */
-export function plainPendingCount(
-  lines: TicketLine[],
-  menuItemId: string,
-): number {
-  return lines.find((l) => isPlainLineOf(l, menuItemId))?.quantity ?? 0;
-}
-
-/** The line a "−" next to a dish in the menu takes one from: the plain line
- *  a tap would have added to; failing that, the dish's most recent line */
+/** The line a "−" next to a dish in the menu takes one from: the newest
+ *  plain row of the dish; failing that, the dish's newest row */
 export function lineToDecrement(
   lines: TicketLine[],
   menuItemId: string,
 ): TicketLine | undefined {
   return (
-    lines.find((l) => isPlainLineOf(l, menuItemId)) ??
-    lines.filter((l) => l.menuItemId === menuItemId).at(-1)
+    lines.filter((l) => isPlainLineOf(l, menuItemId)).at(-1) ??
+    lastLineOf(lines, menuItemId)
   );
 }
 
-/** What a long press on a dish asks for: the variation, the note rapide
- *  and a hand price (null = list price) */
-export interface VariationChange {
-  modifiers: SelectedModifier[];
-  notes: string[];
-  basePrice: number | null;
+/** The dish's newest row in list order: what a long press on the menu
+ *  edits (one row per piece, so the last one added) */
+export function lastLineOf(
+  lines: TicketLine[],
+  menuItemId: string,
+): TicketLine | undefined {
+  return lines.filter((l) => l.menuItemId === menuItemId).at(-1);
 }
-
-const notesKey = (notes: string[] | undefined) =>
-  [...(notes ?? [])].sort().join("\u0000");
 
 export { calcTotals };
 export type { TicketTotals } from "@/lib/money";
@@ -185,19 +174,16 @@ export interface TicketState {
     },
     modifiers?: SelectedModifier[],
   ) => void;
-  /** Long press → variation → confirm. With plain pieces of the dish on the
-   * ticket, `count` of them (at most all) BECOME the varied pieces instead of
-   * new ones being added; without, `count` new pieces are added. Pieces join
-   * an identical pending line when there is one. Nothing changed: with plain
-   * pieces nothing happens, without it is `count` plain taps. */
-  composeVariation: (
+  /** Phone "+": always a new row of one piece, never merged — so each piece
+   * can be varied on its own (spec 2026-12-18-una-riga-per-pezzo) */
+  addPiece: (
     item: Pick<MenuItem, "id" | "name" | "price"> & {
       ingredients?: string | null;
-      codice?: string | null;
     },
-    count: number,
-    change: VariationChange,
   ) => void;
+  /** Phone review "+": one more piece just like this row, inserted right
+   * after it; on the coperto it raises the quantity instead */
+  repeatLine: (lineId: string) => void;
   /** The covers prompt's answer, as a ticket line: the pending coperto line
    * becomes `quantity` — added at the top so it reads (and prints) first,
    * removed at 0. Only the plain line is touched, never one carrying notes. */
@@ -423,80 +409,42 @@ export const useTicketStore = create<TicketState>((set) => ({
       };
     }),
 
-  composeVariation: (item, count, change) =>
-    set((state) => {
-      const plainIdx = state.lines.findIndex((l) => isPlainLineOf(l, item.id));
-      const plain = plainIdx >= 0 ? state.lines[plainIdx] : null;
-      const { modifiers, notes, basePrice } = change;
-      const unchanged =
-        modifiers.length === 0 && notes.length === 0 && basePrice === null;
-      if (unchanged) {
-        if (plain) return {};
-        return {
-          lines: [
-            ...state.lines,
-            {
-              lineId: nextLineId(),
-              menuItemId: item.id,
-              name: item.name,
-              ingredients: item.ingredients ?? null,
-              codice: item.codice ?? null,
-              unitPrice: item.price,
-              quantity: count,
-              modifiers: [],
-            },
-          ],
-        };
-      }
-      const taken = plain ? Math.min(count, plain.quantity) : 0;
-      const pieces = plain ? taken : count;
-      if (pieces <= 0) return {};
-      const overridden = basePrice !== null;
-      const target = state.lines.find(
-        (l) =>
-          l.menuItemId === item.id &&
-          !isPlainLineOf(l, item.id) &&
-          !l.customName &&
-          !l.customSpec &&
-          sameModifiers(l.modifiers, modifiers) &&
-          notesKey(l.notes) === notesKey(notes) &&
-          !!l.priceOverridden === overridden &&
-          (!overridden || l.unitPrice === basePrice),
-      );
-      let lines = state.lines;
-      if (target) {
-        lines = lines.map((l) =>
-          l.lineId === target.lineId
-            ? { ...l, quantity: l.quantity + pieces }
-            : l,
-        );
-      } else {
-        const varied: TicketLine = {
+  addPiece: (item) =>
+    set((state) => ({
+      lines: [
+        ...state.lines,
+        {
           lineId: nextLineId(),
           menuItemId: item.id,
           name: item.name,
           ingredients: item.ingredients ?? null,
-          codice: item.codice ?? null,
-          unitPrice: basePrice ?? item.price,
-          quantity: pieces,
-          modifiers,
-          notes,
-          ...(overridden ? { priceOverridden: true } : {}),
+          unitPrice: item.price,
+          quantity: 1,
+          modifiers: [],
+        },
+      ],
+    })),
+
+  repeatLine: (lineId) =>
+    set((state) => {
+      const at = state.lines.findIndex((l) => l.lineId === lineId);
+      if (at < 0) return {};
+      const line = state.lines[at];
+      if (line.coperto) {
+        return {
+          lines: state.lines.map((l) =>
+            l.lineId === lineId ? { ...l, quantity: l.quantity + 1 } : l,
+          ),
         };
-        // next to the plain pieces it came from, so the two read together
-        const at = plain ? plainIdx + 1 : lines.length;
-        lines = [...lines.slice(0, at), varied, ...lines.slice(at)];
       }
-      if (plain) {
-        lines = lines.flatMap((l) =>
-          l.lineId !== plain.lineId
-            ? [l]
-            : l.quantity - taken > 0
-              ? [{ ...l, quantity: l.quantity - taken }]
-              : [],
-        );
-      }
-      return { lines };
+      const copy: TicketLine = { ...line, lineId: nextLineId(), quantity: 1 };
+      return {
+        lines: [
+          ...state.lines.slice(0, at + 1),
+          copy,
+          ...state.lines.slice(at + 1),
+        ],
+      };
     }),
 
   setCopertoLine: (item, quantity) =>

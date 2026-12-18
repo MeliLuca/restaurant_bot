@@ -1,7 +1,7 @@
 "use client";
 
 import { ParkedCards } from "@/components/parked/parked-cards";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { notesForCategory } from "@/lib/pos/variation-selection";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -26,10 +26,9 @@ import { usePermission } from "@/stores/auth-store";
 import {
   lineUnitPrice,
   useTicketStore,
-  type SelectedModifier,
   type TicketLine,
   lineToDecrement,
-  plainPendingCount,
+  lastLineOf,
 } from "@/stores/ticket-store";
 import { mRoutes } from "@/mobile/lib/routes";
 import { useKeyboardInset } from "@/mobile/hooks/use-keyboard-inset";
@@ -106,20 +105,16 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
   });
 
   const lines = useTicketStore((s) => s.lines);
-  const addItem = useTicketStore((s) => s.addItem);
+  const addPiece = useTicketStore((s) => s.addPiece);
   const setLineModifiers = useTicketStore((s) => s.setLineModifiers);
   const setLinePrice = useTicketStore((s) => s.setLinePrice);
   const setDraftCovers = useTicketStore((s) => s.setDraftCovers);
   const setCopertoLine = useTicketStore((s) => s.setCopertoLine);
-  const composeVariation = useTicketStore((s) => s.composeVariation);
   const setQuantity = useTicketStore((s) => s.setQuantity);
 
   const [ticketOpen, setTicketOpen] = useState(false);
   const [editLine, setEditLine] = useState<TicketLine | null>(null);
   // long press on a dish: the editor opens before the line exists
-  const [composeItem, setComposeItem] = useState<MenuItemView | null>(null);
-  // when the long-press sheet opened: a conversion is timed from here
-  const composeOpenedAt = useRef(0);
   const [coversOpen, setCoversOpen] = useState(false);
 
   const {
@@ -211,7 +206,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
     // demand, from the line itself — same rule as the desktop till. The menu
     // label rides along so a pizza stays "1202" once it is on the ticket.
     const label = labelOf(item);
-    addItem({ ...item, name: label.title, ingredients: label.ingredients });
+    addPiece({ ...item, name: label.title, ingredients: label.ingredients });
   }
 
   /** "−" next to a dish in the list: one fewer, without opening Rivedi. Takes
@@ -219,41 +214,20 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
    * most recent line of that dish (one with variations or a note). */
   function handleRemove(item: MenuItemView) {
     const line = lineToDecrement(lines, item.id);
-    if (line) uiTest.checkQuickFix(item.id);
     uiTest.mark("listRemove");
     if (line) setQuantity(line.lineId, line.quantity - 1);
   }
 
-  /** Long press → editor → "Aggiungi". Anything changed makes its own line,
-   * never merged into a plain one; nothing changed is just N plain taps. */
-  function handleCompose(
-    item: MenuItemView,
-    modifiers: SelectedModifier[],
-    basePrice: number | null,
-    notes: string[],
-    quantity: number,
-  ) {
-    const available = plainPendingCount(lines, item.id);
-    if (modifiers.length === 0 && notes.length === 0 && basePrice === null) {
-      // nothing changed: N plain taps, or nothing when the dish is on the
-      // order already (the sheet offered its pending pieces, not new ones)
-      if (available === 0) for (let i = 0; i < quantity; i++) handleAdd(item);
+  /** Long press on a menu row: the variations of the dish's newest piece.
+   *  Never adds — "+" is the only way a piece gets on the order. */
+  function openVariationsFor(item: MenuItemView) {
+    const line = lastLineOf(lines, item.id);
+    if (!line) {
+      toast(t("uiab.var.addFirst"), { duration: 2000 });
       return;
     }
-    const label = labelOf(item);
-    composeVariation(
-      { ...item, name: label.title, ingredients: label.ingredients ?? null },
-      quantity,
-      { modifiers, notes, basePrice },
-    );
-    if (available > 0) {
-      uiTest.conversion(
-        item.id,
-        Date.now() - composeOpenedAt.current,
-        Math.min(quantity, available),
-        available,
-      );
-    }
+    uiTest.mark("variation");
+    setEditLine(line);
   }
 
   async function handlePause() {
@@ -367,11 +341,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
               variant="rows"
               onAdd={handleAdd}
               onRemove={handleRemove}
-              onLongPress={(item) => {
-                uiTest.mark("variation");
-                composeOpenedAt.current = Date.now();
-                setComposeItem(item);
-              }}
+              onLongPress={openVariationsFor}
               scrollToCategoryId={scrollToCategoryId}
               onScrolledToCategory={onScrolledToCategory}
             />
@@ -425,7 +395,6 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
         <TicketLinesSheet
           onClose={() => setTicketOpen(false)}
           onEditModifiers={(l) => {
-            uiTest.checkQuickFix(l.menuItemId);
             uiTest.mark("variation");
             setEditLine(l);
           }}
@@ -483,28 +452,6 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
             setLineModifiers(editLine.lineId, mods, notes);
             if (basePrice !== null) setLinePrice(editLine.lineId, basePrice);
           }}
-        />
-      )}
-
-      {composeItem && (
-        <VariationScreen
-          mode="add"
-          available={plainPendingCount(lines, composeItem.id)}
-          itemName={labelOf(composeItem).title}
-          basePrice={composeItem.price}
-          dishIngredients={variations.byItem[composeItem.id] ?? []}
-          pantry={variations.pantry}
-          variationsAllowed={hasVariations(composeItem.id)}
-          canEditPrice={canOverridePrice}
-          quickNotes={notesForCategory(
-            variations.quickNotes,
-            variations.noteCategories,
-            composeItem.category_id,
-          )}
-          onClose={() => setComposeItem(null)}
-          onConfirm={(mods, basePrice, notes, quantity) =>
-            handleCompose(composeItem, mods, basePrice, notes, quantity)
-          }
         />
       )}
     </>

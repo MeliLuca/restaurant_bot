@@ -1,6 +1,5 @@
 "use client";
 
-import { ConversionPreview, PiecePicker } from "@/mobile/variants/shared/piece-picker";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, Minus, Plus, Search, X } from "lucide-react";
 import { formatMoney } from "@/lib/constants";
@@ -52,18 +51,11 @@ export type VariationSheetProps = {
   /** Note rapide on offer, in display order */
   quickNotes?: string[];
   initialNotes?: string[];
-  /** "add": a new line from a long press — quantity stepper, "Aggiungi" */
-  mode?: "edit" | "add";
-  /** "add" only: plain pieces of this dish already pending. Above 0 the
-   *  variation converts 1…available of them instead of adding new ones */
-  available?: number;
   onClose: () => void;
   onConfirm: (
     modifiers: SelectedModifier[],
     basePrice: number | null,
     notes: string[],
-    /** Always 1 in "edit" mode */
-    quantity: number,
   ) => void;
 };
 
@@ -85,8 +77,6 @@ export function VariationSheetB({
   initialModifiers = [],
   quickNotes = [],
   initialNotes = [],
-  mode = "edit",
-  available = 0,
   onClose,
   onConfirm,
 }: VariationSheetProps) {
@@ -99,10 +89,6 @@ export function VariationSheetB({
   );
   const [customNote, setCustomNote] = useState(
     () => splitLineNotes(initialNotes, quickNotes).custom,
-  );
-  const converting = mode === "add" && available > 0;
-  const [quantity, setQuantity] = useState(() =>
-    converting ? available : 1,
   );
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -494,49 +480,7 @@ export function VariationSheetB({
           )}
         </div>
 
-        {converting && (
-          <div className="flex shrink-0 flex-col gap-2 border-t bg-card px-3 pt-2">
-            <PiecePicker
-              total={available}
-              value={quantity}
-              onChange={setQuantity}
-            />
-            <ConversionPreview
-              count={quantity}
-              total={available}
-              modifiers={selected}
-              notes={joinLineNotes(notes, customNote)}
-            />
-          </div>
-        )}
         <footer className="flex shrink-0 items-center gap-2 border-t bg-card p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-          {mode === "add" && !converting && (
-            <div className="flex items-center">
-              <button
-                type="button"
-                aria-label="−"
-                disabled={quantity <= 1}
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="flex h-11 w-11 items-center justify-center rounded-lg border disabled:opacity-40"
-              >
-                <Minus className="h-5 w-5" />
-              </button>
-              <span
-                aria-label={t("m.quantity")}
-                className="w-8 text-center text-lg font-semibold tabular-nums"
-              >
-                {quantity}
-              </span>
-              <button
-                type="button"
-                aria-label="+"
-                onClick={() => setQuantity((q) => q + 1)}
-                className="flex h-11 w-11 items-center justify-center rounded-lg border"
-              >
-                <Plus className="h-5 w-5" />
-              </button>
-            </div>
-          )}
           <button
             type="button"
             disabled={canEditPrice && !priceValid}
@@ -545,23 +489,16 @@ export function VariationSheetB({
                 selected,
                 priceChanged ? effectiveBase : null,
                 joinLineNotes(notes, customNote),
-                mode === "add" ? quantity : 1,
               );
               onClose();
             }}
             className="flex min-h-12 flex-1 items-center justify-between gap-2 rounded-xl bg-primary px-4 text-base font-semibold text-primary-foreground disabled:opacity-50"
           >
             <span>
-              {converting
-                ? t("uiab.var.applyTo", { count: quantity })
-                : mode === "add"
-                ? quantity > 1
-                  ? t("m.addToOrderCount", { count: quantity })
-                  : t("m.addToOrder")
-                : t("common.save")}
+              {t("common.save")}
             </span>
             <span className="tabular-nums">
-              {formatMoney((Math.round(total * 100) * (mode === "add" ? quantity : 1)) / 100)}
+              {formatMoney(total)}
             </span>
           </button>
         </footer>

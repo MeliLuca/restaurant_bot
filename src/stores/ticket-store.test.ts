@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { lineToDecrement, linesFor, unsentKeys, useTicketStore, type SelectedModifier } from "./ticket-store";
+import { lastLineOf, lineToDecrement, linesFor, unsentKeys, useTicketStore, type SelectedModifier } from "./ticket-store";
 import { buildCustomSpec } from "@/lib/custom-dish/spec";
 import { proposal } from "@/lib/custom-dish/proposal-fixture";
 
@@ -33,126 +33,90 @@ describe("ticket merging with su misura lines", () => {
   });
 });
 
-describe("composeVariation", () => {
+describe("one row per piece", () => {
   beforeEach(() => useTicketStore.setState(initial, true));
 
   const diavola = { id: "m-dia", name: "Diavola", price: 8 };
   const margherita = { id: "m-mar", name: "Margherita", price: 6 };
+  const coperto = { id: "m-cop", name: "Coperto", price: 1.5 };
   const noFunghi: SelectedModifier = {
     ingredientId: "fun", name: "Funghi", priceAdjustment: 0, isRemoval: true,
   };
   const s = () => useTicketStore.getState();
-  const tap = (item: typeof diavola, n: number) => {
-    for (let i = 0; i < n; i++) s().addItem(item);
-  };
-  const total = () => s().lines.reduce((a, l) => a + l.quantity, 0);
-  const vary = (n: number, change: Partial<{ modifiers: SelectedModifier[]; notes: string[]; basePrice: number | null }> = {}) =>
-    s().composeVariation(diavola, n, {
-      modifiers: [noFunghi], notes: [], basePrice: null, ...change,
-    });
 
-  it("varies 2 of 3 plain pieces", () => {
-    tap(diavola, 3);
-    vary(2);
+  it("addPiece never merges", () => {
+    s().addPiece(diavola);
+    s().addPiece(diavola);
+    s().addPiece(diavola);
     const lines = s().lines;
-    expect(lines).toHaveLength(2);
-    expect(lines[0].modifiers).toEqual([]);
-    expect(lines[0].quantity).toBe(1);
-    expect(lines[1].modifiers).toEqual([noFunghi]);
-    expect(lines[1].quantity).toBe(2);
-    expect(total()).toBe(3);
+    expect(lines).toHaveLength(3);
+    expect(lines.every((l) => l.quantity === 1)).toBe(true);
   });
 
-  it("varies all 3: plain line disappears, varied takes its place", () => {
-    tap(margherita, 1);
-    tap(diavola, 3);
-    s().addLines([{ menuItemId: "m-x", name: "X", unitPrice: 1, quantity: 1, modifiers: [] }]);
-    vary(3);
+  it("repeatLine inserts a copy right after", () => {
+    s().addPiece(margherita);
+    s().addPiece(diavola);
+    const b = s().lines[1];
+    s().setLineModifiers(b.lineId, [noFunghi], ["Prima"]);
+    s().addPiece(margherita);
+    s().repeatLine(b.lineId);
     const lines = s().lines;
-    expect(lines.map((l) => l.menuItemId)).toEqual(["m-mar", "m-dia", "m-x"]);
-    expect(lines[1].modifiers).toEqual([noFunghi]);
-    expect(lines[1].quantity).toBe(3);
+    expect(lines.map((l) => l.menuItemId)).toEqual(["m-mar", "m-dia", "m-dia", "m-mar"]);
+    expect(lines[2].lineId).not.toBe(b.lineId);
+    expect(lines[2].modifiers).toEqual([noFunghi]);
+    expect(lines[2].notes).toEqual(["Prima"]);
+    expect(lines[2].quantity).toBe(1);
   });
 
-  it("merges into an identical varied line", () => {
-    tap(diavola, 3);
-    s().addLines([{ menuItemId: diavola.id, name: "Diavola", unitPrice: 8, quantity: 1, modifiers: [noFunghi] }]);
-    vary(2);
+  it("repeatLine copies one piece of a multi-piece row", () => {
+    s().addLines([{ menuItemId: diavola.id, name: "Diavola", unitPrice: 8, quantity: 3, modifiers: [] }]);
+    s().repeatLine(s().lines[0].lineId);
     const lines = s().lines;
-    expect(lines).toHaveLength(2);
-    expect(lines.find((l) => l.modifiers.length === 0)?.quantity).toBe(1);
-    expect(lines.find((l) => l.modifiers.length === 1)?.quantity).toBe(3);
+    expect(lines.map((l) => l.quantity)).toEqual([3, 1]);
   });
 
-  it("notes compare order-insensitively", () => {
-    tap(diavola, 2);
-    s().addLines([{ menuItemId: diavola.id, name: "Diavola", unitPrice: 8, quantity: 1, modifiers: [], notes: ["Prima", "Ben cotta"] }]);
-    vary(2, { modifiers: [], notes: ["Ben cotta", "Prima"] });
+  it("repeatLine on the coperto bumps its quantity", () => {
+    s().setCopertoLine(coperto, 2);
+    s().repeatLine(s().lines[0].lineId);
     const lines = s().lines;
     expect(lines).toHaveLength(1);
     expect(lines[0].quantity).toBe(3);
   });
 
-  it("nothing changed with plain pieces is a no-op", () => {
-    tap(diavola, 2);
-    const before = s().lines;
-    vary(2, { modifiers: [] });
-    expect(s().lines).toEqual(before);
-  });
-
-  it("nothing changed without plain pieces adds count plain", () => {
-    vary(2, { modifiers: [] });
+  it("lastLineOf returns the newest row of the dish", () => {
+    s().addPiece(diavola);
+    s().addPiece(margherita);
+    s().addPiece(diavola);
     const lines = s().lines;
-    expect(lines).toHaveLength(1);
-    expect(lines[0].modifiers).toEqual([]);
-    expect(lines[0].quantity).toBe(2);
-  });
-
-  it("no plain pieces: adds a varied line of count", () => {
-    vary(2);
-    const lines = s().lines;
-    expect(lines).toHaveLength(1);
-    expect(lines[0].modifiers).toEqual([noFunghi]);
-    expect(lines[0].quantity).toBe(2);
-  });
-
-  it("price override never merges with list price", () => {
-    s().addLines([{ menuItemId: diavola.id, name: "Diavola", unitPrice: 8, quantity: 1, modifiers: [noFunghi] }]);
-    vary(1, { basePrice: 6 });
-    const lines = s().lines;
-    expect(lines).toHaveLength(2);
-    expect(lines[1].priceOverridden).toBe(true);
-    expect(lines[1].unitPrice).toBe(6);
-  });
-
-  it("count above N is capped at N", () => {
-    tap(diavola, 2);
-    vary(5);
-    const lines = s().lines;
-    expect(lines).toHaveLength(1);
-    expect(lines[0].modifiers).toEqual([noFunghi]);
-    expect(lines[0].quantity).toBe(2);
+    expect(lastLineOf(lines, diavola.id)?.lineId).toBe(lines[2].lineId);
+    expect(lastLineOf(lines, "nope")).toBeUndefined();
   });
 });
 
 describe("lineToDecrement", () => {
   beforeEach(() => useTicketStore.setState(initial, true));
   const diavola = { id: "m-dia", name: "Diavola", price: 8 };
+  const s = () => useTicketStore.getState();
 
-  it("a − after a price-only conversion takes from the plain line", () => {
-    const s = () => useTicketStore.getState();
-    s().addItem(diavola); s().addItem(diavola); s().addItem(diavola);
-    s().composeVariation(diavola, 1, { modifiers: [], notes: [], basePrice: 6 });
+  it("a − after a hand-priced piece takes from a plain piece", () => {
+    s().addPiece(diavola);
+    s().addPiece(diavola);
+    s().setLinePrice(s().lines[1].lineId, 6);
     const line = lineToDecrement(s().lines, diavola.id);
     expect(line?.priceOverridden).toBeFalsy();
-    expect(line?.quantity).toBe(2);
+    expect(line?.lineId).toBe(s().lines[0].lineId);
   });
 
   it("falls back to the most recent line of the dish", () => {
-    const s = () => useTicketStore.getState();
-    s().addItem(diavola);
-    s().composeVariation(diavola, 1, { modifiers: [], notes: ["Prima"], basePrice: null });
+    s().addPiece(diavola);
+    s().setLineModifiers(s().lines[0].lineId, [], ["Prima"]);
     expect(lineToDecrement(s().lines, diavola.id)?.notes).toEqual(["Prima"]);
+  });
+
+  it("takes the newest plain piece when there are several", () => {
+    s().addPiece(diavola);
+    s().addPiece(diavola);
+    expect(lineToDecrement(s().lines, diavola.id)?.lineId).toBe(s().lines[1].lineId);
   });
 });
 
