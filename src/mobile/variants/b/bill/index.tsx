@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { mRoutes } from "@/mobile/lib/routes";
 import { useBill } from "@/mobile/hooks/use-bill";
 import { useBillTarget } from "@/mobile/hooks/use-bill-target";
+import { ReprintSheet } from "@/mobile/components/reprint-sheet";
 import { MHeader } from "@/mobile/components/m-header";
 
 /** A settled bill, a cancelled one, and a bad id all look the same from here:
@@ -110,6 +111,8 @@ export function BillViewB({ orderId }: { orderId: string }) {
     onOrderChanged: refresh,
   });
   const [coversOpen, setCoversOpen] = useState(false);
+  // Ristampa comande (2026-12-18)
+  const [reprintOpen, setReprintOpen] = useState(false);
 
   async function handleCovers(next: number) {
     if (!bill) return;
@@ -430,6 +433,25 @@ export function BillViewB({ orderId }: { orderId: string }) {
             <ArrowRightLeft className="h-4 w-4" />
             {t("move.button")}
           </Link>
+        )}
+
+        {items.some((i) => !i.menu_items?.is_coperto) && (
+          <>
+            <button
+              type="button"
+              onClick={() => setReprintOpen(true)}
+              className="mt-1 flex h-10 w-full items-center justify-center gap-1.5 text-sm font-medium text-muted-foreground"
+            >
+              <Printer className="h-4 w-4" />
+              {t("reprint.button")}
+            </button>
+            <ReprintSheet
+              orderId={orderId}
+              items={items}
+              open={reprintOpen}
+              onClose={() => setReprintOpen(false)}
+            />
+          </>
         )}
       </div>
     </>
