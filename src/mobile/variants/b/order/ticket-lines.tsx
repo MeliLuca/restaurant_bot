@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Minus, Plus, Trash2, X } from "lucide-react";
 import { formatMoney } from "@/lib/constants";
 import { useT } from "@/lib/i18n/use-translation";
+import { LinePressArea } from "@/mobile/components/line-press-area";
 import { cn } from "@/lib/utils";
 import {
   lineUnitPrice,
@@ -44,6 +45,7 @@ export function TicketLinesSheetB({
   const lines = useTicketStore((s) => s.lines);
   const setQuantity = useTicketStore((s) => s.setQuantity);
   const removeItem = useTicketStore((s) => s.removeItem);
+  const repeatLine = useTicketStore((s) => s.repeatLine);
   const [activeId, setActiveId] = useState<string | null>(null);
 
   return (
@@ -69,69 +71,74 @@ export function TicketLinesSheetB({
         {lines.map((l) => {
           const active = activeId === l.lineId;
           return (
-            <li
-              key={l.lineId}
-              className={cn(active && "bg-accent/60")}
-            >
-              <button
-                type="button"
-                aria-expanded={active}
-                onClick={(e) => {
-                  setActiveId(active ? null : l.lineId);
-                  // a bar opened on a bottom row must not hide under the footer
-                  const row = e.currentTarget.parentElement;
-                  if (!active && row) {
-                    requestAnimationFrame(() =>
-                      row.scrollIntoView({ block: "nearest" }),
-                    );
-                  }
-                }}
-                className="flex w-full items-start gap-2 px-3 py-2.5 text-left"
+            <li key={l.lineId} className={cn(active && "bg-accent/60")}>
+              <LinePressArea
+                onLongPress={
+                  canEditLine(l.menuItemId)
+                    ? () => onEditModifiers(l)
+                    : undefined
+                }
               >
-                <span className="w-8 shrink-0 pt-px text-base font-semibold tabular-nums text-muted-foreground">
-                  {l.quantity}×
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-base font-medium leading-snug">
-                    {l.name}
+                <button
+                  type="button"
+                  aria-expanded={active}
+                  onClick={(e) => {
+                    setActiveId(active ? null : l.lineId);
+                    // a bar opened on a bottom row must not hide under the footer
+                    const row = e.currentTarget.closest("li");
+                    if (!active && row) {
+                      requestAnimationFrame(() =>
+                        row.scrollIntoView({ block: "nearest" }),
+                      );
+                    }
+                  }}
+                  className="flex w-full items-start gap-2 px-3 py-2.5 text-left"
+                >
+                  <span className="w-8 shrink-0 pt-px text-base font-semibold tabular-nums text-muted-foreground">
+                    {l.quantity}×
                   </span>
-                  {l.ingredients && (
-                    <span className="text-sm leading-snug text-muted-foreground">
-                      {l.ingredients}
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-base font-medium leading-snug">
+                      {l.name}
                     </span>
-                  )}
-                  {l.modifiers.map((m) => (
-                    <span
-                      key={`${m.ingredientId}:${m.isRemoval}`}
-                      className={cn(
-                        "flex justify-between gap-2 text-sm leading-snug",
-                        m.isRemoval ? "text-destructive" : "text-foreground",
-                      )}
-                    >
-                      <span className="min-w-0 break-words">
-                        {m.isRemoval ? "− " : "+ "}
-                        {m.name}
+                    {l.ingredients && (
+                      <span className="text-sm leading-snug text-muted-foreground">
+                        {l.ingredients}
                       </span>
-                      {m.priceAdjustment > 0 && (
-                        <span className="shrink-0 tabular-nums text-muted-foreground">
-                          +{formatMoney(m.priceAdjustment)}
+                    )}
+                    {l.modifiers.map((m) => (
+                      <span
+                        key={`${m.ingredientId}:${m.isRemoval}`}
+                        className={cn(
+                          "flex justify-between gap-2 text-sm leading-snug",
+                          m.isRemoval ? "text-destructive" : "text-foreground",
+                        )}
+                      >
+                        <span className="min-w-0 break-words">
+                          {m.isRemoval ? "− " : "+ "}
+                          {m.name}
                         </span>
-                      )}
-                    </span>
-                  ))}
-                  {l.notes?.map((n) => (
-                    <span
-                      key={`note:${n}`}
-                      className="break-words text-sm italic leading-snug text-foreground"
-                    >
-                      {n}
-                    </span>
-                  ))}
-                </span>
-                <span className="shrink-0 pt-px text-base font-semibold tabular-nums">
-                  {formatMoney(lineUnitPrice(l) * l.quantity)}
-                </span>
-              </button>
+                        {m.priceAdjustment > 0 && (
+                          <span className="shrink-0 tabular-nums text-muted-foreground">
+                            +{formatMoney(m.priceAdjustment)}
+                          </span>
+                        )}
+                      </span>
+                    ))}
+                    {l.notes?.map((n) => (
+                      <span
+                        key={`note:${n}`}
+                        className="break-words text-sm italic leading-snug text-foreground"
+                      >
+                        {n}
+                      </span>
+                    ))}
+                  </span>
+                  <span className="shrink-0 pt-px text-base font-semibold tabular-nums">
+                    {formatMoney(lineUnitPrice(l) * l.quantity)}
+                  </span>
+                </button>
+              </LinePressArea>
 
               {active && (
                 <div className="flex items-center gap-1 px-2 pb-2">
@@ -151,8 +158,14 @@ export function TicketLinesSheetB({
                   </span>
                   <button
                     type="button"
-                    aria-label={t("pos.increase", { name: l.name })}
-                    onClick={() => setQuantity(l.lineId, l.quantity + 1)}
+                    aria-label={
+                      l.coperto
+                        ? t("pos.increase", { name: l.name })
+                        : `${t("uiab.var.repeat")} ${l.name}`
+                    }
+                    // one row = one piece: "+" adds another piece just like
+                    // this row, right below it; the coperto keeps a count
+                    onClick={() => repeatLine(l.lineId)}
                     className="flex h-11 w-11 items-center justify-center rounded-lg border bg-card"
                   >
                     <Plus className="h-4 w-4" />

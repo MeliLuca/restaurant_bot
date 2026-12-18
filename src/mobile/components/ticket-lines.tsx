@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Minus, Plus, Trash2, X } from "lucide-react";
 import { formatMoney } from "@/lib/constants";
 import { useT } from "@/lib/i18n/use-translation";
+import { LinePressArea } from "@/mobile/components/line-press-area";
 import {
   lineUnitPrice,
   useTicketStore,
@@ -44,6 +45,7 @@ export function TicketLinesSheet({
   const lines = useTicketStore((s) => s.lines);
   const setQuantity = useTicketStore((s) => s.setQuantity);
   const removeItem = useTicketStore((s) => s.removeItem);
+  const repeatLine = useTicketStore((s) => s.repeatLine);
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]">
@@ -67,45 +69,52 @@ export function TicketLinesSheet({
         )}
         {lines.map((l) => (
           <li key={l.lineId} className="flex flex-col gap-2 p-3">
-            <div className="flex items-start gap-2">
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-base leading-snug">{l.name}</span>
-                {l.ingredients && (
-                  <span className="text-sm leading-snug text-muted-foreground">
-                    {l.ingredients}
-                  </span>
-                )}
-              </span>
-              <span className="shrink-0 text-base font-semibold tabular-nums">
-                {formatMoney(lineUnitPrice(l) * l.quantity)}
-              </span>
-            </div>
-
-            {(l.modifiers.length > 0 || !!l.notes?.length) && (
-              <ul className="pl-3 text-xs text-muted-foreground">
-                {l.modifiers.map((m) => (
-                  <li
-                    key={`${m.ingredientId}:${m.isRemoval}`}
-                    className="flex justify-between gap-2"
-                  >
-                    <span className="min-w-0 truncate">
-                      {m.isRemoval ? "− " : "+ "}
-                      {m.name}
+            <LinePressArea
+              onLongPress={
+                canEditLine(l.menuItemId) ? () => onEditModifiers(l) : undefined
+              }
+              className="-m-1 flex flex-col gap-2 rounded-lg p-1"
+            >
+              <div className="flex items-start gap-2">
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="text-base leading-snug">{l.name}</span>
+                  {l.ingredients && (
+                    <span className="text-sm leading-snug text-muted-foreground">
+                      {l.ingredients}
                     </span>
-                    {m.priceAdjustment > 0 && (
-                      <span className="shrink-0 tabular-nums">
-                        +{formatMoney(m.priceAdjustment)}
+                  )}
+                </span>
+                <span className="shrink-0 text-base font-semibold tabular-nums">
+                  {formatMoney(lineUnitPrice(l) * l.quantity)}
+                </span>
+              </div>
+
+              {(l.modifiers.length > 0 || !!l.notes?.length) && (
+                <ul className="pl-3 text-xs text-muted-foreground">
+                  {l.modifiers.map((m) => (
+                    <li
+                      key={`${m.ingredientId}:${m.isRemoval}`}
+                      className="flex justify-between gap-2"
+                    >
+                      <span className="min-w-0 truncate">
+                        {m.isRemoval ? "− " : "+ "}
+                        {m.name}
                       </span>
-                    )}
-                  </li>
-                ))}
-                {l.notes?.map((n) => (
-                  <li key={`note:${n}`} className="truncate italic">
-                    {n}
-                  </li>
-                ))}
-              </ul>
-            )}
+                      {m.priceAdjustment > 0 && (
+                        <span className="shrink-0 tabular-nums">
+                          +{formatMoney(m.priceAdjustment)}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                  {l.notes?.map((n) => (
+                    <li key={`note:${n}`} className="truncate italic">
+                      {n}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </LinePressArea>
 
             <div className="flex items-center gap-2">
               <button
@@ -121,8 +130,14 @@ export function TicketLinesSheet({
               </span>
               <button
                 type="button"
-                aria-label={t("pos.increase", { name: l.name })}
-                onClick={() => setQuantity(l.lineId, l.quantity + 1)}
+                aria-label={
+                  l.coperto
+                    ? t("pos.increase", { name: l.name })
+                    : `${t("uiab.var.repeat")} ${l.name}`
+                }
+                // one row = one piece: "+" adds another piece just like this
+                // row, right below it; the coperto stays one row with a count
+                onClick={() => repeatLine(l.lineId)}
                 className="flex h-11 w-11 items-center justify-center rounded-lg border"
               >
                 <Plus className="h-4 w-4" />
