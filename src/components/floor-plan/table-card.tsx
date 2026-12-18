@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import type { RestaurantTable } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
 import { STATUS_CONFIG, displayStatus } from "@/lib/floor/status";
+import { ParkedBadge } from "@/components/parked/parked-badge";
 import { PaidOnlineBadge } from "@/lib/qr-ordering/badges";
 
 /** Gestione Sala Smart: the party booked on a table ("20:30 Rossi") */
@@ -78,6 +79,7 @@ export function TableCard({
           <span className="truncate">{linkedTo.join(", ")}</span>
         </span>
       )}
+      <ParkedBadge tableId={table.id} />
       <span className="text-2xl font-bold">{table.name}</span>
       <span className="flex items-center gap-1 text-sm text-muted-foreground">
         <Users className="h-4 w-4" />

@@ -17,6 +17,8 @@ import { FloorMapView } from "@/components/floor-map/floor-map-view";
 import { useSmartFloorLayer } from "@/components/smart-floor/floor-layer";
 import { useFloorData } from "@/hooks/use-floor-data";
 import { useOnlinePaidTables } from "@/lib/qr-ordering/use-online-paid";
+import { ParkedBadge } from "@/components/parked/parked-badge";
+import { ParkedCounter } from "@/components/parked/parked-counter";
 import { PaidOnlineBadge } from "@/lib/qr-ordering/badges";
 import { useNow } from "@/hooks/use-now";
 import { useWaitlist } from "@/hooks/use-waitlist";
@@ -181,6 +183,13 @@ export function TableList() {
         }
       />
 
+      <ParkedCounter
+        tables={tables}
+        onOpenTable={(tb) => router.push(mRoutes.table(tb.id))}
+        onOpenTakeaway={(o) => router.push(mRoutes.takeawayOrder(o.id))}
+        className="mx-3 mt-2 self-start"
+      />
+
       {searching && (
         <div className="shrink-0 border-b bg-card px-3 pb-3">
           {/* text-base, not text-sm: iOS zooms the page on focus for anything
@@ -245,6 +254,7 @@ export function TableList() {
                     <span className="truncate">{linked.join(", ")}</span>
                   </span>
                 )}
+                <ParkedBadge tableId={table.id} />
                 <span className="text-2xl font-bold">{table.name}</span>
                 <span className="flex items-center gap-1 text-sm text-muted-foreground">
                   <Users className="h-4 w-4" />

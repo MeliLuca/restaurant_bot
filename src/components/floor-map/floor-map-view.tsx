@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Link2, Maximize, Minus, Plus, RotateCw } from "lucide-react";
 import { useLongPress } from "@/hooks/use-long-press";
+import { useParkedOrders } from "@/stores/parked-store";
 import { Button } from "@/components/ui/button";
 import type {
   FloorMap,
@@ -127,6 +128,7 @@ export function FloorMapView({
   overlay,
 }: FloorMapViewProps) {
   const t = useT();
+  const { rows: parkedRows } = useParkedOrders();
   const containerRef = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(0);
   const [zoom, setZoom] = useState(MIN_ZOOM);
@@ -287,6 +289,7 @@ export function FloorMapView({
                   neutral={neutral}
                   mark={marks?.get(tb.id)}
                   paidOnline={paidOnline?.has(tb.id) ?? false}
+                  parked={parkedRows.some((r) => r.table_id === tb.id)}
                 />
               ))}
               {overlay}
@@ -422,6 +425,8 @@ interface MapTableProps {
   neutral?: boolean;
   mark?: TableMark;
   paidOnline?: boolean;
+  /** Has an order waiting to be sent */
+  parked?: boolean;
 }
 
 function MapTable({
@@ -436,6 +441,7 @@ function MapTable({
   neutral = false,
   mark,
   paidOnline = false,
+  parked = false,
 }: MapTableProps) {
   const t = useT();
   const pathRef = useRef<SVGPathElement>(null);
@@ -501,7 +507,7 @@ function MapTable({
     <g
       role="button"
       tabIndex={dimmed ? -1 : 0}
-      aria-label={`${t("floorMap.tableAria", { name: table.name })}: ${t(status.labelKey)}${mark?.label ? ` · ${mark.label}` : ""}${paidOnline ? ` · ${t("qr.pos.paidOnline")}` : ""}`}
+      aria-label={`${t("floorMap.tableAria", { name: table.name })}: ${t(status.labelKey)}${mark?.label ? ` · ${mark.label}` : ""}${paidOnline ? ` · ${t("qr.pos.paidOnline")}` : ""}${parked ? ` · ${t("parked.waiting")}` : ""}`}
       aria-disabled={dimmed || undefined}
       transform={
         rotate ? `rotate(${rotate} ${x + w / 2} ${y + h / 2})` : undefined
@@ -605,6 +611,19 @@ function MapTable({
           >
             {splits.length}
           </text>
+        </g>
+      )}
+      {parked && (
+        <g className="pointer-events-none" transform={upright(x, y + h)}>
+          <circle
+            cx={x}
+            cy={y + h}
+            r={11}
+            strokeWidth={2}
+            className="fill-orange-500 stroke-background"
+          />
+          <rect x={x - 4.5} y={y + h - 5} width={3} height={10} className="fill-white" />
+          <rect x={x + 1.5} y={y + h - 5} width={3} height={10} className="fill-white" />
         </g>
       )}
       {paidOnline && (

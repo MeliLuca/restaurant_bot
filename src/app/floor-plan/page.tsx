@@ -40,6 +40,7 @@ import { useT } from "@/lib/i18n/use-translation";
 import { usePermission } from "@/stores/auth-store";
 import type { WalkInOption } from "@/lib/smart-floor/walk-in";
 import { useSmartFloor } from "@/stores/smart-floor-store";
+import { ParkedCounter } from "@/components/parked/parked-counter";
 import { useParkedOrders } from "@/stores/parked-store";
 import { useTicketStore } from "@/stores/ticket-store";
 import { cn } from "@/lib/utils";
@@ -49,6 +50,7 @@ export default function FloorPlanPage() {
   const t = useT();
   const setTicketTable = useTicketStore((s) => s.setTable);
   const setSubtable = useTicketStore((s) => s.setSubtable);
+  const setTakeaway = useTicketStore((s) => s.setTakeaway);
   const { tables, reservations, openOrders, links, maps, loading, error, refresh } =
     useFloorData();
   const linkedByTable = linkedNamesByTable(
@@ -249,9 +251,18 @@ export default function FloorPlanPage() {
             </span>
           </div>
         )}
+        <ParkedCounter
+          tables={tables}
+          onOpenTable={setSelectedTable}
+          onOpenTakeaway={(o) => {
+            setTakeaway(o.id, o.customer_name ?? "");
+            router.push("/pos");
+          }}
+          className="ml-auto"
+        />
         <Button
           variant={hostOpen ? "secondary" : "outline"}
-          className="ml-auto h-11"
+          className="ml-auto h-11 [button+&]:ml-0"
           aria-expanded={hostOpen}
           onClick={toggleHost}
         >
