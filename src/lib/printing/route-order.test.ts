@@ -208,12 +208,12 @@ describe("2026-12-11 requests", () => {
     expect(titleCase("Acqua Frizzante")).toBe("Acqua Frizzante");
   });
 
-  it("pizza and bruschetta slip lines carry their tag", async () => {
+  it("pizza and bruschetta slip lines carry their section", async () => {
     const { pizzaLine } = await import("./route-order");
     const base = { quantity: 1, unit_price: 10, notes: null, modifiers: [], target_printer_id: null };
     const recipe = [{ id: "p", name: "pomodoro" }, { id: "m", name: "mozzarella" }, { id: "s", name: "salsiccia" }];
-    expect(pizzaLine({ ...base, name: "Base, salsiccia", dishName: "Base, salsiccia", category: "Pizze", recipe })?.tag).toBe("PIZZA");
-    expect(pizzaLine({ ...base, name: "Base, salsiccia", dishName: "Base, salsiccia", category: "Bruschette", recipe })?.tag).toBe("BRUSCHETTA");
+    expect(pizzaLine({ ...base, name: "Base, salsiccia", dishName: "Base, salsiccia", category: "Pizze", recipe })?.section).toBe("PIZZE");
+    expect(pizzaLine({ ...base, name: "Base, salsiccia", dishName: "Base, salsiccia", category: "Bruschette", recipe })?.section).toBe("BRUSCHETTE");
   });
 });
 
@@ -248,5 +248,48 @@ describe("food slips show the rest of the round (2026-12-11)", () => {
   it("adds nothing when the round has one food station", () => {
     const only = buildProductionPayloads([line("Margherita", "pz")], printers, [], company, meta);
     expect((only[0].ticket as ProductionTicket).others).toBeUndefined();
+  });
+});
+
+describe("compact slip lines (2026-12-18)", () => {
+  const base = { quantity: 1, unit_price: 10, notes: null, modifiers: [], target_printer_id: null };
+  const salad = ["carote", "mais", "misticanza", "pomodoro", "radicchio", "tonno"].map((n) => ({ id: n, name: n }));
+  const rm = (name: string) => ({ name, ingredient_id: name, is_removal: true, price_adjustment: 0 });
+  const add = (name: string) => ({ name, ingredient_id: name, is_removal: false, price_adjustment: 1.5 });
+  const insalatona = (over: Partial<RoutableItem> = {}): RoutableItem => ({
+    ...base, name: "Insalatona base", dishName: "Insalatona base", category: "Piatti Freddi", recipe: salad, ...over,
+  });
+
+  it("insalatona: head INSALATA, all ingredients in recipe order, additions last", async () => {
+    const { compactLine } = await import("./route-order");
+    expect(compactLine(insalatona({ modifiers: [rm("mais"), add("mozzarella")], notes: "senza sale" }))).toEqual({
+      name: "INSALATA",
+      ingredients: ["carote", "misticanza", "pomodoro", "radicchio", "tonno", "mozzarella"],
+      modifiers: ["senza sale"],
+      section: "INSALATE",
+    });
+  });
+
+  it("insalatona: unmatched removal still prints NO", async () => {
+    const { compactLine } = await import("./route-order");
+    expect(compactLine(insalatona({ modifiers: [rm("olive")] }))?.modifiers).toEqual(["NO olive"]);
+  });
+
+  it("only Insalatona base", async () => {
+    const { compactLine } = await import("./route-order");
+    expect(compactLine(insalatona({ name: "Insalata di pollo", dishName: "Insalata di pollo" }))).toBeNull();
+  });
+
+  it("insalatona fraction", async () => {
+    const { compactLine } = await import("./route-order");
+    expect(compactLine(insalatona({ fractionOf: 2 }))?.name).toBe("INSALATA (1/2)");
+  });
+
+  it("pizza goes through pizzaLine", async () => {
+    const { compactLine } = await import("./route-order");
+    const recipe = [{ id: "p", name: "pomodoro" }, { id: "m", name: "mozzarella" }, { id: "s", name: "salsiccia" }];
+    expect(compactLine({ ...base, name: "Base, salsiccia", dishName: "Base, salsiccia", category: "Pizze", recipe })).toEqual({
+      name: "BASE", ingredients: ["salsiccia"], modifiers: [], section: "PIZZE",
+    });
   });
 });

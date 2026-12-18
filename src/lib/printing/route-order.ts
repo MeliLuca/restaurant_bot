@@ -50,6 +50,14 @@ export interface RoutableItem {
   recipe?: { id: string; name: string }[];
 }
 
+export type SlipSection = "PIZZE" | "BRUSCHETTE" | "INSALATE";
+export interface CompactLine {
+  name: string;
+  ingredients: string[];
+  modifiers: string[];
+  section: SlipSection;
+}
+
 // Pizzeria slips (user request 2026-12-10, live pilot): a pizza prints "BASE"
 // and then only the ingredients to put on it — variations folded in. Dishes
 // without the full base print "* BIANCA *" (no pomodoro) or "* ROSSA *" (no
@@ -74,7 +82,7 @@ function namePosition(dishName: string, ingredient: string): number {
 /** The pizza layout of a slip line, or null to keep the standard layout */
 export function pizzaLine(
   item: RoutableItem,
-): { name: string; ingredients: string[]; modifiers: string[]; tag: string } | null {
+): CompactLine | null {
   if (!item.category || !PIZZA_CATEGORIES.has(norm(item.category))) return null;
   if (!item.dishName || !item.recipe || item.recipe.length === 0) return null;
 
@@ -119,12 +127,44 @@ export function pizzaLine(
     ...parseModifiers(item.notes),
   ];
   const fraction = item.fractionOf ? ` (1/${item.fractionOf})` : "";
-  const tag = norm(item.category) === "bruschette" ? "BRUSCHETTA" : "PIZZA";
-  if (head) return { name: `${head.label}${fraction}`, ingredients, modifiers, tag };
+  const section = norm(item.category) === "bruschette" ? "BRUSCHETTE" : "PIZZE";
+  if (head) return { name: `${head.label}${fraction}`, ingredients, modifiers, section };
   // no head: the first ingredient heads the line, the rest follow
   if (ingredients.length === 0) return null;
   const [first, ...rest] = ingredients;
-  return { name: `${first}${fraction}`, ingredients: rest, modifiers, tag };
+  return { name: `${first}${fraction}`, ingredients: rest, modifiers, section };
+}
+
+// Compact slips (user request 2026-12-18): only the "Insalatona base" prints
+// like a pizza — head INSALATA, then EVERY final ingredient (misticanza too),
+// recipe order, additions last. "Insalata di pollo" keeps the standard layout.
+const INSALATONA = "insalatona base";
+
+function saladLine(item: RoutableItem): CompactLine | null {
+  if (!item.dishName || norm(item.dishName) !== INSALATONA) return null;
+  const recipe: { id: string; name: string }[] = [];
+  for (const r of item.recipe ?? []) {
+    if (!recipe.some((x) => x.id === r.id || norm(x.name) === norm(r.name))) recipe.push(r);
+  }
+  const matches = (m: RoutableModifier, r: { id: string; name: string }) =>
+    (m.ingredient_id && m.ingredient_id === r.id) || norm(m.name) === norm(r.name);
+  const removals = item.modifiers.filter((m) => m.is_removal);
+  const ingredients = [
+    ...recipe.filter((r) => !removals.some((m) => matches(m, r))).map((r) => r.name),
+    ...item.modifiers.filter((m) => !m.is_removal).map((m) => m.name),
+  ];
+  const modifiers = [
+    ...removals.filter((m) => !recipe.some((r) => matches(m, r))).map((m) => `NO ${m.name}`),
+    ...parseModifiers(item.notes),
+  ];
+  const fraction = item.fractionOf ? ` (1/${item.fractionOf})` : "";
+  return { name: `INSALATA${fraction}`, ingredients, modifiers, section: "INSALATE" };
+}
+
+/** A slip line printed compact (head + ingredients on one row, under a
+ * section title), or null to keep the standard layout */
+export function compactLine(item: RoutableItem): CompactLine | null {
+  return pizzaLine(item) ?? saladLine(item);
 }
 
 // order_items.notes holds comma-separated modifiers ("NO BASILICO, ben cotta")
