@@ -1401,7 +1401,9 @@ insert into ingredient_merge (from_name, into_name) values
   ('speck saurius', 'speck di Sauris'),
   ('peperoni piastra', 'peperoni alla piastra'),
   ('olive', 'olive nere'),
-  ('alici', 'acciughe');
+  ('alici', 'acciughe'),
+  -- user 2026-12-16: redundant, the shorter name wins here
+  ('salamino piccante', 'salamino');
 
 insert into menu_item_ingredients (menu_item_id, ingredient_id)
 select mi.menu_item_id, t.id
