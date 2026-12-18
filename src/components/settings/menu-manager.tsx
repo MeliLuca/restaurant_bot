@@ -166,12 +166,13 @@ export function MenuManager({
     setDialogOpen(true);
   }
 
-  // Pre-normalised name + ingredients per item, so keystrokes only scan strings
+  // Pre-normalised codice + name + ingredients per item, so keystrokes only scan strings
   const searchIndex = useMemo(
     () =>
       items.map((item) => ({
         item,
         haystack: buildHaystack([
+          item.codice,
           item.name,
           ...item.ingredients.map((g) => g.name),
         ]),
@@ -206,16 +207,21 @@ export function MenuManager({
       rows = rows.filter((r) => r.item.category_id === categoryFilter);
     if (words.length > 0)
       rows = rows.filter((r) => words.every((w) => r.haystack.includes(w)));
+    // an exact codice goes on top, or "12" would be buried under "1201", "1202"…
+    const code = normalize(deferredQuery);
+    const exactCode = (i: MenuItemWithIngredients) =>
+      code !== "" && normalize(i.codice ?? "") === code ? 0 : 1;
     return rows
       .map((r) => r.item)
       .sort(
         (a, b) =>
+          exactCode(a) - exactCode(b) ||
           (categoryRank.get(a.category_id) ?? 0) -
             (categoryRank.get(b.category_id) ?? 0) ||
           a.sort_order - b.sort_order ||
           a.name.localeCompare(b.name),
       );
-  }, [searchIndex, categoryFilter, words, categoryRank]);
+  }, [searchIndex, categoryFilter, words, deferredQuery, categoryRank]);
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);

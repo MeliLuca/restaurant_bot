@@ -1364,7 +1364,7 @@ export const it = {
     editIngredientTitle: "Modifica {name}",
     ingredientNameRequired: "Il nome dell'ingrediente è obbligatorio",
     validIngredientPrice: "Inserisci un prezzo valido (0 per gratis)",
-    searchPlaceholder: "Cerca per nome o ingrediente…",
+    searchPlaceholder: "Cerca per codice, nome o ingrediente…",
     clearSearchAria: "Cancella ricerca",
     allCategories: "Tutte",
     resultsOne: "1 voce trovata",
@@ -1390,7 +1390,7 @@ export const it = {
     tabItems: "Voci di menù",
     tabLibrary: "Ingredienti e note",
     searchHint:
-      "Cerca una voce per nome o ingrediente, oppure scegli una categoria qui sopra.",
+      "Cerca una voce per codice, nome o ingrediente, oppure scegli una categoria qui sopra.",
     categoriesTitle: "Categorie",
   },
   reservations: {
@@ -3210,7 +3210,7 @@ export const en: typeof it = {
     editIngredientTitle: "Edit {name}",
     ingredientNameRequired: "Ingredient name is required",
     validIngredientPrice: "Enter a valid price (0 for free)",
-    searchPlaceholder: "Search by item name or ingredient…",
+    searchPlaceholder: "Search by code, name or ingredient…",
     clearSearchAria: "Clear search",
     allCategories: "All",
     resultsOne: "1 item found",
@@ -3236,7 +3236,7 @@ export const en: typeof it = {
     tabItems: "Menu items",
     tabLibrary: "Ingredients & notes",
     searchHint:
-      "Search for an item by name or ingredient, or pick a category above.",
+      "Search for an item by code, name or ingredient, or pick a category above.",
     categoriesTitle: "Categories",
   },
   reservations: {
