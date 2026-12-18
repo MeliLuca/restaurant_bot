@@ -7,6 +7,7 @@ import { MoveBillForm, type MoveDone } from "@/components/order/move-bill-form";
 import { fetchTables, updateTableStatus } from "@/lib/api";
 import type { RestaurantTable, TableStatus } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
+import { tableHasParked } from "@/stores/parked-store";
 import { useTicketStore } from "@/stores/ticket-store";
 import { mRoutes } from "@/mobile/lib/routes";
 import { useBill } from "@/mobile/hooks/use-bill";
@@ -40,9 +41,13 @@ export function MoveScreen({ orderId }: { orderId: string }) {
       .catch(() => toast.error(t("m.loadFailed")));
   }, [t]);
 
-  function handleDone(done: MoveDone) {
+  async function handleDone(done: MoveDone) {
     const next = mRoutes.bill(done.result.orderId);
-    if (done.result.tableFreed && bill?.order.table_id) {
+    if (
+      done.result.tableFreed &&
+      bill?.order.table_id &&
+      !(await tableHasParked(bill.order.table_id))
+    ) {
       setCleanup({ tableId: bill.order.table_id, tableName: tableName ?? "", next });
       return;
     }

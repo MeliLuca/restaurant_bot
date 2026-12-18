@@ -52,6 +52,8 @@ function Sync() {
   }, [pathname, search, key]);
 
   useEffect(() => {
+    // leaving the order screen: coming back counts as a new arrival
+    if (!routeTarget(pathname, search)) arrived.current = "";
     if (!loaded || !key || parkedSync.busy(key)) return;
     const here = `${pathname}?${search}`;
     const arriving = routeTarget(pathname, search) === key && arrived.current !== here;

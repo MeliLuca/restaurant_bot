@@ -1,5 +1,6 @@
 "use client";
 
+import { PauseButton } from "@/components/parked/pause-button";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Minus, Plus, Trash2, X } from "lucide-react";
@@ -26,6 +27,7 @@ export function TicketLinesSheetB({
   total,
   busy,
   onSend,
+  onPause,
   top,
 }: {
   onClose: () => void;
@@ -34,6 +36,7 @@ export function TicketLinesSheetB({
   total: number;
   busy: boolean;
   onSend: () => void;
+  onPause: () => void;
   /** Above the lines — the take-away name box */
   top?: ReactNode;
 }) {
@@ -189,14 +192,17 @@ export function TicketLinesSheetB({
             <span>{t("pos.total")}</span>
             <span className="tabular-nums">{formatMoney(total)}</span>
           </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onSend}
-            className="flex min-h-12 w-full items-center justify-center rounded-xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50"
-          >
-            {t("pos.sendToKitchenBtn")}
-          </button>
+          <div className="flex gap-2">
+            <PauseButton onClick={onPause} disabled={busy} />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onSend}
+              className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              {t("pos.sendToKitchenBtn")}
+            </button>
+          </div>
         </footer>
       )}
     </div>

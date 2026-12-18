@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { ParkedCards } from "@/components/parked/parked-cards";
 import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -89,6 +91,7 @@ export function BillViewB({ orderId }: { orderId: string }) {
   const t = useT();
   const canCheckout = usePermission("checkout_orders");
   const canTakeOrders = usePermission("take_orders");
+  const router = useRouter();
   const { bill, tableName, label, closed, loading, error, refresh } =
     useBill(orderId);
   useBillTarget(bill, tableName);
@@ -189,6 +192,19 @@ export function BillViewB({ orderId }: { orderId: string }) {
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+        <ParkedCards
+            {...(order.order_type === "takeaway"
+              ? { orderId: order.id }
+              : { tableId: order.table_id ?? undefined, subtable: order.subtable })}
+            onResumed={(row) =>
+              router.push(
+                row.order_id
+                  ? mRoutes.takeawayOrder(row.order_id)
+                  : mRoutes.order(row.table_id!, row.subtable),
+              )
+            }
+            className="mb-3"
+          />
         {blockedByPending && (
           <div className="mb-2 flex flex-col gap-2 rounded-xl border border-amber-500/60 bg-amber-500/10 p-2.5">
             <p className="flex items-start gap-2 text-sm">

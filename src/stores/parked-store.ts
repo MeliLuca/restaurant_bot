@@ -96,3 +96,10 @@ export function useParkedOrders(): { rows: ParkedOrder[]; loaded: boolean } {
   }, []);
   return { rows, loaded };
 }
+
+/** Asked right after a table's bills are gone: a parked order still holds it,
+ * so there is no dirty/available question to put */
+export async function tableHasParked(tableId: string): Promise<boolean> {
+  await useParkedStore.getState().refresh();
+  return useParkedStore.getState().rows.some((r) => r.table_id === tableId);
+}

@@ -39,10 +39,10 @@ export function targetsToPark(
   pathname: string,
   search: string,
 ): string[] {
-  const working =
-    pathname === "/pos" || routeTarget(pathname, search) === currentKey
-      ? currentKey
-      : null;
+  // the URL's target is spared too: the store takes a moment to follow it,
+  // and a just-resumed order must not be parked again on arrival
+  const here = routeTarget(pathname, search);
+  const working = pathname === "/pos" ? currentKey : here;
   return unsent.filter((k) => k !== working);
 }
 

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ParkedCards, useParkedFor } from "@/components/parked/parked-cards";
 import { toast } from "sonner";
 import {
   ArrowRightLeft,
@@ -61,6 +63,8 @@ export function TableActionsSheet({
   const [view, setView] = useState<"menu" | "split" | "move">("menu");
   const [linkOpen, setLinkOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  const parked = useParkedFor({ tableId: table.id }).length > 0;
 
   const status = STATUS_CONFIG[displayStatus(table.status, orders.length > 0)];
   const splitLabel = (o: Order) => o.subtable ?? t("pos.wholeTable");
@@ -120,6 +124,14 @@ export function TableActionsSheet({
 
           {view === "menu" && (
             <div className="flex flex-col gap-2">
+              <ParkedCards
+                tableId={table.id}
+                tableName={table.name}
+                onResumed={(row) => {
+                  onClose();
+                  router.push(mRoutes.order(table.id, row.subtable));
+                }}
+              />
               {canTakeOrders && (
                 <Link href={mRoutes.order(table.id)} className={row}>
                   <Plus className="h-5 w-5 text-primary" />
@@ -173,7 +185,12 @@ export function TableActionsSheet({
 
               {/* only a table with nothing open can be set free or dirty —
                   the same rule as the post-checkout prompt */}
-              {canManageTables && orders.length === 0 && (
+              {canManageTables && parked && (
+                <p className="text-sm text-muted-foreground">
+                  {t("parked.keepsTable")}
+                </p>
+              )}
+              {canManageTables && orders.length === 0 && !parked && (
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <button
                     type="button"

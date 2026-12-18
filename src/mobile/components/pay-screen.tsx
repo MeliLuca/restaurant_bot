@@ -28,6 +28,8 @@ import { formatMoney } from "@/lib/constants";
 import { fetchLinkedOpenBills, type LinkedBill } from "@/lib/floor/links";
 import { menuLabelText, orderItemLabel } from "@/lib/menu-display";
 import { useT, type TFn } from "@/lib/i18n/use-translation";
+import { usePayGuard } from "@/components/parked/pay-guard";
+import { tableHasParked } from "@/stores/parked-store";
 import { remainingBalanceCents } from "@/lib/money";
 import {
   evenSharesLeft,
@@ -128,6 +130,12 @@ export function PayScreen({ orderId }: { orderId: string }) {
     );
   }
 
+  const billScope =
+    bill?.order.order_type === "takeaway"
+      ? { orderId: bill.order.id }
+      : { tableId: billTableId ?? undefined, subtable: billSubtable };
+  const { guard, dialog: payDialog } = usePayGuard(billScope);
+
   async function applyCleanup(status: TableStatus) {
     if (!cleanup) return;
     setPayBusy(true);
@@ -173,7 +181,11 @@ export function PayScreen({ orderId }: { orderId: string }) {
       );
       return;
     }
-    if (result.tableClosed && bill?.order.table_id) {
+    if (
+      result.tableClosed &&
+      bill?.order.table_id &&
+      !(await tableHasParked(bill.order.table_id))
+    ) {
       setCleanup({
         tableId: bill.order.table_id,
         tableName: tableName ?? "",
@@ -624,7 +636,7 @@ export function PayScreen({ orderId }: { orderId: string }) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => void payAll()}
+            onClick={() => guard(() => void payAll())}
             className="flex min-h-14 w-full items-center justify-center rounded-xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50"
           >
             {t("pos.checkoutBtn", { amount: formatMoney(balanceCents / 100) })}
@@ -634,7 +646,7 @@ export function PayScreen({ orderId }: { orderId: string }) {
           <button
             type="button"
             disabled={busy || balanceCents <= 0}
-            onClick={() => void chargeEvenShare(sharesLeft)}
+            onClick={() => guard(() => void chargeEvenShare(sharesLeft))}
             className="flex min-h-14 w-full items-center justify-center rounded-xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50"
           >
             {t("pos.chargeShare", {
@@ -647,7 +659,7 @@ export function PayScreen({ orderId }: { orderId: string }) {
           <button
             type="button"
             disabled={busy || selectedUnits === 0 || unpaid.length === 0}
-            onClick={() => void chargeSelectedItems()}
+            onClick={() => guard(() => void chargeSelectedItems())}
             className="flex min-h-14 w-full items-center justify-center rounded-xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50"
           >
             {selectedUnits === 1
@@ -661,6 +673,7 @@ export function PayScreen({ orderId }: { orderId: string }) {
           </button>
         )}
       </div>
+      {payDialog}
     </>
   );
 }

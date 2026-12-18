@@ -30,7 +30,8 @@ describe("targetsToPark", () => {
   });
   it("sul telefono il corrente resta solo se l'URL è il suo", () => {
     expect(targetsToPark(both, "t:A:", "/m/t/A/order", "")).toEqual(["t:B:"]);
-    expect(targetsToPark(both, "t:A:", "/m/t/B/order", "")).toEqual(both);
+    // lo store è ancora su A: si parcheggia A, mai il target dell'URL
+    expect(targetsToPark(both, "t:A:", "/m/t/B/order", "")).toEqual(["t:A:"]);
   });
 });
 

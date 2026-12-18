@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { DoorOpen, Plus, ReceiptText, SplitSquareHorizontal } from "lucide-react";
 import { CoversPrompt } from "@/components/order/covers-prompt";
@@ -20,6 +21,7 @@ import { openTable } from "@/lib/qr-ordering/staff-api";
 import { QR_OPEN_TABLE_ENABLED } from "@/lib/qr-ordering/helpers";
 import { useAuthStore, usePermission } from "@/stores/auth-store";
 import { MHeader } from "./m-header";
+import { ParkedCards, useParkedFor } from "@/components/parked/parked-cards";
 import { NewSplitForm } from "./new-split-form";
 
 /**
@@ -31,6 +33,8 @@ import { NewSplitForm } from "./new-split-form";
  */
 export function TableDetail({ tableId }: { tableId: string }) {
   const t = useT();
+  const router = useRouter();
+  const parked = useParkedFor({ tableId });
   const [table, setTable] = useState<RestaurantTable | null>(null);
   const [orders, setOrders] = useState<OrderWithItems[]>([]);
   const [loading, setLoading] = useState(true);
@@ -159,7 +163,10 @@ export function TableDetail({ tableId }: { tableId: string }) {
           <div className="rounded-xl border bg-card p-3">
             <NewSplitForm
               tableId={tableId}
-              openSplits={orders.map((o) => o.subtable)}
+              openSplits={[
+                ...orders.map((o) => o.subtable),
+                ...parked.map((p) => p.subtable),
+              ]}
             />
           </div>
         )}
@@ -174,6 +181,12 @@ export function TableDetail({ tableId }: { tableId: string }) {
             {t("qr.open.button")}
           </button>
         )}
+
+        <ParkedCards
+          tableId={tableId}
+          tableName={table?.name}
+          onResumed={(row) => router.push(mRoutes.order(tableId, row.subtable))}
+        />
 
         {orders.map((o) => {
           const label = o.subtable ?? t("pos.wholeTable");

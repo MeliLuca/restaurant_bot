@@ -1,5 +1,6 @@
 "use client";
 
+import { ParkedCards } from "@/components/parked/parked-cards";
 import { useEffect, useState, useRef } from "react";
 import { notesForCategory } from "@/lib/pos/variation-selection";
 import { useRouter } from "next/navigation";
@@ -87,7 +88,7 @@ export function OrderScreenB({ target }: { target: OrderTarget }) {
       : mRoutes.table(tableId);
 
   const { openOrder, loaded, refresh } = useOpenOrder();
-  const { send, busy, covers, needsCovers } = useOrderActions({
+  const { send, pause, busy, covers, needsCovers } = useOrderActions({
     openOrder,
     openOrderLoaded: loaded,
     onOrderChanged: refresh,
@@ -244,6 +245,13 @@ export function OrderScreenB({ target }: { target: OrderTarget }) {
     }
   }
 
+  async function handlePause() {
+    if (nameDraft && !(await nameDraft.commit())) return;
+    if (!(await pause())) return;
+    setTicketOpen(false);
+    router.push(takeaway ? mRoutes.takeaway() : mRoutes.table(tableId));
+  }
+
   async function handleSend() {
     // the name first: the kitchen slip prints what the order row says
     if (nameDraft && !(await nameDraft.commit())) return;
@@ -301,6 +309,14 @@ export function OrderScreenB({ target }: { target: OrderTarget }) {
             <TakeawayCapacityBanner openOrder={openOrder} onChanged={refresh} />
           </div>
         )}
+
+        <ParkedCards
+          {...(target.kind === "takeaway"
+            ? { orderId: target.orderId }
+            : { tableId, subtable })}
+          tableName={table?.name}
+          className="max-h-[45%] shrink-0 overflow-y-auto px-3 pt-3"
+        />
 
         {error && (
           <p className="p-4 text-sm text-destructive">{t("m.loadFailed")}</p>
@@ -407,6 +423,7 @@ export function OrderScreenB({ target }: { target: OrderTarget }) {
           total={pendingTotal}
           busy={busy}
           onSend={() => void handleSend()}
+          onPause={() => void handlePause()}
           top={nameDraft && <TakeawayNameField draft={nameDraft} />}
         />
       )}
