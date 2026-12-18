@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/constants";
+import { modifierAmounts } from "@/lib/money";
 import type {
   CustomDishProposal,
   LineChoice,
@@ -21,18 +22,25 @@ import { useT, type TFn } from "@/lib/i18n/use-translation";
 import { cn } from "@/lib/utils";
 
 /** "+ X" / "− X" by isRemoval — never by the sign of the price */
-function ModifierList({ choice }: { choice: Pick<LineChoice, "modifiers" | "notes"> }) {
+function ModifierList({
+  choice,
+  quantity,
+}: {
+  choice: Pick<LineChoice, "modifiers" | "notes">;
+  quantity: number;
+}) {
   if (choice.modifiers.length === 0 && choice.notes.length === 0) return null;
+  const amounts = modifierAmounts(choice.modifiers, quantity);
   return (
     <ul className="mt-1 flex flex-col gap-0.5 pl-3 text-xs text-muted-foreground">
-      {choice.modifiers.map((m) => (
+      {choice.modifiers.map((m, mi) => (
         <li key={`${m.ingredientId}:${m.isRemoval}`} className="flex justify-between gap-2">
           <span>
             {m.isRemoval ? "− " : "+ "}
             {m.name}
           </span>
-          {!m.isRemoval && m.priceAdjustment > 0 && (
-            <span className="tabular-nums">+{formatMoney(m.priceAdjustment)}</span>
+          {amounts[mi] > 0 && (
+            <span className="tabular-nums">+{formatMoney(amounts[mi])}</span>
           )}
         </li>
       ))}
@@ -126,7 +134,7 @@ function MenuLineCard({
           <div className="text-xs text-muted-foreground">
             {d.choice.categoryName} · {t("ai.order.each", { amount: formatMoney(unit) })}
           </div>
-          <ModifierList choice={d.choice} />
+          <ModifierList choice={d.choice} quantity={d.quantity} />
           <Flags choice={d.choice} />
           <p className="mt-1 text-xs italic text-muted-foreground/80">“{d.line.sourceText}”</p>
         </div>
@@ -339,7 +347,7 @@ function CustomDishCard({
             />
           )}
         </label>
-        {d.mode === "variation" && <ModifierList choice={{ modifiers: p.modifiers, notes: [] }} />}
+        {d.mode === "variation" && <ModifierList choice={{ modifiers: p.modifiers, notes: [] }} quantity={d.quantity} />}
       </div>
 
       <details className="mt-2">

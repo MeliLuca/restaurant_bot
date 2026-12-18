@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { Minus, Plus, Trash2, X } from "lucide-react";
 import { formatMoney } from "@/lib/constants";
+import { modifierAmounts } from "@/lib/money";
 import { useT } from "@/lib/i18n/use-translation";
 import { LinePressArea } from "@/mobile/components/line-press-area";
 import { cn } from "@/lib/utils";
@@ -69,6 +70,7 @@ export function TicketLinesSheetB({
         )}
         {lines.map((l) => {
           const active = activeId === l.lineId;
+          const amounts = modifierAmounts(l.modifiers, l.quantity);
           return (
             <li key={l.lineId} className={cn(active && "bg-accent/60")}>
               <LinePressArea
@@ -105,7 +107,7 @@ export function TicketLinesSheetB({
                         {l.ingredients}
                       </span>
                     )}
-                    {l.modifiers.map((m) => (
+                    {l.modifiers.map((m, mi) => (
                       <span
                         key={`${m.ingredientId}:${m.isRemoval}`}
                         className={cn(
@@ -117,9 +119,9 @@ export function TicketLinesSheetB({
                           {m.isRemoval ? "− " : "+ "}
                           {m.name}
                         </span>
-                        {m.priceAdjustment > 0 && (
+                        {amounts[mi] > 0 && (
                           <span className="shrink-0 tabular-nums text-muted-foreground">
-                            +{formatMoney(m.priceAdjustment)}
+                            +{formatMoney(amounts[mi])}
                           </span>
                         )}
                       </span>

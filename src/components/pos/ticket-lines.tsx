@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Check, ChevronDown, Users } from "lucide-react";
 import type { OpenOrder, OrderItemWithName, VariationData } from "@/lib/api";
 import { formatMoney } from "@/lib/constants";
+import { modifierAmounts } from "@/lib/money";
 import { orderItemLabel } from "@/lib/menu-display";
 import {
   buildBillSections,
@@ -28,14 +29,15 @@ import { QrLineIcon } from "@/lib/qr-ordering/badges";
 interface ModifierRow {
   key: string;
   name: string;
-  priceAdjustment: number;
+  /** Euros this modifier adds to the price on the row; 0 shows nothing */
+  amount: number;
   isRemoval: boolean;
 }
 
 /** Ingredients caption, selected variations and note rapide under a line, in
- * full (wrapped, never truncated). Additions show their list price as detail
- * (the line price carries the diminishing-scaled surcharge); removals never
- * deduct, so they show no amount. Notes are instructions: italics, no sign.
+ * full (wrapped, never truncated). Additions show what they are charged
+ * (swaps and diminishing scale applied), summing to the surcharge in the row
+ * price; removals never deduct, so they show no amount. Notes are instructions: italics, no sign.
  * Spans only, since the whole line is a button. */
 function LineDetails({
   ingredients,
@@ -58,9 +60,9 @@ function LineDetails({
             {m.isRemoval ? "− " : "+ "}
             {m.name}
           </span>
-          {m.priceAdjustment > 0 && (
+          {m.amount > 0 && (
             <span className="shrink-0 tabular-nums">
-              +{formatMoney(m.priceAdjustment)}
+              +{formatMoney(m.amount)}
             </span>
           )}
         </span>
@@ -205,11 +207,25 @@ function GroupTitle({
   );
 }
 
-function sentModifierRows(i: OrderItemWithName): ModifierRow[] {
-  return (i.order_item_modifiers ?? []).map((m) => ({
+function sentModifierRows(
+  i: OrderItemWithName,
+  quantity: number,
+): ModifierRow[] {
+  const mods = i.order_item_modifiers ?? [];
+  // the swap credit is not stored on the order: the ingredient's listino price
+  const amounts = modifierAmounts(
+    mods.map((m) => ({
+      priceAdjustment: m.price_adjustment,
+      isRemoval: m.is_removal,
+      creditPrice: m.is_removal ? (m.ingredients?.price ?? 0) : undefined,
+    })),
+    quantity,
+  );
+  return mods.map((m, mi) => ({
     key: m.id,
     name: m.name,
-    priceAdjustment: m.price_adjustment,
+    // a split share's price is a fraction: its amounts could not add up
+    amount: i.fraction_of ? 0 : amounts[mi],
     isRemoval: m.is_removal,
   }));
 }
@@ -654,10 +670,10 @@ export function TicketLines({
                   title={shown.title}
                   codice={codice}
                   ingredients={shown.ingredients}
-                  modifiers={l.modifiers.map((m) => ({
+                  modifiers={l.modifiers.map((m, mi) => ({
                     key: `${m.ingredientId}:${m.isRemoval}`,
                     name: m.name,
-                    priceAdjustment: m.priceAdjustment,
+                    amount: modifierAmounts(l.modifiers, l.quantity)[mi],
                     isRemoval: m.isRemoval,
                   }))}
                   notes={l.notes ?? []}
@@ -731,7 +747,10 @@ export function TicketLines({
                       )
                     }
                     ingredients={label.ingredients}
-                    modifiers={sentModifierRows(i)}
+                    modifiers={sentModifierRows(
+                      i,
+                      removing ? row.quantity : shownQty,
+                    )}
                     notes={parseModifiers(i.notes)}
                     price={i.unit_price * (removing ? row.quantity : shownQty)}
                     selected={selected.has(key) && !removing}
@@ -790,7 +809,7 @@ export function TicketLines({
                     icon={i.source === "qr" && <QrLineIcon />}
                     title={label.title}
                     ingredients={label.ingredients}
-                    modifiers={sentModifierRows(i)}
+                    modifiers={sentModifierRows(i, i.quantity)}
                     notes={parseModifiers(i.notes)}
                     price={i.unit_price * i.quantity}
                   />

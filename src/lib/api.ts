@@ -413,7 +413,10 @@ export type OrderItemWithName = OrderItem & {
         categories: { name: string; sort_order: number } | null;
       }
     | null;
-  order_item_modifiers: OrderItemModifier[];
+  order_item_modifiers: (OrderItemModifier & {
+    /** Listino price today, for the swap credit on the bill */
+    ingredients?: { price: number } | null;
+  })[];
 };
 
 export interface OpenOrder {
@@ -426,7 +429,7 @@ export interface OpenOrder {
 async function fetchOrderItems(orderId: string): Promise<OrderItemWithName[]> {
   const { data, error } = await getSupabase()
     .from("order_items")
-    .select("*, menu_items(name, is_coperto, codice, categories(name, sort_order)), order_item_modifiers(*)")
+    .select("*, menu_items(name, is_coperto, codice, categories(name, sort_order)), order_item_modifiers(*, ingredients(price))")
     .eq("order_id", orderId)
     .order("created_at");
   if (error) throw new Error(error.message);
@@ -497,7 +500,7 @@ export async function fetchOpenOrdersWithItems(
 ): Promise<OrderWithItems[]> {
   const { data, error } = await getSupabase()
     .from("orders")
-    .select("*, order_items(*, menu_items(name, is_coperto, codice, categories(name, sort_order)), order_item_modifiers(*))")
+    .select("*, order_items(*, menu_items(name, is_coperto, codice, categories(name, sort_order)), order_item_modifiers(*, ingredients(price)))")
     .eq("table_id", tableId)
     .eq("status", "open")
     .order("opened_at");

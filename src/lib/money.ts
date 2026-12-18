@@ -98,59 +98,69 @@ function netAdditions(
   return net.filter((a) => a.cents > 0).sort((a, b) => b.cents - a.cents);
 }
 
+/** How much of its net price the i-th ingredient pays (i from 0, priciest
+ * first): see addedIngredientsSurcharge. */
+function taperWeight(i: number): number {
+  return (i + 1) ** -0.25;
+}
+
 /**
- * What each modifier is charged, in (fractional) cents, indexed like the
- * input. Swaps and the diminishing scale applied, then scaled down so the
- * entries sum to exactly the rounded surcharge. Analytics attribution — keep
- * pricing itself on addedIngredientsSurcharge.
+ * What each modifier is charged, in whole cents, indexed like the input. Swaps
+ * and the diminishing scale applied; the entries sum to exactly the rounded
+ * surcharge, so the amounts shown on a line add up to its price. Each is the
+ * step the 10-cent-floored running total takes at that ingredient. Display and
+ * analytics — keep pricing itself on addedIngredientsSurcharge.
  */
 export function addedIngredientsCharges(modifiers: PricedModifier[]): number[] {
   const charges = modifiers.map(() => 0);
-  const ranked = netAdditions(modifiers);
   let raw = 0;
-  ranked.forEach(({ index, cents }, i) => {
-    charges[index] = cents * Math.log2(1 + 1 / (i + 1));
-    raw += charges[index];
+  let charged = 0;
+  netAdditions(modifiers).forEach(({ index, cents }, i) => {
+    raw += cents * taperWeight(i);
+    charges[index] = floorToTenCents(raw) - charged;
+    charged += charges[index];
   });
-  if (raw === 0) return charges;
-  const scale = floorToTenCents(raw) / raw;
-  return charges.map((c) => c * scale);
+  return charges;
+}
+
+/** The euros each modifier adds to a line of `units` equal pieces */
+export function modifierAmounts(
+  modifiers: PricedModifier[],
+  units = 1,
+): number[] {
+  return addedIngredientsCharges(modifiers).map((c) => (c * units) / 100);
 }
 
 // Surcharges round DOWN to the 10 cents (house rule: 7,58 → 7,50). The
-// epsilon absorbs float noise: log2 sums that are exactly 200 can land on
+// epsilon absorbs float noise: weighted sums that are exactly 200 can land on
 // 199.99999999999997 and must not floor to 190.
 function floorToTenCents(cents: number): number {
   return Math.floor(cents / 10 + 1e-9) * 10;
 }
 
 /**
- * Extra charge for the ingredients ADDED to a dish, on a diminishing
- * logarithmic scale. Add-ons range ≈€1–€3 and customers heavily modify
- * standard pizzas, so each successive ingredient is charged less than the
- * last. After swaps are settled (netAdditions) the ingredients are ranked
+ * Extra charge for the ingredients ADDED to a dish, on a gentle diminishing
+ * scale. Add-ons range ≈€1–€3 and customers heavily modify standard pizzas,
+ * so each successive ingredient is charged a bit less than the last. After
+ * swaps are settled (netAdditions) the ingredients are ranked
  * most-expensive-first and the i-th one (1-based) is charged at weight:
  *
- *     w(i) = log2(1 + 1/i)            // w(1)=1, w(2)≈0.585, w(3)≈0.415, …
+ *     w(i) = i^(-1/4)        // w(1)=1, w(2)≈0.84, w(3)≈0.76, w(4)≈0.71
  *
- * so P_total = Σ price(i) · w(i). The weights telescope — Σ_{i=1..n} w(i) =
- * log2(n+1) — so when every add-on costs the same this is exactly the old
- * aggregate form S·log2(n+1)/n (n=1 full price, n=2 ≈0.79×, n=3 ≈0.67×, …).
- * Charging per rank rather than tapering the whole sum keeps it MONOTONE:
- * because every weight is ≥ 0 and ranks only shift down (to weaker weights)
- * when a pricier item is inserted, adding an ingredient can never lower the
- * surcharge — the old closed form could (a cheap add-on shrank the factor
- * faster than it grew the sum, dropping the charge). Removing a standard
- * ingredient is never a deduction by itself; it only offsets an addition
- * (a swap). Order-independent: it reads only the current set of modifiers.
- * Euros, rounded DOWN to the 10 cents — only the surcharge is rounded, so a
- * hand-set base price keeps its exact cents.
+ * so P_total = Σ price(i) · w(i). Charging per rank rather than tapering the
+ * whole sum keeps it MONOTONE: because every weight is ≥ 0 and ranks only
+ * shift down (to weaker weights) when a pricier item is inserted, adding an
+ * ingredient can never lower the surcharge. Removing a standard ingredient is
+ * never a deduction by itself; it only offsets an addition (a swap).
+ * Order-independent: it reads only the current set of modifiers. Euros,
+ * rounded DOWN to the 10 cents — only the surcharge is rounded, so a hand-set
+ * base price keeps its exact cents.
  */
 export function addedIngredientsSurcharge(modifiers: PricedModifier[]): number {
   const ranked = netAdditions(modifiers);
   if (ranked.length === 0) return 0;
   const totalCents = ranked.reduce(
-    (sum, { cents }, i) => sum + cents * Math.log2(1 + 1 / (i + 1)),
+    (sum, { cents }, i) => sum + cents * taperWeight(i),
     0,
   );
   return floorToTenCents(totalCents) / 100;

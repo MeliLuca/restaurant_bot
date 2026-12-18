@@ -4,6 +4,7 @@ import { PauseButton } from "@/components/parked/pause-button";
 import type { ReactNode } from "react";
 import { Minus, Plus, Trash2, X } from "lucide-react";
 import { formatMoney } from "@/lib/constants";
+import { modifierAmounts } from "@/lib/money";
 import { useT } from "@/lib/i18n/use-translation";
 import { LinePressArea } from "@/mobile/components/line-press-area";
 import {
@@ -66,97 +67,100 @@ export function TicketLinesSheet({
         {lines.length === 0 && (
           <li className="p-4 text-muted-foreground">{t("m.emptyTicket")}</li>
         )}
-        {lines.map((l) => (
-          <li key={l.lineId} className="flex flex-col gap-2 p-3">
-            <LinePressArea
-              onLongPress={
-                canEditLine(l.menuItemId) ? () => onEditModifiers(l) : undefined
-              }
-              className="-m-1 flex flex-col gap-2 rounded-lg p-1"
-            >
-              <div className="flex items-start gap-2">
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-base leading-snug">{l.name}</span>
-                  {l.ingredients && (
-                    <span className="text-sm leading-snug text-muted-foreground">
-                      {l.ingredients}
-                    </span>
-                  )}
-                </span>
-                <span className="shrink-0 text-base font-semibold tabular-nums">
-                  {formatMoney(lineUnitPrice(l) * l.quantity)}
-                </span>
-              </div>
-
-              {(l.modifiers.length > 0 || !!l.notes?.length) && (
-                <ul className="pl-3 text-xs text-muted-foreground">
-                  {l.modifiers.map((m) => (
-                    <li
-                      key={`${m.ingredientId}:${m.isRemoval}`}
-                      className="flex justify-between gap-2"
-                    >
-                      <span className="min-w-0 truncate">
-                        {m.isRemoval ? "− " : "+ "}
-                        {m.name}
+        {lines.map((l) => {
+          const amounts = modifierAmounts(l.modifiers, l.quantity);
+          return (
+            <li key={l.lineId} className="flex flex-col gap-2 p-3">
+              <LinePressArea
+                onLongPress={
+                  canEditLine(l.menuItemId) ? () => onEditModifiers(l) : undefined
+                }
+                className="-m-1 flex flex-col gap-2 rounded-lg p-1"
+              >
+                <div className="flex items-start gap-2">
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-base leading-snug">{l.name}</span>
+                    {l.ingredients && (
+                      <span className="text-sm leading-snug text-muted-foreground">
+                        {l.ingredients}
                       </span>
-                      {m.priceAdjustment > 0 && (
-                        <span className="shrink-0 tabular-nums">
-                          +{formatMoney(m.priceAdjustment)}
+                    )}
+                  </span>
+                  <span className="shrink-0 text-base font-semibold tabular-nums">
+                    {formatMoney(lineUnitPrice(l) * l.quantity)}
+                  </span>
+                </div>
+
+                {(l.modifiers.length > 0 || !!l.notes?.length) && (
+                  <ul className="pl-3 text-xs text-muted-foreground">
+                    {l.modifiers.map((m, mi) => (
+                      <li
+                        key={`${m.ingredientId}:${m.isRemoval}`}
+                        className="flex justify-between gap-2"
+                      >
+                        <span className="min-w-0 truncate">
+                          {m.isRemoval ? "− " : "+ "}
+                          {m.name}
                         </span>
-                      )}
-                    </li>
-                  ))}
-                  {l.notes?.map((n) => (
-                    <li key={`note:${n}`} className="truncate italic">
-                      {n}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </LinePressArea>
+                        {amounts[mi] > 0 && (
+                          <span className="shrink-0 tabular-nums">
+                            +{formatMoney(amounts[mi])}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                    {l.notes?.map((n) => (
+                      <li key={`note:${n}`} className="truncate italic">
+                        {n}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </LinePressArea>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                aria-label={t("pos.decrease", { name: l.name })}
-                onClick={() => setQuantity(l.lineId, l.quantity - 1)}
-                className="flex h-11 w-11 items-center justify-center rounded-lg border"
-              >
-                <Minus className="h-4 w-4" />
-              </button>
-              <span className="w-8 text-center text-base font-semibold tabular-nums">
-                {l.quantity}
-              </span>
-              <button
-                type="button"
-                aria-label={t("pos.increase", { name: l.name })}
-                onClick={() => setQuantity(l.lineId, l.quantity + 1)}
-                className="flex h-11 w-11 items-center justify-center rounded-lg border"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-
-              {canEditLine(l.menuItemId) && (
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => onEditModifiers(l)}
-                  className="ml-1 min-h-11 rounded-lg border px-3 text-sm font-medium text-primary"
+                  aria-label={t("pos.decrease", { name: l.name })}
+                  onClick={() => setQuantity(l.lineId, l.quantity - 1)}
+                  className="flex h-11 w-11 items-center justify-center rounded-lg border"
                 >
-                  {t("m.variations")}
+                  <Minus className="h-4 w-4" />
                 </button>
-              )}
+                <span className="w-8 text-center text-base font-semibold tabular-nums">
+                  {l.quantity}
+                </span>
+                <button
+                  type="button"
+                  aria-label={t("pos.increase", { name: l.name })}
+                  onClick={() => setQuantity(l.lineId, l.quantity + 1)}
+                  className="flex h-11 w-11 items-center justify-center rounded-lg border"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
 
-              <button
-                type="button"
-                aria-label={t("pos.remove", { name: l.name })}
-                onClick={() => removeItem(l.lineId)}
-                className="ml-auto flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          </li>
-        ))}
+                {canEditLine(l.menuItemId) && (
+                  <button
+                    type="button"
+                    onClick={() => onEditModifiers(l)}
+                    className="ml-1 min-h-11 rounded-lg border px-3 text-sm font-medium text-primary"
+                  >
+                    {t("m.variations")}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  aria-label={t("pos.remove", { name: l.name })}
+                  onClick={() => removeItem(l.lineId)}
+                  className="ml-auto flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </li>
+          );
+        })}
       </ul>
 
       {lines.length > 0 && (
