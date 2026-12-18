@@ -3,13 +3,16 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, ReceiptText, Search, ShoppingBag } from "lucide-react";
+import { Plus, ReceiptText, Search, ShoppingBag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { DeleteTakeawayDialog } from "@/components/takeaway/delete-takeaway-dialog";
 import { LoadDot, pressureDetail } from "@/components/takeaway/load-dot";
+import { fetchOpenOrderById, type OpenOrder } from "@/lib/api";
 import { formatMoney } from "@/lib/constants";
+import { useIsCashDesk } from "@/lib/device";
 import {
   DEFAULT_SLOT_CONFIG,
   buildSlots,
@@ -20,6 +23,7 @@ import {
   type SlotConfig,
 } from "@/lib/takeaway/slots";
 import { arrangeFamilies } from "@/lib/takeaway/families";
+import { takeawayLabel } from "@/lib/takeaway/label";
 import type { SlotPressure } from "@/lib/takeaway/load";
 import { urgencyOf } from "@/lib/takeaway/urgency";
 import {
@@ -39,6 +43,8 @@ interface TakeawayBoardProps {
   orders: Order[];
   status: TakeawayStatusFilter;
   onStatusChange: (status: TakeawayStatusFilter) => void;
+  /** Re-read the orders after one was deleted here */
+  onChanged: () => Promise<void>;
   config?: SlotConfig;
   /** Frozen by the page so the grid and the "late" marks agree with each other */
   now: Date;
@@ -59,6 +65,7 @@ export function TakeawayBoard({
   orders,
   status,
   onStatusChange,
+  onChanged,
   config = DEFAULT_SLOT_CONFIG,
   now,
   pressureAt,
@@ -67,6 +74,11 @@ export function TakeawayBoard({
   const t = useT();
   const setTakeaway = useTicketStore((s) => s.setTakeaway);
   const canTakeOrders = usePermission("take_orders");
+  // Same gate as "Elimina asporto" in the cassa
+  const canCheckout = usePermission("checkout_orders");
+  const isCashDesk = useIsCashDesk();
+  const canDelete = canCheckout && isCashDesk;
+  const [deleting, setDeleting] = useState<OpenOrder | null>(null);
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const [query, setQuery] = useState("");
   const [slotKey, setSlotKey] = useState<string | null>(null);
@@ -124,6 +136,25 @@ export function TakeawayBoard({
       router.push("/pos");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("takeaway.couldNotLoad"));
+    }
+  }
+
+  /** Read fresh: the row may be behind a payment just taken elsewhere */
+  async function askDelete(order: Order) {
+    try {
+      const fresh = await fetchOpenOrderById(order.id);
+      if (fresh) {
+        setDeleting(fresh);
+        return;
+      }
+      toast.info(
+        t("cassa.header.deleteTakeawayGone", { name: takeawayLabel(order) }),
+      );
+      await onChanged();
+    } catch (e) {
+      toast.error(
+        e instanceof Error ? e.message : t("cassa.header.deleteFailed"),
+      );
     }
   }
 
@@ -327,19 +358,34 @@ export function TakeawayBoard({
                           })}
                         </div>
                       </div>
+                      {canDelete && o.status === "open" && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="mr-3 h-11 w-11 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          aria-label={t("cassa.header.deleteTakeawayAria", {
+                            name: takeawayLabel(o),
+                          })}
+                          title={t("cassa.header.deleteTakeawayConfirm")}
+                          onClick={() => void askDelete(o)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                       {canTakeOrders && o.status === "open" && (
                         <>
                           <Button
                             variant="outline"
                             size="sm"
                             className="h-10 shrink-0"
+                            title={t("takeaway.addOrder")}
                             aria-label={t("takeaway.addOrderAria", {
                               name: o.customer_name ?? "",
                             })}
                             onClick={() => void addOrder(o)}
                           >
-                            <Plus className="h-4 w-4 sm:mr-1" />
-                            <span className="hidden sm:inline">
+                            <Plus className="h-4 w-4 lg:mr-1" />
+                            <span className="hidden lg:inline">
                               {t("takeaway.addOrder")}
                             </span>
                           </Button>
@@ -368,6 +414,13 @@ export function TakeawayBoard({
           {t("takeaway.countSummary", { count: filtered.length })}
         </p>
       )}
+
+      <DeleteTakeawayDialog
+        target={deleting}
+        hasParked={deleting !== null && parkedIds.has(deleting.order.id)}
+        onClose={() => setDeleting(null)}
+        onDeleted={onChanged}
+      />
     </div>
   );
 }

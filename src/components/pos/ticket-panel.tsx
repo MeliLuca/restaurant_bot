@@ -57,6 +57,7 @@ import { LinkedBillsDialog } from "./linked-bills-dialog";
 import { createFollowUpOrder } from "@/lib/takeaway/api";
 import { useRouter } from "next/navigation";
 import { ParkedCards, useParkedFor } from "@/components/parked/parked-cards";
+import { takeawayLabel } from "@/lib/takeaway/label";
 import { usePayGuard } from "@/components/parked/pay-guard";
 import { tableHasParked } from "@/stores/parked-store";
 import { TicketHeader } from "./ticket-header";
@@ -101,7 +102,6 @@ export function TicketPanel({
     mode,
     tableId,
     tableName,
-    takeawayName,
     subtable,
     lines,
     setTable,
@@ -248,7 +248,7 @@ export function TicketPanel({
           total: openOrder.order.total,
           paidAmount: openOrder.payments.reduce((s, p) => s + p.amount, 0),
           tableId: null,
-          name: takeawayName ?? "",
+          name: takeawayLabel(openOrder.order),
           takeaway: true,
         });
         return;
@@ -728,7 +728,12 @@ export function TicketPanel({
               disabled={busy}
               onClick={() => void confirmDeleteOrders()}
             >
-              <Trash2 className="mr-2 h-4 w-4" /> {t("cassa.header.deleteConfirm")}
+              <Trash2 className="mr-2 h-4 w-4" />{" "}
+              {t(
+                deleteInfo?.takeaway
+                  ? "cassa.header.deleteTakeawayConfirm"
+                  : "cassa.header.deleteConfirm",
+              )}
             </Button>
           </div>
         </DialogContent>

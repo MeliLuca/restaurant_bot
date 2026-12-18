@@ -34,10 +34,13 @@ export const it = {
   deleteFailed: "Eliminazione non riuscita",
   deleteTakeaway: "Elimina conto asporto",
   takeawayActions: "Azioni asporto",
-  deleteTakeawayTitle: "Eliminare il conto d'asporto di {name}?",
+  deleteTakeawayTitle: "Eliminare l'asporto {name}?",
   deleteTakeawayBody:
     "Il conto aperto (totale {total}) viene eliminato definitivamente (non recuperabile) e tolto da ogni conteggio della serata.",
-  deleteTakeawayDone: "Conto d'asporto di {name} eliminato",
+  deleteTakeawayDone: "Asporto {name} eliminato",
+  deleteTakeawayConfirm: "Elimina asporto",
+  deleteTakeawayAria: "Elimina asporto {name}",
+  deleteTakeawayGone: "Asporto {name} già chiuso o eliminato",
   deleteNothing: "Nessun ordine aperto su questo tavolo",
 };
 
@@ -74,9 +77,12 @@ export const en: typeof it = {
   deleteFailed: "Delete failed",
   deleteTakeaway: "Delete take-away bill",
   takeawayActions: "Take-away actions",
-  deleteTakeawayTitle: "Delete the take-away bill of {name}?",
+  deleteTakeawayTitle: "Delete take-away {name}?",
   deleteTakeawayBody:
     "The open bill (total {total}) is permanently deleted (cannot be recovered) and removed from every count of the night.",
-  deleteTakeawayDone: "Take-away bill of {name} deleted",
+  deleteTakeawayDone: "Take-away {name} deleted",
+  deleteTakeawayConfirm: "Delete take-away",
+  deleteTakeawayAria: "Delete take-away {name}",
+  deleteTakeawayGone: "Take-away {name} already closed or deleted",
   deleteNothing: "No open order on this table",
 };

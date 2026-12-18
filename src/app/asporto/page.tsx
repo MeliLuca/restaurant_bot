@@ -140,6 +140,7 @@ export default function TakeawayPage() {
           orders={orders}
           status={status}
           onStatusChange={setStatus}
+          onChanged={refresh}
           config={config}
           now={now}
           pressureAt={
