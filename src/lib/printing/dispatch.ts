@@ -261,13 +261,14 @@ async function dispatchOne(
   orderId: string | null,
   payload: PrintPayload,
   kind: PrintJobKind,
+  labelPrefix: string,
 ): Promise<DispatchResult> {
   return dispatchBuffer(
     orderId,
     payload.printer,
     renderTicket(payload),
     kind,
-    targetLabel(payload.ticket.meta),
+    `${labelPrefix}${targetLabel(payload.ticket.meta)}`,
   );
 }
 
@@ -341,6 +342,8 @@ export function dispatchPayloads(
   orderId: string | null,
   payloads: PrintPayload[],
   kind: PrintJobKind,
+  /** prepended to the job label (e.g. "RISTAMPA · ", see reprint.ts) */
+  labelPrefix = "",
 ): Promise<DispatchResult[]> {
-  return Promise.all(payloads.map((p) => dispatchOne(orderId, p, kind)));
+  return Promise.all(payloads.map((p) => dispatchOne(orderId, p, kind, labelPrefix)));
 }
