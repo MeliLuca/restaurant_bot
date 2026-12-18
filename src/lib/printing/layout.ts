@@ -245,7 +245,36 @@ function layoutItems(
   }
 
   const modStyle = { ...style, bold: block.modifierBold };
+  const up = (t: string) => (block.uppercase ? t.toUpperCase() : t);
+  const modText = (raw: string) => {
+    const mod = block.modifierUppercase ? raw.toUpperCase() : raw;
+    return block.modifierAsterisks ? `* ${mod} *` : mod;
+  };
+  // Compact rows (user request 2026-12-18): "3x BASE   salsiccia, friarielli"
+  // under a section title printed once; heads padded to the section's longest
+  // so the ingredients line up; no blank line between them.
+  const head = (l: (typeof lines)[number]) => `${l.quantity}x ${up(l.name)}`;
+  const headW = new Map<string, number>();
+  for (const l of lines) {
+    if (l.section) headW.set(l.section, Math.max(headW.get(l.section) ?? 0, head(l).length));
+  }
+  let section: string | undefined;
   for (const line of lines) {
+    if (line.section !== section && line.section) b.push(line.section, { ...style, bold: true }, block.id);
+    section = line.section;
+    if (line.section) {
+      const h = head(line).padEnd(headW.get(line.section)!);
+      const inline = h.length + 1 <= cols - 8;
+      const indent = inline ? " ".repeat(h.length + 1) : " ".repeat(Math.min(block.modifierIndent, cols - 1));
+      const ing = wrap(up((line.ingredients ?? []).join(", ")), cols - indent.length);
+      if (inline && ing.length) b.push(`${h} ${ing.shift()}`, style, block.id);
+      else b.push(inline ? h.trimEnd() : head(line), style, block.id);
+      for (const l of ing) b.push(`${indent}${l}`, style, block.id);
+      for (const raw of line.modifiers) {
+        for (const modLine of wrap(modText(raw), cols - indent.length)) b.push(`${indent}${modLine}`, modStyle, block.id);
+      }
+      continue;
+    }
     const qty = String(line.quantity).padStart(2).slice(0, 2);
     const name = block.uppercase ? line.name.toUpperCase() : line.name;
     const nameLines = wrap(name, nameW);

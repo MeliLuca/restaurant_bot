@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import type { RestaurantSettings } from "@/lib/database.types";
+import { layoutTicket } from "./layout";
+import { createBlock, standardTemplate } from "./template";
+import type { ProductionTicket } from "./types";
+
+// Compact slip rows (user request 2026-12-18): section title once, head +
+// ingredients on one row, wrapped under the ingredients, no blank lines.
+const company = { business_name: "X" } as RestaurantSettings;
+const meta = { ticketNumber: 1, tableName: "5", subtable: null, customerName: null, serverName: null, openedAt: "2026-12-18T12:00:00Z", covers: null, pickupAt: null };
+
+const print = (lines: ProductionTicket["lines"]) => {
+  const doc = layoutTicket(
+    { ...standardTemplate("COMANDA"), blocks: [createBlock("items", "COMANDA")] },
+    { kind: "CUCINA", meta, company, lines },
+    company,
+    "80mm",
+  );
+  return { texts: doc.lines.map((l) => l.text), cols: doc.lines.map((l) => l.cols) };
+};
+
+const pz = (quantity: number, name: string, ingredients: string[], modifiers: string[] = []) =>
+  ({ quantity, name, ingredients, modifiers, section: "PIZZE" as const });
+
+describe("compact slip rows", () => {
+  it("section title once, one row per pizza, heads padded, no blank lines", () => {
+    const { texts } = print([pz(3, "BASE", ["salsiccia", "friarielli"]), pz(2, "* BIANCA *", ["patate"])]);
+    expect(texts).toEqual([
+      "PIZZE",
+      "3x BASE       SALSICCIA, FRIARIELLI",
+      "2x * BIANCA * PATATE",
+    ]);
+  });
+
+  it("wraps aligned under the ingredients, never past the columns", () => {
+    const ing = ["speck di sauris", "noci", "gorgonzola dolce", "salsiccia", "friarielli", "pomodorini"];
+    const { texts, cols } = print([pz(1, "BASE", ing)]);
+    expect(texts.length).toBeGreaterThan(2);
+    for (const t of texts.slice(2)) expect(t.startsWith(" ".repeat("1x BASE ".length))).toBe(true);
+    texts.forEach((t, i) => expect(t.length).toBeLessThanOrEqual(cols[i]));
+  });
+
+  it("note under the compact row, at the ingredients' column", () => {
+    const { texts } = print([pz(1, "BASE", ["funghi"], ["ben cotta"])]);
+    expect(texts).toEqual(["PIZZE", "1x BASE FUNGHI", "        * BEN COTTA *"]);
+  });
+
+  it("new title when the section changes", () => {
+    const { texts } = print([pz(1, "BASE", ["funghi"]), { ...pz(1, "INSALATA", ["misticanza"]), section: "INSALATE" }]);
+    expect(texts.filter((t) => t === "PIZZE" || t === "INSALATE")).toEqual(["PIZZE", "INSALATE"]);
+  });
+
+  it("plain lines unchanged", () => {
+    const { texts } = print([{ quantity: 2, name: "Tagliata", modifiers: ["no rucola"] }]);
+    expect(texts).toEqual([" 2 TAGLIATA", "   * NO RUCOLA *"]);
+  });
+});
