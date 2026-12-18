@@ -7,6 +7,7 @@ import { formatMoney } from "@/lib/constants";
 import { findOpenTakeawayByName } from "@/lib/takeaway/api";
 import { formatTime } from "@/lib/takeaway/slots";
 import type { Order } from "@/lib/database.types";
+import { useParkedOrders } from "@/stores/parked-store";
 import { useT } from "@/lib/i18n/use-translation";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,8 @@ export function TakeawayPicker({
   onAddToExisting,
 }: TakeawayPickerProps) {
   const t = useT();
+  const { rows: parked } = useParkedOrders();
+  const parkedIds = new Set(parked.map((p) => p.order_id));
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
 
@@ -119,18 +122,32 @@ export function TakeawayPicker({
                       e.preventDefault();
                       pick(o);
                     }}
-                    className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-left transition-colors hover:bg-accent"
+                    className={cn(
+                      "flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-left transition-colors hover:bg-accent",
+                      parkedIds.has(o.id) &&
+                        "border-2 border-dashed border-orange-500 bg-orange-500/5",
+                    )}
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <ShoppingBag className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <span className="min-w-0">
-                        <span className="block truncate font-medium">
+                        <span
+                          className={cn(
+                            "block truncate font-medium",
+                            parkedIds.has(o.id) && "text-orange-600 dark:text-orange-400",
+                          )}
+                        >
                           {o.customer_name || (
                             <span className="italic text-muted-foreground">
                               {t("takeaway.noName")}
                             </span>
                           )}
                         </span>
+                        {parkedIds.has(o.id) && (
+                          <span className="block text-xs font-semibold text-orange-600 dark:text-orange-400">
+                            {t("parked.waiting")}
+                          </span>
+                        )}
                         <span className="block text-xs text-muted-foreground">
                           {o.pickup_at === null
                             ? t("pos.openedAt", {

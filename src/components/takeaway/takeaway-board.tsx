@@ -29,6 +29,7 @@ import {
 import type { Order } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
 import { cn } from "@/lib/utils";
+import { useParkedOrders } from "@/stores/parked-store";
 import { useTicketStore } from "@/stores/ticket-store";
 import { useAuthStore, usePermission } from "@/stores/auth-store";
 
@@ -69,6 +70,8 @@ export function TakeawayBoard({
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const [query, setQuery] = useState("");
   const [slotKey, setSlotKey] = useState<string | null>(null);
+  const { rows: parked } = useParkedOrders();
+  const parkedIds = new Set(parked.map((p) => p.order_id));
 
   const slots = useMemo(() => buildSlots(config, now), [config, now]);
 
@@ -255,6 +258,8 @@ export function TakeawayBoard({
                           : urgency === "soon"
                             ? "border-l-amber-500"
                             : "border-l-transparent",
+                        parkedIds.has(o.id) &&
+                          "border-2 border-dashed border-orange-500 bg-orange-500/5",
                       )}
                     >
                       <div className="w-14 shrink-0 text-base font-semibold tabular-nums">
@@ -265,17 +270,32 @@ export function TakeawayBoard({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           {o.delivery_number !== null && (
-                            <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground tabular-nums">
+                            <span
+                              className={cn(
+                                "shrink-0 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground tabular-nums",
+                                parkedIds.has(o.id) && "bg-orange-500 text-white",
+                              )}
+                            >
                               #{o.delivery_number}
                             </span>
                           )}
-                          <span className="truncate font-medium">
+                          <span
+                            className={cn(
+                              "truncate font-medium",
+                              parkedIds.has(o.id) && "text-orange-600 dark:text-orange-400",
+                            )}
+                          >
                             {o.customer_name || (
                               <span className="italic text-muted-foreground">
                                 {t("takeaway.noName")}
                               </span>
                             )}
                           </span>
+                          {parkedIds.has(o.id) && (
+                            <span className="shrink-0 rounded-full border border-orange-500 px-2 py-0.5 text-[11px] font-semibold text-orange-600 dark:text-orange-400">
+                              {t("parked.waiting")}
+                            </span>
+                          )}
                           {row.isFollowUp && (
                             <span className="shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                               {row.parentNumber === null

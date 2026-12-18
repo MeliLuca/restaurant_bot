@@ -21,6 +21,7 @@ import type { Order } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
 import { cn } from "@/lib/utils";
 import { useAuthStore, usePermission } from "@/stores/auth-store";
+import { useParkedOrders } from "@/stores/parked-store";
 import { useTicketStore } from "@/stores/ticket-store";
 import { mRoutes } from "@/mobile/lib/routes";
 import { MHeader, DesktopSwitch } from "./m-header";
@@ -50,6 +51,8 @@ export function TakeawayList() {
   const [query, setQuery] = useState("");
   const [slotKey, setSlotKey] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
+  const { rows: parked } = useParkedOrders();
+  const parkedIds = new Set(parked.map((p) => p.order_id));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -249,6 +252,8 @@ export function TakeawayList() {
                         : soon
                           ? "border-l-amber-500"
                           : "border-l-transparent",
+                      parkedIds.has(o.id) &&
+                        "border-2 border-dashed border-orange-500 bg-orange-500/5",
                     )}
                   >
                     <button
@@ -264,11 +269,21 @@ export function TakeawayList() {
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5">
                           {o.delivery_number !== null && (
-                            <span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold text-primary-foreground tabular-nums">
+                            <span
+                              className={cn(
+                                "shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold text-primary-foreground tabular-nums",
+                                parkedIds.has(o.id) && "bg-orange-500 text-white",
+                              )}
+                            >
                               #{o.delivery_number}
                             </span>
                           )}
-                          <span className="truncate font-semibold">
+                          <span
+                            className={cn(
+                              "truncate font-semibold",
+                              parkedIds.has(o.id) && "text-orange-600 dark:text-orange-400",
+                            )}
+                          >
                             {o.customer_name || (
                               <span className="italic text-muted-foreground">
                                 {t("takeaway.noName")}
@@ -276,6 +291,11 @@ export function TakeawayList() {
                             )}
                           </span>
                         </span>
+                        {parkedIds.has(o.id) && (
+                          <span className="block text-xs font-semibold text-orange-600 dark:text-orange-400">
+                            {t("parked.waiting")}
+                          </span>
+                        )}
                         <span className="block truncate text-xs text-muted-foreground">
                           {followUp
                             ? t("takeaway.followUpOf", {
