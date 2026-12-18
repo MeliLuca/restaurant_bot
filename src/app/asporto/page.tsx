@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { RotateCcw, ShoppingBag, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import {
   type TakeawayStatusFilter,
 } from "@/lib/takeaway/api";
 import { resetDeliveryCounter } from "@/lib/api";
+import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
 import { useTakeawayPressure } from "@/hooks/use-takeaway-load";
 import type { Order } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
@@ -32,20 +33,28 @@ export default function TakeawayPage() {
   // The board reads the evening as a whole: no ticket in hand, nothing to move.
   const { config, load, refresh: refreshLoad } = useTakeawayPressure(null);
 
+  // Refreshes overlap now that other devices trigger them: only the latest one
+  // may write, or a slow "open" answer would land under the "closed" filter.
+  const latestRefresh = useRef(0);
   const refresh = useCallback(async () => {
+    const id = ++latestRefresh.current;
     if (!canView) {
       setLoading(false);
       return;
     }
     try {
-      setOrders(await fetchTakeawayOrders(status));
+      const rows = await fetchTakeawayOrders(status);
+      if (id !== latestRefresh.current) return;
+      setOrders(rows);
       await refreshLoad();
+      if (id !== latestRefresh.current) return;
       setNow(new Date());
       setError(null);
     } catch (e) {
+      if (id !== latestRefresh.current) return;
       setError(e instanceof Error ? e.message : t("takeaway.couldNotLoad"));
     } finally {
-      setLoading(false);
+      if (id === latestRefresh.current) setLoading(false);
     }
   }, [canView, status, t, refreshLoad]);
 
@@ -60,13 +69,13 @@ export default function TakeawayPage() {
     return () => clearInterval(id);
   }, []);
 
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void refresh();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [refresh]);
+  // Take-aways are opened, filled and paid on other devices too.
+  useRealtimeRefresh(
+    "takeaway-board",
+    ["orders", "order_items"],
+    refresh,
+    canView,
+  );
 
   async function resetCounter() {
     try {
