@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { lineToDecrement, useTicketStore, type SelectedModifier } from "./ticket-store";
+import { lineToDecrement, linesFor, unsentKeys, useTicketStore, type SelectedModifier } from "./ticket-store";
 import { buildCustomSpec } from "@/lib/custom-dish/spec";
 import { proposal } from "@/lib/custom-dish/proposal-fixture";
 
@@ -153,5 +153,71 @@ describe("lineToDecrement", () => {
     s().addItem(diavola);
     s().composeVariation(diavola, 1, { modifiers: [], notes: ["Prima"], basePrice: null });
     expect(lineToDecrement(s().lines, diavola.id)?.notes).toEqual(["Prima"]);
+  });
+});
+
+describe("ordine in pausa: stash per target", () => {
+  beforeEach(() => useTicketStore.setState(initial, true));
+  const s = () => useTicketStore.getState();
+  const dish = { id: "m-x", name: "Margherita", price: 6 };
+
+  function twoTables() {
+    s().setTable("A", "T1");
+    s().addItem(dish);
+    s().setDraftCovers(2);
+    s().setTable("B", "T2");
+    s().addItem(dish);
+  }
+
+  it("unsentKeys include il target corrente e gli stash", () => {
+    twoTables();
+    expect(unsentKeys(s()).sort()).toEqual(["t:A:", "t:B:"]);
+  });
+
+  it("il target corrente svuotato non conta, anche se ha ancora uno stash", () => {
+    twoTables();
+    s().setTable("A", "T1");
+    s().removeItem(s().lines[0].lineId);
+    expect(unsentKeys(s())).toEqual(["t:B:"]);
+    expect(linesFor(s(), "t:A:").lines).toEqual([]);
+  });
+
+  it("dropTarget svuota tutto e tornando al tavolo non riappare nulla", () => {
+    twoTables();
+    s().setClaim("t:A:", "row-1");
+    s().setTable("A", "T1");
+    s().dropTarget("t:A:");
+    expect(s().lines).toEqual([]);
+    s().setTable("B", "T2");
+    s().setTable("A", "T1");
+    expect(s().lines).toEqual([]);
+    expect(s().draftCovers["t:A:"]).toBeUndefined();
+    expect(s().claims["t:A:"]).toBeUndefined();
+  });
+
+  it("dropTarget su un target non corrente non tocca quello corrente", () => {
+    twoTables();
+    s().dropTarget("t:A:");
+    expect(s().lines).toHaveLength(1);
+    expect(unsentKeys(s())).toEqual(["t:B:"]);
+  });
+
+  it("restoreTarget rigenera i lineId e precede le righe locali", () => {
+    s().setTable("A", "T1");
+    s().addItem(dish);
+    const local = s().lines[0];
+    const parked = [{ ...local, lineId: "old", quantity: 3 }];
+    s().restoreTarget("t:A:", parked, 3);
+    expect(s().lines.map((l) => l.quantity)).toEqual([3, 1]);
+    expect(s().lines[0].lineId).not.toBe("old");
+    expect(s().draftCovers["t:A:"]).toBe(3);
+  });
+
+  it("restoreTarget su un altro target finisce nel suo stash", () => {
+    s().setTable("B", "T2");
+    s().restoreTarget("t:A:", [{ lineId: "x", menuItemId: "m-x", name: "n", unitPrice: 6, quantity: 2, modifiers: [] }], null);
+    expect(s().lines).toEqual([]);
+    s().setTable("A", "T1");
+    expect(s().lines).toHaveLength(1);
   });
 });

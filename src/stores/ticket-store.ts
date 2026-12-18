@@ -134,7 +134,7 @@ export type { TicketTotals } from "@/lib/money";
 
 export type TicketMode = "table" | "takeaway";
 
-interface TicketState {
+export interface TicketState {
   mode: TicketMode;
   /** Table the ticket belongs to (table mode); null = no table selected yet */
   tableId: string | null;
@@ -153,6 +153,15 @@ interface TicketState {
    * yet, stashed per target like the lines are. A dine-in order is created
    * lazily on the first send, so the number has to live somewhere until then. */
   draftCovers: Record<string, number>;
+  /** Parked rows this device has resumed (targetKey → parked_orders.id): while
+   * one is here the lines are ours to save and send */
+  claims: Record<string, string>;
+  setClaim: (key: string, parkedId: string | null) => void;
+  /** Forget a target's unsent lines altogether (they now live in the database,
+   * or belong to another device), so no stash can bring them back */
+  dropTarget: (key: string) => void;
+  /** Put a parked order's lines back on their target, ahead of local ones */
+  restoreTarget: (key: string, lines: TicketLine[], covers: number | null) => void;
 
   /** Switch dine-in / take-away; the in-progress ticket is stashed as a draft */
   setMode: (mode: TicketMode) => void;
@@ -236,7 +245,7 @@ type TargetFields = Pick<
 >;
 
 /** Stable identity of the current ticket target; null = nothing selected */
-function draftKey(s: TargetFields): string | null {
+export function targetKey(s: TargetFields): string | null {
   if (s.mode === "table") {
     return s.tableId ? `t:${s.tableId}:${s.subtable ?? ""}` : null;
   }
@@ -251,12 +260,12 @@ function stashAndRestore(
   patch: Partial<TicketState>,
 ): Partial<TicketState> {
   const drafts = { ...state.drafts };
-  const prevKey = draftKey(state);
+  const prevKey = targetKey(state);
   if (prevKey) {
     if (state.lines.length > 0) drafts[prevKey] = state.lines;
     else delete drafts[prevKey];
   }
-  const nextKey = draftKey({ ...state, ...patch });
+  const nextKey = targetKey({ ...state, ...patch });
   return {
     ...patch,
     drafts,
@@ -269,6 +278,49 @@ export const useTicketStore = create<TicketState>((set) => ({
   ...EMPTY_TARGET,
   drafts: {},
   draftCovers: {},
+  claims: {},
+
+  setClaim: (key, parkedId) =>
+    set((state) => {
+      const claims = { ...state.claims };
+      if (parkedId) claims[key] = parkedId;
+      else delete claims[key];
+      return { claims };
+    }),
+
+  dropTarget: (key) =>
+    set((state) => {
+      const drafts = { ...state.drafts };
+      const draftCovers = { ...state.draftCovers };
+      const claims = { ...state.claims };
+      delete drafts[key];
+      delete draftCovers[key];
+      delete claims[key];
+      return {
+        drafts,
+        draftCovers,
+        claims,
+        ...(targetKey(state) === key ? { lines: [] } : {}),
+      };
+    }),
+
+  restoreTarget: (key, parked, covers) =>
+    set((state) => {
+      const current = targetKey(state) === key;
+      const local = current ? state.lines : (state.drafts[key] ?? []);
+      const lines = [
+        ...parked.map((l) => ({ ...l, lineId: nextLineId() })),
+        ...local,
+      ];
+      return {
+        ...(current
+          ? { lines }
+          : { drafts: { ...state.drafts, [key]: lines } }),
+        ...(covers == null
+          ? {}
+          : { draftCovers: { ...state.draftCovers, [key]: covers } }),
+      };
+    }),
 
   setMode: (mode) =>
     set((state) =>
@@ -505,7 +557,7 @@ export const useTicketStore = create<TicketState>((set) => ({
 
   setDraftCovers: (covers) =>
     set((state) => {
-      const key = draftKey(state);
+      const key = targetKey(state);
       if (!key) return {};
       return { draftCovers: { ...state.draftCovers, [key]: covers } };
     }),
@@ -513,14 +565,14 @@ export const useTicketStore = create<TicketState>((set) => ({
   clearLines: () =>
     set((state) => {
       const drafts = { ...state.drafts };
-      const key = draftKey(state);
+      const key = targetKey(state);
       if (key) delete drafts[key];
       return { lines: [], drafts };
     }),
 
   dropDraftCovers: () =>
     set((state) => {
-      const key = draftKey(state);
+      const key = targetKey(state);
       if (!key || !(key in state.draftCovers)) return {};
       // the order now exists and owns its covers; a stale draft here would
       // shadow a number the waiter has since corrected on the bill
@@ -533,14 +585,37 @@ export const useTicketStore = create<TicketState>((set) => ({
     set((state) => stashAndRestore(state, { ...EMPTY_TARGET })),
 }));
 
+/** A target's unsent lines and covers, wherever they sit: on the ticket if it
+ * is the current one (its stash is then stale), else in the stash */
+export function linesFor(
+  s: TicketState,
+  key: string,
+): { lines: TicketLine[]; covers: number | null } {
+  return {
+    lines: targetKey(s) === key ? s.lines : (s.drafts[key] ?? []),
+    covers: s.draftCovers[key] ?? null,
+  };
+}
+
+/** Targets with something not sent yet. A "ta-new:" target has no order to
+ * park against (both UIs create the order first), so it is left out. */
+export function unsentKeys(s: TicketState): string[] {
+  const keys = new Set(Object.keys(s.drafts));
+  const current = targetKey(s);
+  if (current) keys.add(current);
+  return Array.from(keys).filter(
+    (k) => !k.startsWith("ta-new:") && linesFor(s, k).lines.length > 0,
+  );
+}
+
 /**
  * Guest count answered for the current target but not yet persisted, or null
- * when nobody has been asked. Exported as a hook because draftKey is internal:
+ * when nobody has been asked. Exported as a hook because targetKey needs the whole target:
  * callers should never have to rebuild the target's identity themselves.
  */
 export function useDraftCovers(): number | null {
   return useTicketStore((s) => {
-    const key = draftKey(s);
+    const key = targetKey(s);
     return key ? (s.draftCovers[key] ?? null) : null;
   });
 }
