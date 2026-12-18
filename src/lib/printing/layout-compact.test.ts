@@ -23,26 +23,31 @@ const pz = (quantity: number, name: string, ingredients: string[], modifiers: st
   ({ quantity, name, ingredients, modifiers, section: "PIZZE" as const });
 
 describe("compact slip rows", () => {
-  it("section title once, one row per pizza, heads padded, no blank lines", () => {
+  // User correction 2026-12-18: no column — ingredients right after the head,
+  // continuation lines with a short indent (modifierIndent, 3 on COMANDA).
+  it("section title once, ingredients right after the head, no padding", () => {
     const { texts } = print([pz(3, "BASE", ["salsiccia", "friarielli"]), pz(2, "* BIANCA *", ["patate"])]);
     expect(texts).toEqual([
       "PIZZE",
-      "3x BASE       SALSICCIA, FRIARIELLI",
+      "3x BASE SALSICCIA, FRIARIELLI",
       "2x * BIANCA * PATATE",
     ]);
   });
 
-  it("wraps aligned under the ingredients, never past the columns", () => {
-    const ing = ["speck di sauris", "noci", "gorgonzola dolce", "salsiccia", "friarielli", "pomodorini"];
+  it("wraps with a short indent, filling the line, never past the columns", () => {
+    const ing = ["prosciutto cotto", "salamino piccante", "funghi champignon", "gorgonzola dolce", "olive taggiasche", "rucola"];
     const { texts, cols } = print([pz(1, "BASE", ing)]);
-    expect(texts.length).toBeGreaterThan(2);
-    for (const t of texts.slice(2)) expect(t.startsWith(" ".repeat("1x BASE ".length))).toBe(true);
+    expect(texts[1].startsWith("1x BASE PROSCIUTTO COTTO, SALAMINO PICCANTE,")).toBe(true);
+    for (const t of texts.slice(2)) {
+      expect(t.startsWith("   ")).toBe(true);
+      expect(t.startsWith("    ")).toBe(false);
+    }
     texts.forEach((t, i) => expect(t.length).toBeLessThanOrEqual(cols[i]));
   });
 
-  it("note under the compact row, at the ingredients' column", () => {
+  it("note under the compact row, short indent", () => {
     const { texts } = print([pz(1, "BASE", ["funghi"], ["ben cotta"])]);
-    expect(texts).toEqual(["PIZZE", "1x BASE FUNGHI", "        * BEN COTTA *"]);
+    expect(texts).toEqual(["PIZZE", "1x BASE FUNGHI", "   * BEN COTTA *"]);
   });
 
   it("new title when the section changes", () => {
