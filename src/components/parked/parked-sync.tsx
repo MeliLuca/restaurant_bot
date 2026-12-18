@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useT } from "@/lib/i18n/use-translation";
 import { deviceId } from "@/lib/parked/device-id";
+import { parkedErrorText } from "@/lib/parked/error-text";
 import { parkedSync } from "@/lib/parked/instance";
 import {
   keyOfParked,
@@ -38,14 +39,21 @@ function Sync() {
   const failed = (e: unknown) =>
     toast.error(t("parked.saveFailed"), {
       id: "parked-save",
-      description: e instanceof Error ? e.message : undefined,
+      description: parkedErrorText(e, t),
     });
+
+  useEffect(() => {
+    parkedSync.onLost(() =>
+      toast.warning(t("parked.taken", { name: t("parked.someone") })),
+    );
+  }, [t]);
 
   // leaving a ticket behind (other table, other page) pauses it
   useEffect(() => {
     const state = useTicketStore.getState();
     for (const k of targetsToPark(unsentKeys(state), targetKey(state), pathname, search)) {
-      if (!parkedSync.busy(k)) parkedSync.park(k).catch(failed);
+      // queued behind any write in flight, never skipped
+      parkedSync.park(k).catch(failed);
     }
     // only a change of place parks: lines alone changing must not
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -84,16 +92,23 @@ function Sync() {
   }, [claims, lines, drafts, draftCovers]);
 
   useEffect(() => {
-    const onHidden = () => {
-      if (document.visibilityState !== "hidden") return;
+    const checkpointAll = () => {
       const state = useTicketStore.getState();
       const all = Array.from(
         new Set([...unsentKeys(state), ...Object.keys(state.claims)]),
       );
-      void parkedSync.checkpoint(all).catch(() => {});
+      return parkedSync.checkpoint(all).catch(() => {});
     };
+    const onHidden = () => {
+      if (document.visibilityState === "hidden") void checkpointAll();
+    };
+    const onPageHide = () => void checkpointAll();
     document.addEventListener("visibilitychange", onHidden);
-    return () => document.removeEventListener("visibilitychange", onHidden);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHidden);
+      window.removeEventListener("pagehide", onPageHide);
+    };
   }, []);
 
   useEffect(() => {

@@ -12,11 +12,11 @@ const dish = { id: "m-x", name: "Margherita", price: 6 };
 const KEY = "t:A:";
 
 function fake(over: Partial<ParkedApi> = {}) {
-  const calls: { key: string; qty: number[]; keep: boolean }[] = [];
+  const calls: { key: string; qty: number[]; keep: boolean; claim: string | null }[] = [];
   const api: ParkedApi = {
     device: () => "me",
-    park: async (key, lines, _c, keep) => {
-      calls.push({ key, qty: lines.map((l) => l.quantity), keep });
+    park: async (key, lines, _c, keep, claim) => {
+      calls.push({ key, qty: lines.map((l) => l.quantity), keep, claim });
       return row({ lines, claimed_by: keep ? "me" : null });
     },
     claim: async () => row({ claimed_by: "me", covers: 2, lines: [
@@ -44,7 +44,7 @@ describe("park", () => {
     const { sync, calls } = fake();
     addOnA();
     await sync.park(KEY);
-    expect(calls).toEqual([{ key: KEY, qty: [1], keep: false }]);
+    expect(calls).toEqual([{ key: KEY, qty: [1], keep: false, claim: null }]);
     expect(t().lines).toEqual([]);
     expect(useParkedStore.getState().rows).toHaveLength(1);
   });
@@ -138,5 +138,42 @@ describe("resume, take, dropLost", () => {
     load([row({ claimed_by: "you", claimed_name: "Bruno" })], 1);
     expect(sync.dropLost()).toEqual([{ key: KEY, by: "Bruno" }]);
     expect(t().lines).toEqual([]);
+  });
+});
+
+describe("claim perso, invio in corso", () => {
+  it("un checkpoint rifiutato scarta le righe e lo dice", async () => {
+    const lost: string[] = [];
+    const { sync } = fake({ park: async () => null });
+    sync.onLost((k) => lost.push(k));
+    addOnA();
+    t().setClaim(KEY, "p1");
+    await sync.checkpoint([KEY]);
+    expect(t().lines).toEqual([]);
+    expect(t().claims[KEY]).toBeUndefined();
+    expect(lost).toEqual([KEY]);
+  });
+
+  it("la pausa di chi ha perso il claim non unisce: dice di quale riga", async () => {
+    const claims: (string | null)[] = [];
+    const { sync } = fake({ park: async (_k, _l, _c, _keep, claim) => { claims.push(claim); return null; } });
+    addOnA();
+    t().setClaim(KEY, "p1");
+    await sync.park(KEY);
+    expect(claims).toEqual(["p1"]);
+    expect(t().lines).toEqual([]);
+  });
+
+  it("durante l'invio né pausa né checkpoint scrivono le righe", async () => {
+    const { sync, calls } = fake();
+    addOnA();
+    await sync.take(KEY);
+    await sync.park(KEY);
+    await sync.checkpoint([KEY]);
+    expect(calls).toEqual([]);
+    expect(t().lines).toHaveLength(1);
+    sync.done(KEY);
+    await sync.park(KEY);
+    expect(calls).toHaveLength(1);
   });
 });

@@ -38,6 +38,9 @@ export interface TicketLine {
   /** Note rapide for the kitchen ("Ben cotta", "Prima"); free, printed under
    * the line. Absent and [] both mean none. */
   notes?: string[];
+  /** Put there by the covers prompt: a table has one, however often it is
+   * answered */
+  coperto?: boolean;
   /** Price manually overridden for this ticket only (never the menu) */
   priceOverridden?: boolean;
   /** "Fuori menù" line (AI prototype): its own name, written to
@@ -160,6 +163,8 @@ export interface TicketState {
   /** Forget a target's unsent lines altogether (they now live in the database,
    * or belong to another device), so no stash can bring them back */
   dropTarget: (key: string) => void;
+  /** Same for every target whose key starts so: a whole table, a take-away */
+  dropTargets: (prefix: string) => void;
   /** Put a parked order's lines back on their target, ahead of local ones */
   restoreTarget: (key: string, lines: TicketLine[], covers: number | null) => void;
 
@@ -282,6 +287,8 @@ export const useTicketStore = create<TicketState>((set) => ({
 
   setClaim: (key, parkedId) =>
     set((state) => {
+      // unchanged must stay the same object: the checkpoint effect watches it
+      if ((state.claims[key] ?? null) === parkedId) return state;
       const claims = { ...state.claims };
       if (parkedId) claims[key] = parkedId;
       else delete claims[key];
@@ -304,10 +311,20 @@ export const useTicketStore = create<TicketState>((set) => ({
       };
     }),
 
+  dropTargets: (prefix) => {
+    const s = useTicketStore.getState();
+    const current = targetKey(s);
+    const keys = [...Object.keys(s.drafts), ...(current ? [current] : [])];
+    for (const key of keys) if (key.startsWith(prefix)) s.dropTarget(key);
+  },
+
   restoreTarget: (key, parked, covers) =>
     set((state) => {
       const current = targetKey(state) === key;
-      const local = current ? state.lines : (state.drafts[key] ?? []);
+      const all = current ? state.lines : (state.drafts[key] ?? []);
+      const local = parked.some((l) => l.coperto)
+        ? all.filter((l) => !l.coperto)
+        : all;
       const lines = [
         ...parked.map((l) => ({ ...l, lineId: nextLineId() })),
         ...local,
@@ -512,6 +529,7 @@ export const useTicketStore = create<TicketState>((set) => ({
             unitPrice: item.price,
             quantity,
             modifiers: [],
+            coperto: true,
           },
           ...state.lines,
         ],

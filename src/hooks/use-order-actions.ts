@@ -147,9 +147,10 @@ export function useOrderActions({
     mode === "table" &&
     hasTarget &&
     openOrderLoaded &&
-    // a parked order already answered it, maybe on another device
+    // while only looking at a parked order, it already answered; with dishes
+    // of our own on the ticket the send will need the count, so ask
     parkedLoaded &&
-    !parked &&
+    !(parked && lines.length === 0) &&
     !openOrder &&
     covers == null;
   const targetLabel =
@@ -227,10 +228,14 @@ export function useOrderActions({
       return true;
     } catch (e) {
       // still ours and unsent: put the row back so a dead phone keeps it
-      if (!sent && key) void parkedSync.checkpoint([key]).catch(() => {});
+      if (!sent && key) {
+        parkedSync.done(key);
+        void parkedSync.checkpoint([key]).catch(() => {});
+      }
       toast.error(e instanceof Error ? e.message : t("pos.couldNotSend"));
       return false;
     } finally {
+      if (key) parkedSync.done(key);
       setBusy(false);
     }
   }
@@ -296,6 +301,7 @@ export function useOrderActions({
       toast.error(tillErrorText(e, t, "pos.checkoutFailed"));
       return { kind: "failed" };
     } finally {
+      if (key) parkedSync.done(key);
       setBusy(false);
     }
   }

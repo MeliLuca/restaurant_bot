@@ -13,10 +13,11 @@ export interface ParkedApi {
     lines: TicketLine[],
     covers: number | null,
     keep: boolean,
-  ) => Promise<ParkedOrder>;
+    claim: string | null,
+  ) => Promise<ParkedOrder | null>;
   claim: (id: string, force: boolean) => Promise<ParkedOrder | null>;
   consume: (id: string) => Promise<boolean>;
-  discard: (id: string) => Promise<void>;
+  discard: (id: string, onlyMine?: boolean) => Promise<void>;
 }
 
 /** What was added after `written` was snapshotted */
@@ -31,6 +32,9 @@ export function createParkedSync(api: ParkedApi) {
   const chains = new Map<string, Promise<unknown>>();
   const running = new Map<string, number>();
   const lastWriteAt: Record<string, number> = {};
+  /** Targets whose lines are on their way to the kitchen: not to be parked */
+  const sending = new Set<string>();
+  let notifyLost: (key: string) => void = () => {};
   const ticket = () => useTicketStore.getState();
   const parked = () => useParkedStore.getState();
   const rowFor = (key: string) =>
@@ -49,20 +53,28 @@ export function createParkedSync(api: ParkedApi) {
     return next;
   }
 
+  /** The database refused: the row was sent, deleted or taken over */
+  function lose(key: string) {
+    ticket().dropTarget(key);
+    notifyLost(key);
+  }
+
   async function parkNow(key: string): Promise<void> {
     for (;;) {
+      if (sending.has(key)) return;
       const { lines, covers } = linesFor(ticket(), key);
       if (lines.length === 0) return;
       // released up front: our own release must not read as a takeover
       const claim = ticket().claims[key] ?? null;
       ticket().setClaim(key, null);
-      let row: ParkedOrder;
+      let row: ParkedOrder | null;
       try {
-        row = await api.park(key, lines, covers, false);
+        row = await api.park(key, lines, covers, false, claim);
       } catch (e) {
         ticket().setClaim(key, claim);
         throw e;
       }
+      if (!row) return lose(key);
       wrote(key);
       parked().put(row);
       const now = linesFor(ticket(), key).lines;
@@ -75,26 +87,40 @@ export function createParkedSync(api: ParkedApi) {
   }
 
   async function checkpointNow(key: string): Promise<void> {
+    if (sending.has(key)) return;
     const { lines, covers } = linesFor(ticket(), key);
     const claim = ticket().claims[key];
     if (lines.length === 0) {
       if (!claim) return;
       ticket().setClaim(key, null);
-      await api.discard(claim);
+      await api.discard(claim, true);
       parked().remove(claim);
       return;
     }
     // without a claim, never write onto a row somebody else parked
     if (!claim && rowFor(key)) return;
-    const row = await api.park(key, lines, covers, true);
+    const row = await api.park(key, lines, covers, true, claim ?? null);
+    if (!row) {
+      if (claim) lose(key);
+      return;
+    }
     wrote(key);
     parked().put(row);
     if (row.claimed_by === api.device()) ticket().setClaim(key, row.id);
   }
 
   return {
-    /** A write is in flight on this target */
-    busy: (key: string) => (running.get(key) ?? 0) > 0,
+    /** A write or a send is in flight on this target */
+    busy: (key: string) => sending.has(key) || (running.get(key) ?? 0) > 0,
+
+    onLost: (fn: (key: string) => void) => {
+      notifyLost = fn;
+    },
+
+    /** The send started by `take` is over, whatever its outcome */
+    done: (key: string) => {
+      sending.delete(key);
+    },
 
     /** Pausa: save and forget locally. Throws (lines intact) when it can't. */
     park: (key: string) => run(key, () => parkNow(key)),
@@ -118,9 +144,11 @@ export function createParkedSync(api: ParkedApi) {
       });
     },
 
-    /** Right before a send. False: another device has it, do not send. */
+    /** Right before a send; call `done` after it. False: another device has
+     * it, do not send. */
     take: (key: string) =>
       run(key, async () => {
+        sending.add(key);
         const claim = ticket().claims[key];
         if (!claim) return true;
         ticket().setClaim(key, null);

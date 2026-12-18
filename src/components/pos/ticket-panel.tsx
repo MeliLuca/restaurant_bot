@@ -249,6 +249,14 @@ export function TicketPanel({
       await cancelTableOrders(deleteInfo.tableId);
       toast.success(t("cassa.header.deleteDone", { name: deleteInfo.tableName }));
       setDeleteInfo(null);
+      // cancelled with the bill: unsent dishes must not be stashed and parked
+      useTicketStore
+        .getState()
+        .dropTargets(
+          deleteInfo.takeaway
+            ? `ta:${deleteInfo.orderIds[0]}`
+            : `t:${deleteInfo.tableId}:`,
+        );
       clearTicket();
       await onOrderChanged();
     } catch (e) {

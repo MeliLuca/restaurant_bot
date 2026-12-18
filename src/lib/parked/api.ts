@@ -22,7 +22,9 @@ export async function parkOrder(
   lines: TicketLine[],
   covers: number | null,
   keep: boolean,
-): Promise<ParkedOrder> {
+  /** The row this device holds: only that one is written */
+  claim: string | null,
+): Promise<ParkedOrder | null> {
   const [kind, id, subtable] = splitKey(key);
   const { data, error } = await getSupabase().rpc("park_order", {
     p_table: kind === "t" ? id : null,
@@ -34,9 +36,11 @@ export async function parkOrder(
     p_device: deviceId(),
     p_name: me()?.name ?? null,
     p_keep: keep,
+    p_claim: claim,
   });
   if (error) throw new Error(error.message);
-  return asRow(data);
+  // a refusal comes back as a row of nulls
+  return data?.id ? asRow(data) : null;
 }
 
 /** Subtable labels are free text and may hold ":" themselves */
@@ -72,8 +76,12 @@ export async function consumeParked(id: string): Promise<boolean> {
   return data.length > 0;
 }
 
-export async function discardParked(id: string): Promise<void> {
-  const { error } = await getSupabase().rpc("discard_parked", { p_id: id });
+/** `onlyMine`: an emptied ticket, not a deliberate "Elimina" */
+export async function discardParked(id: string, onlyMine = false): Promise<void> {
+  const { error } = await getSupabase().rpc("discard_parked", {
+    p_id: id,
+    p_device: onlyMine ? deviceId() : null,
+  });
   if (error) throw new Error(error.message);
 }
 

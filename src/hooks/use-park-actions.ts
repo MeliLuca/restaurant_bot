@@ -2,6 +2,7 @@
 
 import { toast } from "sonner";
 import { useT } from "@/lib/i18n/use-translation";
+import { parkedErrorText } from "@/lib/parked/error-text";
 import { parkedSync } from "@/lib/parked/instance";
 import type { ParkedOrder } from "@/lib/parked/rules";
 import { targetKey, useTicketStore } from "@/stores/ticket-store";
@@ -16,7 +17,7 @@ export function useParkActions() {
       return await job();
     } catch (e) {
       toast.error(failed, {
-        description: e instanceof Error ? e.message : undefined,
+        description: parkedErrorText(e, t),
       });
       return false;
     }

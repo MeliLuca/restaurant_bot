@@ -1609,6 +1609,7 @@ export interface Database {
           p_device: string;
           p_name: string | null;
           p_keep: boolean;
+          p_claim: string | null;
         };
         Returns: Database["public"]["Tables"]["parked_orders"]["Row"];
       };
@@ -1622,7 +1623,7 @@ export interface Database {
         Returns: Database["public"]["Tables"]["parked_orders"]["Row"][];
       };
       discard_parked: {
-        Args: { p_id: string };
+        Args: { p_id: string; p_device: string | null };
         Returns: undefined;
       };
       move_order_items: {

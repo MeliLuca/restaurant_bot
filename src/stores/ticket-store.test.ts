@@ -221,3 +221,35 @@ describe("ordine in pausa: stash per target", () => {
     expect(s().lines).toHaveLength(1);
   });
 });
+
+describe("ordine in pausa: correzioni", () => {
+  beforeEach(() => useTicketStore.setState(initial, true));
+  const s = () => useTicketStore.getState();
+  const coperto = { id: "m-cop", name: "Coperto", price: 1.5 };
+
+  it("setClaim con lo stesso valore non cambia lo stato", () => {
+    s().setClaim("t:A:", "p1");
+    const before = s().claims;
+    s().setClaim("t:A:", "p1");
+    expect(s().claims).toBe(before);
+  });
+
+  it("riprendere non raddoppia il coperto", () => {
+    s().setTable("A", "T1");
+    s().setCopertoLine(coperto, 2);
+    const parked = s().lines;
+    s().restoreTarget("t:A:", parked, 2);
+    expect(s().lines.map((l) => l.quantity)).toEqual([2]);
+  });
+
+  it("dropTargets toglie tutti i sottoconti di un tavolo", () => {
+    s().setTable("A", "T1");
+    s().addItem(coperto);
+    s().setSubtable("x");
+    s().addItem(coperto);
+    s().setTable("B", "T2");
+    s().addItem(coperto);
+    s().dropTargets("t:A:");
+    expect(unsentKeys(s())).toEqual(["t:B:"]);
+  });
+});

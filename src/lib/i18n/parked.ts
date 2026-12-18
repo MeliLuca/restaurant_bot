@@ -23,6 +23,8 @@ export const parkedIt = {
   cancel: "Annulla",
   deleteAlso: "Elimina anche l'ordine in attesa.",
   keepsTable: "Il tavolo ha un ordine in attesa: non si può liberare.",
+  heldElsewhere: "Lo sta modificando un altro dispositivo: i piatti restano qui.",
+  orderClosed: "Il conto è già chiuso.",
 };
 
 export const parkedEn: typeof parkedIt = {
@@ -48,4 +50,6 @@ export const parkedEn: typeof parkedIt = {
   cancel: "Cancel",
   deleteAlso: "Also deletes the waiting order.",
   keepsTable: "The table has a waiting order and cannot be freed.",
+  heldElsewhere: "Another device is editing it: your dishes stay here.",
+  orderClosed: "The bill is already closed.",
 };
