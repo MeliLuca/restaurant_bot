@@ -241,3 +241,37 @@ describe("coperto stays one row", () => {
     expect(lines[0].coperto).toBe(true);
   });
 });
+
+describe("long press on the menu: one new piece, already varied", () => {
+  beforeEach(() => useTicketStore.setState(initial, true));
+  const pizza = { id: "m-1202", name: "1202", price: 8, codice: "1202" };
+  const noMozzarella: SelectedModifier = {
+    ingredientId: "moz", name: "Mozzarella", priceAdjustment: 0, isRemoval: true,
+  };
+  const s = () => useTicketStore.getState();
+
+  it("goes on an empty order in one step", () => {
+    s().addPiece(pizza, { modifiers: [noMozzarella], notes: ["Ben cotta"], basePrice: null });
+    const lines = s().lines;
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      quantity: 1, unitPrice: 8, codice: "1202",
+      modifiers: [noMozzarella], notes: ["Ben cotta"],
+    });
+    expect(lines[0].priceOverridden).toBeFalsy();
+  });
+
+  it("leaves the pieces already on the order alone", () => {
+    s().addPiece(pizza);
+    const before = s().lines[0];
+    s().addPiece(pizza, { modifiers: [noMozzarella], notes: [], basePrice: null });
+    expect(s().lines).toHaveLength(2);
+    expect(s().lines[0]).toEqual(before);
+    expect(s().lines[1].modifiers).toEqual([noMozzarella]);
+  });
+
+  it("a hand price marks only the new piece", () => {
+    s().addPiece(pizza, { modifiers: [], notes: [], basePrice: 6 });
+    expect(s().lines[0]).toMatchObject({ unitPrice: 6, priceOverridden: true });
+  });
+});

@@ -25,9 +25,9 @@ import { usePermission } from "@/stores/auth-store";
 import {
   lineUnitPrice,
   useTicketStore,
+  type PieceChange,
   type TicketLine,
   lineToDecrement,
-  lastLineOf,
 } from "@/stores/ticket-store";
 import { mRoutes } from "@/mobile/lib/routes";
 import { useKeyboardInset } from "@/mobile/hooks/use-keyboard-inset";
@@ -101,6 +101,8 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
 
   const [ticketOpen, setTicketOpen] = useState(false);
   const [editLine, setEditLine] = useState<TicketLine | null>(null);
+  // long press on the menu: the dish whose form is open, not on the order yet
+  const [newPiece, setNewPiece] = useState<MenuItemView | null>(null);
   const [coversOpen, setCoversOpen] = useState(false);
 
   const {
@@ -217,16 +219,24 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
     if (line) setQuantity(line.lineId, line.quantity - 1);
   }
 
-  /** Long press on a menu row: the variations of the dish's newest piece.
-   *  Never adds — "+" is the only way a piece gets on the order. */
-  function openVariationsFor(item: MenuItemView) {
-    const line = lastLineOf(lines, item.id);
-    if (!line) {
-      toast(t("uiab.var.addFirst"), { duration: 2000 });
-      return;
-    }
+  /** Long press on a menu row: the variation form for ONE new piece, whether
+   *  or not the dish is on the order already. Nothing is added until the form
+   *  is confirmed; pieces already there are changed from the review. */
+  function openNewPiece(item: MenuItemView) {
     uiTest.mark("variation");
-    setEditLine(line);
+    setNewPiece(item);
+  }
+
+  function insertNewPiece(item: MenuItemView, change: PieceChange) {
+    const label = labelOf(item);
+    addPiece(
+      { ...item, name: label.title, ingredients: label.ingredients },
+      change,
+    );
+    if (searching) {
+      setLastAdded(item);
+      setQuery("");
+    }
   }
 
   async function handlePause() {
@@ -434,7 +444,7 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
                   variant="rows"
                   onAdd={handleTapAdd}
                   onRemove={handleRemove}
-                  onLongPress={openVariationsFor}
+                  onLongPress={openNewPiece}
                 />
               )}
             </div>
@@ -527,6 +537,27 @@ export function OrderScreenC({ target }: { target: OrderTarget }) {
             setLineModifiers(editLine.lineId, mods, notes);
             if (basePrice !== null) setLinePrice(editLine.lineId, basePrice);
           }}
+        />
+      )}
+
+      {newPiece && (
+        <VariationScreen
+          itemName={labelOf(newPiece).title}
+          basePrice={newPiece.price}
+          dishIngredients={variations.byItem[newPiece.id] ?? []}
+          pantry={variations.pantry}
+          variationsAllowed={hasVariations(newPiece.id)}
+          canEditPrice={canOverridePrice}
+          quickNotes={notesForCategory(
+            variations.quickNotes,
+            variations.noteCategories,
+            newPiece.category_id,
+          )}
+          confirmLabel={t("uiab.var.insert")}
+          onClose={() => setNewPiece(null)}
+          onConfirm={(modifiers, basePrice, notes) =>
+            insertNewPiece(newPiece, { modifiers, basePrice, notes })
+          }
         />
       )}
     </>

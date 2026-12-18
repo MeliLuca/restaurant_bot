@@ -51,6 +51,8 @@ export type VariationSheetProps = {
   /** Note rapide on offer, in display order */
   quickNotes?: string[];
   initialNotes?: string[];
+  /** The confirm button; "Salva" unless the form puts a new piece on the order */
+  confirmLabel?: string;
   onClose: () => void;
   onConfirm: (
     modifiers: SelectedModifier[],
@@ -77,6 +79,7 @@ export function VariationSheetB({
   initialModifiers = [],
   quickNotes = [],
   initialNotes = [],
+  confirmLabel,
   onClose,
   onConfirm,
 }: VariationSheetProps) {
@@ -495,7 +498,7 @@ export function VariationSheetB({
             className="flex min-h-12 flex-1 items-center justify-between gap-2 rounded-xl bg-primary px-4 text-base font-semibold text-primary-foreground disabled:opacity-50"
           >
             <span>
-              {t("common.save")}
+              {confirmLabel ?? t("common.save")}
             </span>
             <span className="tabular-nums">
               {formatMoney(total)}

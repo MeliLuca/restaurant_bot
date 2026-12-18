@@ -3,6 +3,14 @@
 Data: 2026-12-18 · Stato: approvato 2026-12-18 · Sostituisce il test V1/V2
 (`2026-12-12-variazione-su-pezzi-design.md`)
 
+> **Correzione dell'utente (2026-12-18, dopo la prima messa in produzione).**
+> La pressione lunga sul menù apre la scheda variazioni per **1 pezzo nuovo**,
+> anche se il piatto non è in ordine: "Inserisci nell'ordine" lo aggiunge già
+> variato, la X non aggiunge niente, i pezzi già in ordine non cambiano. Non
+> si deve mai premere prima +. I pezzi già in ordine si cambiano dal
+> riepilogo. Questo sostituisce, qui sotto, "la pressione lunga non aggiunge
+> mai", "varia l'ultimo pezzo aggiunto" e "Aggiungi prima con +".
+
 ## Perché
 
 Al tavolo: una 1202, una 1202 −mozzarella, una 1202 −pomodoro +alici. Oggi è

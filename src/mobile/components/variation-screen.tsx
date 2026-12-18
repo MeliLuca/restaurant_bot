@@ -58,6 +58,7 @@ export function VariationScreen({
   initialModifiers = [],
   quickNotes = [],
   initialNotes = [],
+  confirmLabel,
   onClose,
   onConfirm,
 }: {
@@ -73,6 +74,8 @@ export function VariationScreen({
   /** Note rapide on offer, in display order */
   quickNotes?: string[];
   initialNotes?: string[];
+  /** The confirm button; "Salva" unless the form puts a new piece on the order */
+  confirmLabel?: string;
   onClose: () => void;
   onConfirm: (
     modifiers: SelectedModifier[],
@@ -384,7 +387,7 @@ export function VariationScreen({
           }}
           className="flex min-h-14 w-full items-center justify-center rounded-xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50"
         >
-          {t("common.save")}
+          {confirmLabel ?? t("common.save")}
         </button>
       </footer>
     </div>

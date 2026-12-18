@@ -100,6 +100,13 @@ export function isPlainLineOf(l: TicketLine, menuItemId: string): boolean {
   return isTapMergeable(l, menuItemId, []);
 }
 
+/** What the variation form chose for a piece; null = list price */
+export interface PieceChange {
+  modifiers: SelectedModifier[];
+  notes: string[];
+  basePrice: number | null;
+}
+
 /** The pending covers line: the coperto product with no variation or note */
 function copertoLineOf(
   lines: TicketLine[],
@@ -191,14 +198,18 @@ export interface TicketState {
     },
     modifiers?: SelectedModifier[],
   ) => void;
-  /** Phone "+": always a new row of one piece, never merged — so each piece
-   * can be varied on its own (spec 2026-12-18-una-riga-per-pezzo) */
+  /** Phone "+" and long press: always a new row of one piece, never merged —
+   * so each piece can be varied on its own (spec 2026-12-18-una-riga-per-pezzo).
+   * `change` is what the long-press form chose: the piece goes on the order
+   * already varied. */
   addPiece: (
     item: Pick<MenuItem, "id" | "name" | "price"> & {
       ingredients?: string | null;
+      codice?: string | null;
       /** the coperto is the one exception: it stays one row with a count */
       is_coperto?: boolean;
     },
+    change?: PieceChange,
   ) => void;
   /** Phone review "+": one more piece just like this row, inserted right
    * after it; on the coperto it raises the quantity instead */
@@ -428,9 +439,15 @@ export const useTicketStore = create<TicketState>((set) => ({
       };
     }),
 
-  addPiece: (item) =>
+  addPiece: (item, change) =>
     set((state) => {
-      if (item.is_coperto) {
+      const changed =
+        !!change &&
+        (change.modifiers.length > 0 ||
+          change.notes.length > 0 ||
+          change.basePrice !== null);
+      // a coperto with a note of its own is a row of its own, like before
+      if (item.is_coperto && !changed) {
         const existing = copertoLineOf(state.lines, item.id);
         if (existing) {
           return {
@@ -464,10 +481,15 @@ export const useTicketStore = create<TicketState>((set) => ({
             lineId: nextLineId(),
             menuItemId: item.id,
             name: item.name,
+            codice: item.codice ?? null,
             ingredients: item.ingredients ?? null,
-            unitPrice: item.price,
+            unitPrice: change?.basePrice ?? item.price,
             quantity: 1,
-            modifiers: [],
+            modifiers: change?.modifiers ?? [],
+            notes: change?.notes ?? [],
+            ...(change && change.basePrice !== null
+              ? { priceOverridden: true }
+              : {}),
           },
         ],
       };

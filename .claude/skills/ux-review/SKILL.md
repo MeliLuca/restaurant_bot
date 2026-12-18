@@ -28,7 +28,7 @@ Users: waiters standing, in a hurry, phone in one hand (`/m`); cashier at the co
 ## Mobile (`/m`, phone, PWA/Android shell)
 - **Targets ≥44×44 px** (Apple 44 pt, Material 48 dp; WCAG 2.5.8 floor is 24 px, 2.5.5 is 44). ≥8 px between targets. Small icon → enlarge hit area with padding.
 - **One-handed reach.** Primary/frequent actions in lower–middle screen (bottom bar, bottom sheet). Nothing frequent in top corners. Destructive away from the thumb's resting spot.
-- **Gestures:** tap = primary action; `+` adds, `−` removes; **long press = open variations/details, never adds or commits**. Never reuse a standard gesture for a custom meaning, never make a gesture the only path: every long-press action also reachable by a visible control. Long press via `src/hooks/use-long-press.ts`, not a copied timer. Give feedback while pressing.
+- **Gestures:** tap = primary action; `+` adds, `−` removes; **long press = open the variation form**: on a menu dish it is for ONE new piece (confirm puts it on the order already varied, X adds nothing; never ask to add it with + first), on an order row it edits that row. Never reuse a standard gesture for a custom meaning, never make a gesture the only path: every long-press action also reachable by a visible control. Long press via `src/hooks/use-long-press.ts`, not a copied timer. Give feedback while pressing.
 - **No hover** on touch: nothing only discoverable on hover.
 - **Bottom sheets** for contextual choices; full-screen only for multi-step flows. Sheet keeps the main action reachable without scrolling.
 - **Text input last resort**: prefer chips, steppers, recent items. Correct `inputMode` (numeric for qty/price). Keyboard must not cover the field/action.
@@ -46,7 +46,7 @@ Users: waiters standing, in a hurry, phone in one hand (`/m`); cashier at the co
 
 ## Project patterns (decided with the owner 2026-12-18)
 - **One line per piece while ordering, grouped later.** In order taking each piece is its own line (1202, 1202 −mozzarella, 1202 −pomodoro +alici). Comande and conto group equal lines. A default that re-merges pieces already placed is a bug.
-- **Act on the last added (implicit selection).** After an add, the next action (variation, Ripeti) targets the last added piece without asking; highlight it.
+- **One step to a varied piece.** Long press on the dish, choose, confirm: the piece is on the order already varied. Requiring an add first and a variation after shipped once and the owner rejected it.
 - **Ripeti duplicates a line** with its variations; never make the user rebuild a variation.
 
 ## Anti-patterns already shipped here — do not repeat
