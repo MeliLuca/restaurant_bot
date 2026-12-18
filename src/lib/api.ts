@@ -903,6 +903,47 @@ export function printProductionSlips(
   return postPrint("/api/print/order", { orderId, orderItemIds });
 }
 
+/** A comanda already printed for an order (Ristampa comande, 2026-12-18) */
+export interface SentComanda {
+  id: string;
+  printerName: string;
+  label: string | null;
+  createdAt: string;
+  kind: string;
+}
+
+/** The order's printed comande, newest first; reprints ("RISTAMPA · …")
+ * and slips still queued are left out. Never reads the payload bytes. */
+export async function listSentComande(orderId: string): Promise<SentComanda[]> {
+  const { data, error } = await getSupabase()
+    .from("print_jobs")
+    .select("id, label, kind, created_at, printer:printers(name)")
+    .eq("order_id", orderId)
+    .in("kind", ["comanda", "cambio_tavolo"])
+    .eq("status", "sent")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return data
+    .filter((j) => !(j.label ?? "").startsWith("RISTAMPA"))
+    .map((j) => ({
+      id: j.id,
+      printerName: (j.printer as unknown as { name: string } | null)?.name ?? "",
+      label: j.label,
+      createdAt: j.created_at,
+      kind: j.kind,
+    }));
+}
+
+/** The saved slip again, under a RISTAMPA banner */
+export function reprintComanda(orderId: string, jobId: string): Promise<PrintJobResult[]> {
+  return postPrint("/api/print/reprint", { orderId, jobId });
+}
+
+/** A new slip with only these lines, per station, under a RISTAMPA banner */
+export function reprintOrderItems(orderId: string, orderItemIds: string[]): Promise<PrintJobResult[]> {
+  return postPrint("/api/print/reprint", { orderId, orderItemIds });
+}
+
 /** Fire the full CASSA receipt for an order (checkout or reprint). */
 export function printReceipt(orderId: string): Promise<PrintJobResult[]> {
   return postPrint("/api/print/receipt", { orderId });

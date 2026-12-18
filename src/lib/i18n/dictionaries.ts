@@ -13,6 +13,8 @@ import { cassaEn, cassaIt } from "./cassa";
 // Ordine in pausa
 import { parkedEn, parkedIt } from "./parked";
 import { qrEn, qrIt } from "./qr";
+// Ristampa comande (2026-12-18)
+import { reprintEn, reprintIt } from "./reprint";
 // Mobile A/B/C UI test (2026-12-11)
 import { uiabEn, uiabIt } from "./uiab";
 
@@ -1880,6 +1882,7 @@ export const it = {
   uiab: uiabIt,
   qr: qrIt,
   parked: parkedIt,
+  reprint: reprintIt,
 };
 
 type DeepStringRecord = { [key: string]: string | DeepStringRecord };
@@ -3719,6 +3722,7 @@ export const en: typeof it = {
   uiab: uiabEn,
   qr: qrEn,
   parked: parkedEn,
+  reprint: reprintEn,
 };
 
 // Dotted-path key union derived from the Italian shape, for autocomplete and
