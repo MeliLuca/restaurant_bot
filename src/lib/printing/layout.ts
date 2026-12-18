@@ -119,6 +119,8 @@ export function placeholderValues(
     values.totale = formatEuro(ticket.total);
   } else {
     values.destinazione = (ticket.destination?.trim() || ticket.kind).toUpperCase();
+    // Sum of the slip's own quantities (not the "others" summary)
+    values.pezzi = String(ticket.lines.reduce((n, l) => n + l.quantity, 0));
   }
   return values;
 }
@@ -190,14 +192,21 @@ class DocBuilder {
   }
 }
 
+const serviceOf = (ticket: Ticket) => (ticket.meta.tableName !== null ? "table" : "takeaway");
+
+/** The block as it prints on this ticket: its conditional style, if it applies */
+function styled(block: TemplateBlock, ticket: Ticket): TemplateBlock {
+  const c = block.conditionalStyle;
+  // a block that prints for one service only has no condition (the editor hides it)
+  if (!c || block.visibility.service || c.service !== serviceOf(ticket)) return block;
+  return { ...block, style: { ...block.style, ...c.style } };
+}
+
 function isVisible(block: TemplateBlock, ticket: Ticket, variant: ContoVariant | null): boolean {
   if (block.hidden) return false;
   const { variants, service } = block.visibility;
   if (variants && variant && !variants.includes(variant)) return false;
-  if (service) {
-    const isTable = ticket.meta.tableName !== null;
-    if ((service === "table") !== isTable) return false;
-  }
+  if (service && service !== serviceOf(ticket)) return false;
   return true;
 }
 
@@ -389,8 +398,9 @@ export function layoutTicket(
     b.blank(1, null);
   }
 
-  for (const block of template.blocks) {
-    if (!isVisible(block, ticket, variant)) continue;
+  for (const source of template.blocks) {
+    if (!isVisible(source, ticket, variant)) continue;
+    const block = styled(source, ticket);
     const start = b.lines.length;
     b.blank(block.style.spaceBefore, block.id);
     const bodyStart = b.lines.length;

@@ -217,6 +217,27 @@ describe("2026-12-11 requests", () => {
   });
 });
 
+describe("removed head ingredient changes the pizza head (2026-12-16)", () => {
+  const base = { quantity: 1, unit_price: 10, notes: null, target_printer_id: null };
+  const recipe = [{ id: "p", name: "pomodoro" }, { id: "m", name: "mozzarella" }, { id: "s", name: "salsiccia" }];
+  const mod = (id: string, name: string) => ({ name, ingredient_id: id, is_removal: true, price_adjustment: 0 }) as RoutableItem["modifiers"][number];
+
+  it("no pomodoro → BIANCA, no 'NO pomodoro' row", async () => {
+    const { pizzaLine } = await import("./route-order");
+    const l = pizzaLine({ ...base, name: "Base, salsiccia", dishName: "Base, salsiccia", category: "Pizze", recipe, modifiers: [mod("p", "pomodoro")] });
+    expect(l?.name).toBe("* BIANCA *");
+    expect(l?.ingredients).toEqual(["salsiccia"]);
+    expect(l?.modifiers).toEqual([]);
+  });
+
+  it("no mozzarella → ROSSA", async () => {
+    const { pizzaLine } = await import("./route-order");
+    const l = pizzaLine({ ...base, name: "Base, salsiccia", dishName: "Base, salsiccia", category: "Pizze", recipe, modifiers: [mod("m", "mozzarella")] });
+    expect(l?.name).toBe("* ROSSA *");
+    expect(l?.modifiers).toEqual([]);
+  });
+});
+
 describe("food slips show the rest of the round (2026-12-11)", () => {
   const named = (id: string, type: string, name: string) =>
     ({ ...printer(id, type), name }) as Printer;

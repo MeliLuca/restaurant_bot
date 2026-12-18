@@ -86,6 +86,11 @@ function visibilityBadges(block: TemplateBlock, t: TFn): string[] {
   }
   if (service === "table") badges.push(t("printTemplates.serviceTable"));
   if (service === "takeaway") badges.push(t("printTemplates.serviceTakeaway"));
+  const conditional = !service && block.type !== "space" ? block.conditionalStyle?.service : undefined;
+  if (conditional) {
+    const name = t(conditional === "table" ? "printTemplates.sampleTable" : "printTemplates.sampleTakeaway");
+    badges.push(`${t("printTemplates.conditionalLabel")}: ${name}`);
+  }
   return badges;
 }
 

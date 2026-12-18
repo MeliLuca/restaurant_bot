@@ -15,6 +15,7 @@ import type {
   Align,
   BlockStyle,
   BlockVisibility,
+  CharStyle,
   ContoVariant,
   Magnify,
   PrintTemplate,
@@ -229,6 +230,101 @@ function insertAtCaret(el: HTMLInputElement | null, value: string, token: string
 // Panels
 // ---------------------------------------------------------------------------
 
+/** Font, size and emphasis: the part of a style a condition can change */
+function CharControls({
+  value,
+  onChange,
+}: {
+  value: CharStyle;
+  onChange: (patch: Partial<CharStyle>) => void;
+}) {
+  const t = useT();
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm">{t("printTemplates.font")}</span>
+        <Segmented
+          ariaLabel={t("printTemplates.font")}
+          value={value.font}
+          onChange={(font) => onChange({ font })}
+          options={[
+            { value: "A", label: t("printTemplates.fontA") },
+            { value: "B", label: t("printTemplates.fontB") },
+          ]}
+        />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm">{t("printTemplates.width")}</span>
+        <Segmented
+          ariaLabel={t("printTemplates.width")}
+          value={value.width}
+          onChange={(width) => onChange({ width })}
+          options={MAGNIFY.map((m) => ({ value: m, label: `${m}×` }))}
+        />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm">{t("printTemplates.height")}</span>
+        <Segmented
+          ariaLabel={t("printTemplates.height")}
+          value={value.height}
+          onChange={(height) => onChange({ height })}
+          options={MAGNIFY.map((m) => ({ value: m, label: `${m}×` }))}
+        />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Toggle checked={value.bold} onChange={(bold) => onChange({ bold })} className="font-bold">
+          {t("printTemplates.bold")}
+        </Toggle>
+        <Toggle checked={value.underline} onChange={(underline) => onChange({ underline })} className="underline">
+          {t("printTemplates.underline")}
+        </Toggle>
+        <Toggle checked={value.invert} onChange={(invert) => onChange({ invert })}>
+          {t("printTemplates.invert")}
+        </Toggle>
+      </div>
+    </>
+  );
+}
+
+function ConditionalSection({
+  block,
+  onChange,
+}: {
+  block: TemplateBlock;
+  onChange: (c: TemplateBlock["conditionalStyle"]) => void;
+}) {
+  const t = useT();
+  const c = block.conditionalStyle;
+  const { font, width, height, bold, underline, invert } = block.style;
+
+  return (
+    <Section title={t("printTemplates.conditionalLabel")}>
+      <Segmented
+        ariaLabel={t("printTemplates.conditionalLabel")}
+        value={c?.service ?? "none"}
+        onChange={(service) =>
+          onChange(
+            service === "none"
+              ? undefined
+              : { service, style: c?.style ?? { font, width, height, bold, underline, invert } },
+          )
+        }
+        options={[
+          { value: "none", label: t("printTemplates.conditionalNone") },
+          { value: "table", label: t("printTemplates.sampleTable") },
+          { value: "takeaway", label: t("printTemplates.sampleTakeaway") },
+        ]}
+      />
+      {c && (
+        <CharControls
+          value={c.style}
+          onChange={(patch) => onChange({ ...c, style: { ...c.style, ...patch } })}
+        />
+      )}
+    </Section>
+  );
+}
+
 function FormattingSection({
   block,
   onStyle,
@@ -260,47 +356,7 @@ function FormattingSection({
       )}
       {showSize && (
         <>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm">{t("printTemplates.font")}</span>
-            <Segmented
-              ariaLabel={t("printTemplates.font")}
-              value={s.font}
-              onChange={(font) => onStyle({ font })}
-              options={[
-                { value: "A", label: t("printTemplates.fontA") },
-                { value: "B", label: t("printTemplates.fontB") },
-              ]}
-            />
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm">{t("printTemplates.width")}</span>
-            <Segmented
-              ariaLabel={t("printTemplates.width")}
-              value={s.width}
-              onChange={(width) => onStyle({ width })}
-              options={MAGNIFY.map((m) => ({ value: m, label: `${m}×` }))}
-            />
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm">{t("printTemplates.height")}</span>
-            <Segmented
-              ariaLabel={t("printTemplates.height")}
-              value={s.height}
-              onChange={(height) => onStyle({ height })}
-              options={MAGNIFY.map((m) => ({ value: m, label: `${m}×` }))}
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Toggle checked={s.bold} onChange={(bold) => onStyle({ bold })} className="font-bold">
-              {t("printTemplates.bold")}
-            </Toggle>
-            <Toggle checked={s.underline} onChange={(underline) => onStyle({ underline })} className="underline">
-              {t("printTemplates.underline")}
-            </Toggle>
-            <Toggle checked={s.invert} onChange={(invert) => onStyle({ invert })}>
-              {t("printTemplates.invert")}
-            </Toggle>
-          </div>
+          <CharControls value={s} onChange={onStyle} />
           <p className="text-xs text-muted-foreground">{t("printTemplates.fontNote")}</p>
         </>
       )}
@@ -614,6 +670,13 @@ export function BlockProperties({
         block={block}
         onStyle={(patch) => onChange({ style: { ...block.style, ...patch } })}
       />
+      {/* pointless on a block that already prints for one service only */}
+      {block.type !== "space" && !block.visibility.service && (
+        <ConditionalSection
+          block={block}
+          onChange={(conditionalStyle) => onChange({ conditionalStyle })}
+        />
+      )}
       <VisibilitySection
         kind={kind}
         visibility={block.visibility}

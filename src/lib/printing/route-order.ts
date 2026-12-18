@@ -99,10 +99,15 @@ export function pizzaLine(
   // Head of the line: "Base, …" dishes and the margherita (whole recipe IS the
   // base) → BASE; mozzarella without pomodoro → * BIANCA *; pomodoro without
   // mozzarella → * ROSSA *. The head's own ingredients aren't listed again.
-  const has = (n: string) => recipe.some((r) => norm(r.name) === n);
-  const head: { label: string; covers: string[] } | null =
+  // A removed head ingredient ("no pomodoro" on a BASE pizza) changes the head:
+  // BASE → * BIANCA *, no mozzarella → * ROSSA *. The removal itself is then
+  // implied by the label, so it isn't repeated as a "NO …" row.
+  const baseLike =
     /^\s*base\b/i.test(item.dishName) ||
-    (recipe.length === BASE_INGREDIENTS.length && BASE_INGREDIENTS.every(has))
+    (recipe.length === BASE_INGREDIENTS.length && BASE_INGREDIENTS.every((n) => recipe.some((r) => norm(r.name) === n)));
+  const has = (n: string) => recipe.some((r) => norm(r.name) === n && !isRemoved(r));
+  const head: { label: string; covers: string[] } | null =
+    baseLike && BASE_INGREDIENTS.every(has)
       ? { label: "BASE", covers: BASE_INGREDIENTS }
       : has("mozzarella") && !has("pomodoro")
         ? { label: "* BIANCA *", covers: ["mozzarella"] }

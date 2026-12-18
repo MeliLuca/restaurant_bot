@@ -101,12 +101,12 @@ export class EscPos {
 
   /** Feed the printed tail past the blade, then partial-cut (GS V 66) */
   cut(): this {
-    return this.raw(ESC, 0x64, 4, GS, 0x56, 0x42, 0x00);
+    return this.raw(ESC, 0x64, 3, GS, 0x56, 0x42, 0x00);
   }
 
   /** Same tail feed as cut(), without cutting (tear-off by hand) */
   tearOff(): this {
-    return this.raw(ESC, 0x64, 4);
+    return this.raw(ESC, 0x64, 3);
   }
 
   build(): Buffer {

@@ -43,11 +43,23 @@ export interface BlockVisibility {
   service?: "table" | "takeaway";
 }
 
+export type Service = "table" | "takeaway";
+
+/** The character part of a style: what a condition may change */
+export type CharStyle = Pick<BlockStyle, "font" | "width" | "height" | "bold" | "underline" | "invert">;
+
+/** "If take-away (or table), print the block in this style instead" */
+export interface ConditionalStyle {
+  service: Service;
+  style: CharStyle;
+}
+
 interface BlockBase {
   id: string;
   /** Temporarily switched off in the editor (👁) — skipped when printing */
   hidden?: boolean;
   style: BlockStyle;
+  conditionalStyle?: ConditionalStyle;
   visibility: BlockVisibility;
 }
 
@@ -158,6 +170,7 @@ export const PLACEHOLDERS: PlaceholderDef[] = [
   { key: "coperti" },
   { key: "operatore" },
   { key: "destinazione", only: "COMANDA" },
+  { key: "pezzi", only: "COMANDA" },
   { key: "variante", only: "CONTO" },
   { key: "saluto" },
   { key: "piede_legale" },
@@ -303,14 +316,23 @@ export function standardTemplate(
 
   const blocks: TemplateBlock[] = [];
   if (kind === "COMANDA") {
+    // Style of the old kitchen slips (user request 2026-12-16): everything
+    // left-aligned and normal font A (double height for table / items / counter),
+    // no separators, blank lines instead, piece counter under the items
+    const small = style();
+    const items = createBlock("items", "COMANDA") as ItemsBlock;
+    items.style = style({ height: 2 });
     blocks.push(
       b({ type: "text", label: "Intestazione", text: opts.header_text, style: center }),
-      // no station name, table left-aligned (user request 2026-12-10)
-      b({ type: "row", left: "{tavolo}", right: "", style: style({ align: "left", ...BIG }) }),
-      b({ type: "row", left: "#{numero} · {data}, {ora}[ · {operatore}]", right: "", style: center }),
-      b({ type: "separator", char: "=", style: style() }),
-      createBlock("items", "COMANDA"),
-      b({ type: "separator", char: "=", style: style() }),
+      b({ type: "row", left: "{numero}", right: "", style: small }),
+      b({ type: "row", left: "{data}  {ora}", right: "", style: small }),
+      b({ type: "space", lines: 1, style: style() }),
+      b({ type: "row", left: "{tavolo}", right: "", style: style({ height: 2 }) }),
+      b({ type: "space", lines: 1, style: style() }),
+      items,
+      b({ type: "space", lines: 1, style: style() }),
+      b({ type: "row", left: ">> {pezzi} <<", right: "", style: style({ height: 2 }) }),
+      b({ type: "row", left: "{operatore}", right: "", style: small }),
       b({ type: "text", label: "Piè di pagina", text: opts.footer_text, style: center }),
     );
   } else {
@@ -396,6 +418,13 @@ function normalizeStyle(raw: unknown, fallback: BlockStyle): BlockStyle {
   };
 }
 
+function normalizeConditional(raw: unknown, base: BlockStyle): ConditionalStyle | undefined {
+  const c = (raw ?? {}) as Record<string, unknown>;
+  if (c.service !== "table" && c.service !== "takeaway") return undefined;
+  const { font, width, height, bold, underline, invert } = normalizeStyle(c.style, base);
+  return { service: c.service, style: { font, width, height, bold, underline, invert } };
+}
+
 const VARIANTS: ContoVariant[] = ["CONTO", "PRECONTO", "PARZIALE"];
 
 function normalizeVisibility(raw: unknown): BlockVisibility {
@@ -417,10 +446,12 @@ export function normalizeBlock(raw: unknown, kind: PrintTemplateKind): TemplateB
   if (type === "totals" && kind !== "CONTO") return null;
 
   const fresh = createBlock(type, kind);
+  const style = normalizeStyle(r.style, fresh.style);
   const common = {
     id: str(r.id) || fresh.id,
     hidden: r.hidden === true ? true : undefined,
-    style: normalizeStyle(r.style, fresh.style),
+    style,
+    conditionalStyle: normalizeConditional(r.conditionalStyle, style),
     visibility: normalizeVisibility(r.visibility),
   };
   switch (fresh.type) {
