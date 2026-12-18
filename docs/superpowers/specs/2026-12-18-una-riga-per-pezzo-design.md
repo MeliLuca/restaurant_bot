@@ -1,6 +1,6 @@
 # Una riga per pezzo: variazioni diverse sullo stesso piatto (telefono)
 
-Data: 2026-12-18 · Stato: bozza da approvare · Sostituisce il test V1/V2
+Data: 2026-12-18 · Stato: approvato 2026-12-18 · Sostituisce il test V1/V2
 (`2026-12-12-variazione-su-pezzi-design.md`)
 
 ## Perché
@@ -31,7 +31,7 @@ su 36 hanno 1 pezzo, e che i camerieri scrivono ingredienti nella nota libera
   schermata variazioni.
 - **Anti-obiettivi:** una pressione lunga che aggiunge o toglie pezzi; una
   variazione che finisce su una pizza diversa da quella che il cameriere ha
-  in mente; 10 birre che diventano 10 righe.
+  in mente.
 
 ## Approcci considerati
 
@@ -43,10 +43,9 @@ su 36 hanno 1 pezzo, e che i camerieri scrivono ingredienti nella nota libera
 ## Comportamento
 
 ### 1. Una riga per pezzo
-- Sui piatti **variabili** (con variazioni attive o con note rapide: gli
-  stessi per cui oggi c'è la modifica riga), ogni + crea una riga nuova di
-  1 pezzo. **Mia scelta:** bevande, coperto e piatti senza modifica restano
-  raggruppati ("10× Birra"), sennò la lista diventa illeggibile.
+- **Ogni + crea una riga nuova di 1 pezzo, per tutto: pizze, bevande, tutto.
+  Unica eccezione: il coperto**, che resta una riga sola con la quantità
+  (decisione dell'utente, 2026-12-18).
 - Nel riepilogo ordine le righe dello stesso piatto si vedono una sotto
   l'altra, ciascuna con le sue variazioni scritte sotto.
 - − sul menù toglie l'ultima pizza **semplice** di quel piatto; se non ce ne
@@ -86,9 +85,9 @@ ma A e B restano attivi), tavoli e asporto.
 
 ## Lasciato al costruttore
 
-- Come `addItem` sa che un piatto è variabile (un flag passato dalle
-  schermate, che già sanno `hasVariations` / `canEditLine`).
+- Come il telefono chiede "una riga per pezzo" senza cambiare la cassa
+  desktop, che usa lo stesso `addItem`.
 - La riga "ultima aggiunta" di un piatto: l'ultima in ordine di lista.
 - Testi IT/EN per "Ripeti", "Salva", "Aggiungi prima con +".
-- Test del negozio: + crea righe separate solo sui variabili; pressione
+- Test del negozio: + crea sempre una riga separata (coperto escluso); pressione
   lunga sull'ultima; Ripeti; − sulla semplice.
