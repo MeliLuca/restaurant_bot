@@ -17,6 +17,7 @@ import { CoversChip } from "@/components/order/covers-prompt";
 import type { OpenOrder } from "@/lib/api";
 import type { Order, RestaurantTable } from "@/lib/database.types";
 import { useTicketStore } from "@/stores/ticket-store";
+import { useParkedFor } from "@/components/parked/parked-cards";
 import { useT } from "@/lib/i18n/use-translation";
 import { cn } from "@/lib/utils";
 import { TakeawayCaption } from "@/components/takeaway/takeaway-caption";
@@ -93,8 +94,13 @@ export function TicketHeader({
   const hasTarget = isTable || isTakeaway;
   // The sub-bill chip only earns its place once the table is split (or the
   // ⋯ menu asked for a new split); otherwise it is just "Tutto il tavolo".
+  const parkedSplit = useParkedFor({ tableId: tableId ?? undefined }).some(
+    (p) => p.subtable !== null,
+  );
   const hasSplits =
-    subtable !== null || openSplits.some((o) => o.subtable !== null);
+    subtable !== null ||
+    parkedSplit ||
+    openSplits.some((o) => o.subtable !== null);
   const deliveryNumber = openOrder?.order.delivery_number ?? null;
 
   const actions: ActionMenuItem[] = isTable

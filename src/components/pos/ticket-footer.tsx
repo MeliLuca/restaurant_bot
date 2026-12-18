@@ -1,6 +1,7 @@
 "use client";
 
 import { ChefHat, CreditCard, ReceiptText, Split } from "lucide-react";
+import { PauseButton } from "@/components/parked/pause-button";
 import { Button } from "@/components/ui/button";
 import type { OpenOrder } from "@/lib/api";
 import { formatMoney } from "@/lib/constants";
@@ -25,6 +26,7 @@ export interface TicketFooterProps {
   busy: boolean;
   canCheckout: boolean;
   onSend: () => void;
+  onPause: () => void;
   onPreReceipt: () => void;
   onSplit: () => void;
   onCheckout: () => void;
@@ -41,6 +43,7 @@ export function TicketFooter({
   busy,
   canCheckout,
   onSend,
+  onPause,
   onPreReceipt,
   onSplit,
   onCheckout,
@@ -112,15 +115,18 @@ export function TicketFooter({
       </div>
 
       {primary === "send" && (
-        <Button
-          size="lg"
-          className="h-14 text-base"
-          disabled={blocked}
-          onClick={onSend}
-        >
-          <ChefHat className="mr-2 h-5 w-5" />
-          {t("cassa.footer.sendCount", { count: pendingCount })}
-        </Button>
+        <div className="flex gap-2">
+          <PauseButton className="h-14 rounded-md" disabled={blocked} onClick={onPause} />
+          <Button
+            size="lg"
+            className="h-14 min-w-0 flex-1 text-base"
+            disabled={blocked}
+            onClick={onSend}
+          >
+            <ChefHat className="mr-2 h-5 w-5" />
+            {t("cassa.footer.sendCount", { count: pendingCount })}
+          </Button>
+        </div>
       )}
       {primary === "pay" && (
         <Button

@@ -37,6 +37,7 @@ import type {
   TableStatus,
 } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
+import { ParkedCards, useParkedFor } from "@/components/parked/parked-cards";
 import { useTicketStore } from "@/stores/ticket-store";
 import { useAuthStore, usePermission } from "@/stores/auth-store";
 import { openTable } from "@/lib/qr-ordering/staff-api";
@@ -89,6 +90,7 @@ export function TableActionsDialog({
   /** "Apri tavolo": asking for the covers */
   const [askCovers, setAskCovers] = useState(false);
   const userId = useAuthStore((s) => s.user?.id ?? null);
+  const parked = useParkedFor({ tableId: table?.id }).length > 0;
 
   const tableDbId = table?.id ?? null;
   useEffect(() => {
@@ -111,6 +113,7 @@ export function TableActionsDialog({
   const canOpen =
     QR_OPEN_TABLE_ENABLED &&
     canTakeOrders &&
+    !parked &&
     ordersLoaded &&
     orders.length === 0 &&
     (table.status === "available" || table.status === "occupied");
@@ -197,6 +200,19 @@ export function TableActionsDialog({
           />
         ) : (
         <>
+        <ParkedCards
+          tableId={table.id}
+          tableName={table.name}
+          onResume={(row) => {
+            setTicketTable(table.id, table.name);
+            setSubtable(row.subtable);
+          }}
+          onResumed={() => {
+            onClose();
+            router.push("/pos");
+          }}
+        />
+
         {orders.length > 0 && (
           <div className="flex flex-col gap-3">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -373,7 +389,12 @@ export function TableActionsDialog({
                   <ReceiptText className="mr-2 h-5 w-5" /> {t("floor.openTicketInPos")}
                 </Button>
               )}
-              {canManageTables && (
+              {canManageTables && parked && (
+                <p className="text-sm text-muted-foreground">
+                  {t("parked.keepsTable")}
+                </p>
+              )}
+              {canManageTables && !parked && (
                 <Button
                   size="lg"
                   variant="secondary"

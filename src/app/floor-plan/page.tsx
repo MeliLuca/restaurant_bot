@@ -40,6 +40,7 @@ import { useT } from "@/lib/i18n/use-translation";
 import { usePermission } from "@/stores/auth-store";
 import type { WalkInOption } from "@/lib/smart-floor/walk-in";
 import { useSmartFloor } from "@/stores/smart-floor-store";
+import { useParkedOrders } from "@/stores/parked-store";
 import { useTicketStore } from "@/stores/ticket-store";
 import { cn } from "@/lib/utils";
 
@@ -64,6 +65,7 @@ export default function FloorPlanPage() {
   }
   const filters = useFloorFilters(tables, (id) => splitsByTable.has(id));
   const paidOnline = useOnlinePaidTables(openOrders);
+  const { rows: parkedRows } = useParkedOrders();
 
   const [selectedTable, setSelectedTable] = useState<RestaurantTable | null>(null);
   const [storedView, setStoredView] = useState<FloorView | null>(null);
@@ -194,11 +196,24 @@ export default function FloorPlanPage() {
     storeView(v);
   }
 
+  // "Pausa" at the till lands here, on that table's dialog
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("tavolo");
+    const table = id ? tables.find((tb) => tb.id === id) : undefined;
+    if (!table) return;
+    setSelectedTable(table);
+    window.history.replaceState(null, "", "/floor-plan");
+  }, [tables]);
+
   // Clicking a table with exactly one open order jumps straight to its bill in
   // the POS. No order (or several splits) falls back to the actions/picker.
   function handleTableClick(table: RestaurantTable) {
     const splits = splitsByTable.get(table.id) ?? [];
-    if (splits.length === 1) {
+    // a parked order on another split would be out of sight on that bill
+    const parkedElsewhere = parkedRows.some(
+      (r) => r.table_id === table.id && r.subtable !== splits[0],
+    );
+    if (splits.length === 1 && !parkedElsewhere) {
       setTicketTable(table.id, table.name);
       setSubtable(splits[0]);
       router.push("/pos");

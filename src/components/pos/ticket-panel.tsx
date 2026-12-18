@@ -54,6 +54,10 @@ import { SplitBillDialog } from "./split-bill-dialog";
 import { LinkTablesDialog } from "./link-tables-dialog";
 import { LinkedBillsDialog } from "./linked-bills-dialog";
 import { createFollowUpOrder } from "@/lib/takeaway/api";
+import { useRouter } from "next/navigation";
+import { ParkedCards, useParkedFor } from "@/components/parked/parked-cards";
+import { usePayGuard } from "@/components/parked/pay-guard";
+import { tableHasParked } from "@/stores/parked-store";
 import { TicketHeader } from "./ticket-header";
 import { TicketLines } from "./ticket-lines";
 import { TicketFooter } from "./ticket-footer";
@@ -141,6 +145,7 @@ export function TicketPanel({
     hasTarget,
     targetLabel,
     send: handleSend,
+    pause,
     checkout: runCheckout,
     linkedOpenBills,
     amendSentItem,
@@ -151,6 +156,21 @@ export function TicketPanel({
   } = useOrderActions({ openOrder, openOrderLoaded, onOrderChanged });
 
   const [coversOpen, setCoversOpen] = useState(false);
+  const router = useRouter();
+  const parkedScope =
+    mode === "table"
+      ? { tableId: tableId ?? undefined, subtable }
+      : { orderId: openOrder?.order.id };
+  const hasParked = useParkedFor(
+    mode === "table" ? { tableId: tableId ?? undefined } : parkedScope,
+  ).length > 0;
+  const { guard: payGuard, dialog: payDialog } = usePayGuard(parkedScope);
+
+  /** Pausa, then back to where this order's card is shown */
+  async function handlePause() {
+    const to = mode === "table" ? `/floor-plan?tavolo=${tableId}` : "/asporto";
+    if (await pause()) router.push(to);
+  }
   // "Annulla" on the automatic prompt: don't ask again for this table until
   // the waiter moves to another one (needsCovers alone would reopen it at once)
   const coversKey = `${tableId ?? ""}|${subtable ?? ""}`;
@@ -390,7 +410,8 @@ export function TicketPanel({
     const closedTableName = tableName ?? "";
     clearTicket();
     await onOrderChanged();
-    if (mode === "table" && tableClosed && closedTableId) {
+    const held = !!closedTableId && (await tableHasParked(closedTableId));
+    if (mode === "table" && tableClosed && closedTableId && !held) {
       setCleanup({ tableId: closedTableId, tableName: closedTableName });
     } else {
       toast.success(
@@ -459,6 +480,13 @@ export function TicketPanel({
         onOrderChanged={onOrderChanged}
       />
 
+      <ParkedCards
+        {...parkedScope}
+        tableName={tableName ?? undefined}
+        className="max-h-[40%] shrink-0 overflow-y-auto border-t p-3"
+      />
+      {payDialog}
+
       <TicketFooter
         totals={totals}
         payments={payments}
@@ -470,9 +498,10 @@ export function TicketPanel({
         busy={busy}
         canCheckout={canCheckout}
         onSend={() => void handleSend()}
+        onPause={() => void handlePause()}
         onPreReceipt={() => void handlePreReceipt()}
-        onSplit={() => void guardLinked("split")}
-        onCheckout={() => void guardLinked("checkout")}
+        onSplit={() => payGuard(() => void guardLinked("split"))}
+        onCheckout={() => payGuard(() => void guardLinked("checkout"))}
       />
 
       {/* Asked as soon as a table is targeted and nobody has answered yet, and
@@ -614,6 +643,11 @@ export function TicketPanel({
               })}
             </DialogDescription>
           </DialogHeader>
+          {hasParked && (
+            <p className="text-sm font-medium text-orange-600 dark:text-orange-400">
+              {t("parked.deleteAlso")}
+            </p>
+          )}
           {deleteInfo && deleteInfo.paidAmount > 0 && (
             <p className="rounded-md bg-amber-100 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
               {t("cassa.header.deletePaidWarning", {

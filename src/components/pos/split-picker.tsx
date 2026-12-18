@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
+import { useParkedFor } from "@/components/parked/parked-cards";
+import { useTicketStore } from "@/stores/ticket-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Order } from "@/lib/database.types";
@@ -42,9 +44,16 @@ export function SplitPicker({
   const [label, setLabel] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
 
-  const existing = openSplits
-    .map((o) => o.subtable)
-    .filter((s): s is string => s !== null);
+  // splits that so far exist only as a parked order are listed too
+  const tableId = useTicketStore((s) => s.tableId);
+  const parked = useParkedFor({ tableId: tableId ?? undefined });
+  const existing = Array.from(
+    new Set(
+      [...openSplits, ...parked]
+        .map((o) => o.subtable)
+        .filter((s): s is string => s !== null),
+    ),
+  );
   // include the selected split even before its first send creates the order
   const labels =
     subtable && !existing.includes(subtable)
