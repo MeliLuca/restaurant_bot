@@ -870,6 +870,26 @@ export interface Database {
           },
         ];
       };
+      parked_orders: {
+        Row: {
+          id: string;
+          table_id: string | null;
+          subtable: string | null;
+          order_id: string | null;
+          lines: unknown;
+          covers: number | null;
+          parked_by: string | null;
+          parked_name: string | null;
+          parked_at: string;
+          updated_at: string;
+          claimed_by: string | null;
+          claimed_name: string | null;
+          seated_by_park: boolean;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       order_payments: {
         Row: {
           id: string;
@@ -1576,6 +1596,33 @@ export interface Database {
       };
       assign_reservations: {
         Args: { p: { id: string; table_ids: string[] }[] };
+        Returns: undefined;
+      };
+      park_order: {
+        Args: {
+          p_table: string | null;
+          p_sub: string | null;
+          p_order: string | null;
+          p_lines: unknown;
+          p_covers: number | null;
+          p_by: string | null;
+          p_device: string;
+          p_name: string | null;
+          p_keep: boolean;
+        };
+        Returns: Database["public"]["Tables"]["parked_orders"]["Row"];
+      };
+      claim_parked_order: {
+        Args: {
+          p_id: string;
+          p_device: string;
+          p_name: string | null;
+          p_force: boolean;
+        };
+        Returns: Database["public"]["Tables"]["parked_orders"]["Row"][];
+      };
+      discard_parked: {
+        Args: { p_id: string };
         Returns: undefined;
       };
       move_order_items: {
