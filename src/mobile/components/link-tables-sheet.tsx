@@ -44,6 +44,12 @@ export function LinkTablesSheet({
   const [openOrders, setOpenOrders] = useState<Order[]>([]);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Tapped table waiting for the "link them?" answer */
+  const [pending, setPending] = useState<{
+    other: LinkTarget;
+    label: string;
+    merges: boolean;
+  } | null>(null);
   const keyboardInset = useKeyboardInset();
 
   useEffect(() => {
@@ -119,11 +125,20 @@ export function LinkTablesSheet({
     if (own && member && member.group_id === own.group_id) {
       void run(() => unlinkTable(other), t("links.unlinked", { name: otherLabel }));
     } else {
-      void run(
-        () => linkTables(source, other),
-        t("links.linked", { a: sourceLabel, b: otherLabel }),
-      );
+      // close the keyboard so the question is in view
+      (document.activeElement as HTMLElement | null)?.blur();
+      setPending({ other, label: otherLabel, merges: !!member });
     }
+  }
+
+  function confirmLink() {
+    if (!pending) return;
+    const { other, label: otherLabel } = pending;
+    setPending(null);
+    void run(
+      () => linkTables(source, other),
+      t("links.linked", { a: sourceLabel, b: otherLabel }),
+    );
   }
 
   return (
@@ -247,6 +262,45 @@ export function LinkTablesSheet({
           </div>
         )}
       </div>
+
+      {pending && (
+        <div
+          className="absolute inset-0 flex flex-col justify-end bg-black/50"
+          onClick={() => setPending(null)}
+        >
+          <div
+            role="alertdialog"
+            aria-labelledby="link-confirm-title"
+            className="rounded-t-2xl bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p id="link-confirm-title" className="text-lg font-semibold">
+              {t("links.confirmTitle", { a: sourceLabel, b: pending.label })}
+            </p>
+            {pending.merges && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t("links.confirmMerge", { b: pending.label })}
+              </p>
+            )}
+            <div className="mt-4 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setPending(null)}
+                className="min-h-12 flex-1 rounded-xl border text-base font-medium"
+              >
+                {t("common.cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={confirmLink}
+                className="min-h-12 flex-1 rounded-xl bg-primary text-base font-semibold text-primary-foreground"
+              >
+                {t("links.link")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

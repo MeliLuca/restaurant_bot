@@ -57,10 +57,17 @@ export function LinkTablesDialog({
   const [openOrders, setOpenOrders] = useState<Order[]>([]);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Tapped table waiting for the "link them?" answer */
+  const [pending, setPending] = useState<{
+    other: LinkTarget;
+    label: string;
+    merges: boolean;
+  } | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setQuery("");
+    setPending(null);
     fetchOpenDineInOrders()
       .then(setOpenOrders)
       .catch(() => {
@@ -138,6 +145,13 @@ export function LinkTablesDialog({
       );
       return;
     }
+    setPending({ other, label: otherLabel, merges: !!member });
+  }
+
+  function confirmLink() {
+    if (!pending) return;
+    const { other, label: otherLabel } = pending;
+    setPending(null);
     void run(
       () => linkTables(source, other),
       t("links.linked", { a: sourceLabel, b: otherLabel }),
@@ -176,113 +190,150 @@ export function LinkTablesDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] max-w-lg flex-col">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Link2 className="h-5 w-5" /> {t("links.dialogTitle", { name: sourceLabel })}
-          </DialogTitle>
-          <DialogDescription>{t("links.dialogDesc")}</DialogDescription>
-        </DialogHeader>
+      <DialogContent
+        className="flex max-h-[85vh] max-w-lg flex-col"
+        onEscapeKeyDown={(e) => {
+          // Esc backs out of the question first, not out of the dialog
+          if (!pending) return;
+          e.preventDefault();
+          setPending(null);
+        }}
+      >
+        {pending ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>
+                {t("links.confirmTitle", { a: sourceLabel, b: pending.label })}
+              </DialogTitle>
+              <DialogDescription>
+                {pending.merges
+                  ? t("links.confirmMerge", { b: pending.label })
+                  : t("links.dialogDesc")}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                className="h-11"
+                onClick={() => setPending(null)}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button className="h-11" autoFocus onClick={confirmLink}>
+                <Link2 className="mr-2 h-4 w-4" /> {t("links.link")}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Link2 className="h-5 w-5" /> {t("links.dialogTitle", { name: sourceLabel })}
+              </DialogTitle>
+              <DialogDescription>{t("links.dialogDesc")}</DialogDescription>
+            </DialogHeader>
 
-        <div className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {t("links.current")}
-          </h3>
-          {partners.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("links.none")}</p>
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {partners.map((m) => {
-                const name = targetLabel(names.get(m.table_id) ?? "?", m.subtable);
-                return (
-                  <li
-                    key={m.id}
-                    className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5"
-                  >
-                    <span className="font-medium">{name}</span>
-                    <span className="ml-auto text-sm tabular-nums text-muted-foreground">
-                      {hasBill(m)
-                        ? formatMoney(billOf(m))
-                        : t("links.noOpenBill")}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-10 w-10 shrink-0"
-                      disabled={busy}
-                      aria-label={t("links.unlinkAria", { name })}
-                      onClick={() =>
-                        void run(
-                          () =>
-                            unlinkTable({
-                              tableId: m.table_id,
-                              subtable: m.subtable,
-                            }),
-                          t("links.unlinked", { name }),
-                        )
-                      }
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {own && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-10 self-start"
-              disabled={busy}
-              onClick={() =>
-                void run(
-                  () => unlinkTable(source),
-                  t("links.unlinked", { name: sourceLabel }),
-                )
-              }
-            >
-              {t("links.unlinkSelf")}
-            </Button>
-          )}
-        </div>
+            <div className="flex flex-col gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {t("links.current")}
+              </h3>
+              {partners.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("links.none")}</p>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {partners.map((m) => {
+                    const name = targetLabel(names.get(m.table_id) ?? "?", m.subtable);
+                    return (
+                      <li
+                        key={m.id}
+                        className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5"
+                      >
+                        <span className="font-medium">{name}</span>
+                        <span className="ml-auto text-sm tabular-nums text-muted-foreground">
+                          {hasBill(m)
+                            ? formatMoney(billOf(m))
+                            : t("links.noOpenBill")}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-10 w-10 shrink-0"
+                          disabled={busy}
+                          aria-label={t("links.unlinkAria", { name })}
+                          onClick={() =>
+                            void run(
+                              () =>
+                                unlinkTable({
+                                  tableId: m.table_id,
+                                  subtable: m.subtable,
+                                }),
+                              t("links.unlinked", { name }),
+                            )
+                          }
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {own && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-10 self-start"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(
+                      () => unlinkTable(source),
+                      t("links.unlinked", { name: sourceLabel }),
+                    )
+                  }
+                >
+                  {t("links.unlinkSelf")}
+                </Button>
+              )}
+            </div>
 
-        <Separator />
+            <Separator />
 
-        <div className="flex min-h-0 flex-1 flex-col gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {t("links.addTitle")}
-          </h3>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("links.search")}
-              className="h-11 pl-9"
-              aria-label={t("links.search")}
-            />
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {candidates.length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted-foreground">
-                {t("links.noResults")}
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-2 py-1">
-                {candidates.flatMap(({ table, splits }) => [
-                  chip({ tableId: table.id, subtable: null }, table.name),
-                  ...splits.map((s) =>
-                    chip(
-                      { tableId: table.id, subtable: s },
-                      targetLabel(table.name, s),
-                    ),
-                  ),
-                ])}
+            <div className="flex min-h-0 flex-1 flex-col gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {t("links.addTitle")}
+              </h3>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t("links.search")}
+                  className="h-11 pl-9"
+                  aria-label={t("links.search")}
+                />
               </div>
-            )}
-          </div>
-        </div>
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {candidates.length === 0 ? (
+                  <p className="py-4 text-center text-sm text-muted-foreground">
+                    {t("links.noResults")}
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2 py-1">
+                    {candidates.flatMap(({ table, splits }) => [
+                      chip({ tableId: table.id, subtable: null }, table.name),
+                      ...splits.map((s) =>
+                        chip(
+                          { tableId: table.id, subtable: s },
+                          targetLabel(table.name, s),
+                        ),
+                      ),
+                    ])}
+                  </div>
+                )}
+              </div>
+            </div>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
