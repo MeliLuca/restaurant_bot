@@ -29,15 +29,15 @@ describe("compact slip rows", () => {
     const { texts } = print([pz(3, "BASE", ["salsiccia", "friarielli"]), pz(2, "* BIANCA *", ["patate"])]);
     expect(texts).toEqual([
       "PIZZE",
-      "3x BASE SALSICCIA, FRIARIELLI",
-      "2x * BIANCA * PATATE",
+      "3  BASE SALSICCIA, FRIARIELLI",
+      "2  * BIANCA * PATATE",
     ]);
   });
 
   it("wraps with a short indent, filling the line, never past the columns", () => {
     const ing = ["prosciutto cotto", "salamino piccante", "funghi champignon", "gorgonzola dolce", "olive taggiasche", "rucola"];
     const { texts, cols } = print([pz(1, "BASE", ing)]);
-    expect(texts[1].startsWith("1x BASE PROSCIUTTO COTTO, SALAMINO PICCANTE,")).toBe(true);
+    expect(texts[1].startsWith("1  BASE PROSCIUTTO COTTO, SALAMINO PICCANTE,")).toBe(true);
     for (const t of texts.slice(2)) {
       expect(t.startsWith("   ")).toBe(true);
       expect(t.startsWith("    ")).toBe(false);
@@ -47,7 +47,7 @@ describe("compact slip rows", () => {
 
   it("note under the compact row, short indent", () => {
     const { texts } = print([pz(1, "BASE", ["funghi"], ["ben cotta"])]);
-    expect(texts).toEqual(["PIZZE", "1x BASE FUNGHI", "   * BEN COTTA *"]);
+    expect(texts).toEqual(["PIZZE", "1  BASE FUNGHI", "   * BEN COTTA *"]);
   });
 
   it("new title when the section changes", () => {

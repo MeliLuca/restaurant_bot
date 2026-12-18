@@ -263,7 +263,12 @@ function layoutItems(
   // under a section title printed once. No column: the ingredients follow
   // the head and wrap with a short indent (user correction: an aligned
   // column squeezed them to the right and was harder to read).
-  const head = (l: (typeof lines)[number]) => `${l.quantity}x ${up(l.name)}`;
+  // "3  BASE": no "x" after the quantity, its place left blank (user request
+  // 2026-12-18). wrap() collapses spaces, so the gap travels as GAP and is
+  // turned back into spaces once the row is cut.
+  const GAP = "\u0001";
+  const head = (l: (typeof lines)[number]) => `${l.quantity}${GAP}${GAP}${up(l.name)}`;
+  const unGap = (t: string) => t.split(GAP).join(" ");
   let section: string | undefined;
   for (const line of lines) {
     if (line.section !== section && line.section) b.push(line.section, { ...style, bold: true }, block.id);
@@ -274,9 +279,9 @@ function layoutItems(
       const text = ingredients ? `${head(line)} ${ingredients}` : head(line);
       // first row at full width, the rest under the short indent
       const [first, ...restWords] = wrap(text, cols);
-      b.push(first, style, block.id);
+      b.push(unGap(first), style, block.id);
       const rest = restWords.join(" ");
-      if (rest) for (const l of wrap(rest, cols - indent.length)) b.push(`${indent}${l}`, style, block.id);
+      if (rest) for (const l of wrap(rest, cols - indent.length)) b.push(`${indent}${unGap(l)}`, style, block.id);
       for (const raw of line.modifiers) {
         for (const modLine of wrap(modText(raw), cols - indent.length)) b.push(`${indent}${modLine}`, modStyle, block.id);
       }
