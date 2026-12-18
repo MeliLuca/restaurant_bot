@@ -118,7 +118,7 @@ Oggi solo la Sala ascolta le modifiche (`use-floor-data`). Serve un unico archiv
 ## Errori e conflitti
 
 - Pausa da parte di chi è titolare della riga (l'ha ripresa): **sostituisce** le righe.
-- Pausa da parte di chi non l'ha mai ripresa, con una riga già presente: **unisce** le righe.
+- Pausa da parte di chi non l'ha mai ripresa, con una riga già presente e libera: **unisce** le righe. Se un altro la sta modificando, la pausa è **rifiutata** e i piatti restano sul dispositivo.
 - Invio fallito dopo aver consumato la riga: l'ordine torna in pausa o resta nel ticket, non si perde.
 - Ordine asporto chiuso o cancellato altrove: la riga sparisce in cascata o viene ignorata.
 

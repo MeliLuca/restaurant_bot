@@ -59,6 +59,14 @@ export function createParkedSync(api: ParkedApi) {
     notifyLost(key);
   }
 
+  /** The bill was paid or closed elsewhere: nothing can be parked or sent on
+   * it, and keeping the lines would repeat the error on every page change */
+  function dropIfClosed(key: string, e: unknown) {
+    if (e instanceof Error && e.message.includes("ORDER_CLOSED")) {
+      ticket().dropTarget(key);
+    }
+  }
+
   async function parkNow(key: string): Promise<void> {
     for (;;) {
       if (sending.has(key)) return;
@@ -72,6 +80,7 @@ export function createParkedSync(api: ParkedApi) {
         row = await api.park(key, lines, covers, false, claim);
       } catch (e) {
         ticket().setClaim(key, claim);
+        dropIfClosed(key, e);
         throw e;
       }
       if (!row) return lose(key);

@@ -18,6 +18,7 @@ import {
 } from "@/lib/api";
 import { warnOnSlipFailures } from "@/components/printing/print-warnings";
 import { useParkActions } from "@/hooks/use-park-actions";
+import { deviceId } from "@/lib/parked/device-id";
 import { parkedSync } from "@/lib/parked/instance";
 import { keyOfParked, type ParkedOrder } from "@/lib/parked/rules";
 import { useParkedOrders, useParkedStore } from "@/stores/parked-store";
@@ -143,6 +144,13 @@ export function useOrderActions({
   // never re-prompts, per house rule. And only once the order has loaded: a
   // null openOrder mid-fetch is "don't know yet", and asking then re-prompted
   // every time the waiter came back to an already open table.
+  // a parked order about to be resumed here brings its covers with it
+  const claimed = useTicketStore((s) => (key ? !!s.claims[key] : false));
+  const bringsCovers =
+    !!parked &&
+    !claimed &&
+    parked.covers != null &&
+    (!parked.claimed_by || parked.claimed_by === deviceId());
   const needsCovers =
     mode === "table" &&
     hasTarget &&
@@ -151,6 +159,7 @@ export function useOrderActions({
     // of our own on the ticket the send will need the count, so ask
     parkedLoaded &&
     !(parked && lines.length === 0) &&
+    !bringsCovers &&
     !openOrder &&
     covers == null;
   const targetLabel =
@@ -181,7 +190,14 @@ export function useOrderActions({
     warnOnPrintFailure(jobs);
   }
 
-  async function sendPendingLines(): Promise<SentRound> {
+  /** What is on the ticket once `take` has run: a park or a resume queued
+   * ahead of it changes the lines, and this render's copy would be stale */
+  function freshLines() {
+    const state = useTicketStore.getState();
+    return targetKey(state) === key ? state.lines : [];
+  }
+
+  async function sendPendingLines(toSend: typeof lines): Promise<SentRound> {
     if (mode === "table") {
       // The one place a dine-in order comes into existence, so the one place
       // worth guarding: without a guest count the check would open with no
@@ -189,7 +205,7 @@ export function useOrderActions({
       // ask before getting here; this is the backstop that makes a missed
       // prompt a visible error rather than silently lost revenue.
       if (!openOrder && covers == null) throw new Error(t("pos.coversAsk"));
-      return sendToKitchen(tableId!, lines, subtable, userId, covers);
+      return sendToKitchen(tableId!, toSend, subtable, userId, covers);
     }
     // from the store, not this render: the phone may have just named the
     // take-away at "Rivedi", in the same tap as this send
@@ -197,7 +213,7 @@ export function useOrderActions({
     const round = await sendTakeawayToKitchen(
       takeawayOrderId,
       name,
-      lines,
+      toSend,
       userId,
     );
     // binds the freshly created order id so the next send appends to it
@@ -211,7 +227,9 @@ export function useOrderActions({
     let sent = false;
     try {
       if (!(await takeLines())) return false;
-      const round = await sendPendingLines();
+      const toSend = freshLines();
+      if (toSend.length === 0) return false;
+      const round = await sendPendingLines(toSend);
       sent = true;
       clearLines();
       await onOrderChanged();
@@ -249,7 +267,10 @@ export function useOrderActions({
       let round: SentRound | null = null;
       if (lines.length > 0) {
         if (!(await takeLines())) return { kind: "failed" };
-        round = await sendPendingLines();
+        // parked in the meantime: charging now would leave them off the bill
+        const toSend = freshLines();
+        if (toSend.length === 0) return { kind: "failed" };
+        round = await sendPendingLines(toSend);
         orderId = round.orderId;
         clearLines();
       }

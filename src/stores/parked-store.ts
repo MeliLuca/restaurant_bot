@@ -67,7 +67,9 @@ function start(): () => void {
       up = status === "SUBSCRIBED";
     });
   const poll = setInterval(() => {
-    if (!up && document.visibilityState === "visible") refresh();
+    // also until the first fetch lands: covers prompt and resume wait on it
+    const stale = !up || !useParkedStore.getState().loaded;
+    if (stale && document.visibilityState === "visible") refresh();
   }, POLL_INTERVAL_MS);
   const onVisible = () => {
     if (document.visibilityState === "visible") refresh();

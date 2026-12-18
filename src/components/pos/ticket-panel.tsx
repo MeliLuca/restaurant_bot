@@ -253,9 +253,9 @@ export function TicketPanel({
       useTicketStore
         .getState()
         .dropTargets(
-          deleteInfo.takeaway
-            ? `ta:${deleteInfo.orderIds[0]}`
-            : `t:${deleteInfo.tableId}:`,
+          mode === "takeaway"
+            ? `ta:${openOrder?.order.id}`
+            : `t:${tableId}:`,
         );
       clearTicket();
       await onOrderChanged();

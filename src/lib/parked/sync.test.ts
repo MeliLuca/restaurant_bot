@@ -177,3 +177,26 @@ describe("claim perso, invio in corso", () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe("invio dopo scritture in coda", () => {
+  it("pausa in coda davanti all'invio: sul ticket non resta nulla da inviare", async () => {
+    const { sync } = fake();
+    addOnA();
+    await Promise.all([sync.park(KEY), sync.take(KEY)]);
+    expect(t().lines).toEqual([]);
+  });
+
+  it("ripresa in coda davanti all'invio: le righe riprese sono sul ticket", async () => {
+    const { sync } = fake();
+    addOnA();
+    await Promise.all([sync.resume(row()), sync.take(KEY)]);
+    expect(t().lines.map((l) => l.quantity)).toEqual([2, 1]);
+  });
+
+  it("conto chiuso altrove: le righe non restano a dare errore a ogni pagina", async () => {
+    const { sync } = fake({ park: async () => { throw new Error("ORDER_CLOSED"); } });
+    addOnA();
+    await expect(sync.park(KEY)).rejects.toThrow("ORDER_CLOSED");
+    expect(t().lines).toEqual([]);
+  });
+});
