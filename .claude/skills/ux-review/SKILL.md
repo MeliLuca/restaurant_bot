@@ -1,63 +1,56 @@
 ---
 name: ux-review
-description: "Usa SEMPRE prima di creare o modificare un componente UI o una schermata React di questo gestionale: qualsiasi file .tsx sotto src/components/, src/mobile/ o src/app/ (cassa desktop /pos, telefono /m, impostazioni, sala, cucina). Controlla il componente contro le regole e i pattern UX del progetto e riporta le violazioni prima di chiudere il lavoro."
+description: "Use when creating or modifying any UI component, screen, dialog, gesture or interaction in this restaurant POS: any .tsx under src/components/, src/mobile/ or src/app/ (desktop cassa /pos, phone /m, settings, sala, kitchen). Apply at design time and again before finishing the UI change."
 ---
 
-# Revisione UX del componente
+# UX review
 
-Regole decise con il titolare il 2026-12-18. Chi usa il gestionale: camerieri in piedi, di fretta, telefono in una mano; cassa al banco con il mouse o il dito. Ogni errore di design costa tempo in sala.
+Users: waiters standing, in a hurry, phone in one hand (`/m`); cashier at the counter (`/pos`, mouse or finger). Every wasted tap costs service time. Sources: `sources.md` (human reference, no need to load).
 
-**Quando:** prima di scrivere il componente (per progettarlo bene) e di nuovo prima di chiudere (per controllarlo). Vale anche per le piccole modifiche: un pulsante nuovo, un gesto nuovo, una riga che cambia aspetto.
+## How to apply
+1. Before coding: pick the surface (Mobile / Desktop), design against Core + that section + Project patterns.
+2. Before finishing: report each rule as `ok` / `VIOLATION file:line → fix` / `n.a.`. Fix violations. If a fix changes behaviour already agreed with the user, ask first.
 
-## Checklist
+## Core (both surfaces) — NN/g heuristics, Shneiderman, ISO 9241-110
+- **Status visible.** Every action answers in <0.1 s (feels direct), <1 s keeps flow; >1 s show spinner, >10 s progress + way out. Send/print: show pending / done / failed.
+- **Object first, then action.** User picks *which* thing (that pizza, that line, that table), then the verb. A group ("1202 ×3") is not an actionable object.
+- **Direct manipulation.** Touch/click the thing itself. Never add a separate control (stepper, checkboxes, arrows) just to choose *which pieces* to act on. Qty −/+ on a row is fine: it is the thing.
+- **Recognition over recall.** State written on the element: variations under the line (−mozzarella, +alici), badges (QR, sent/pending, paused). Nothing to remember between screens.
+- **One word = one meaning, one gesture = one meaning** (consistency, Jakob's law). Same label never names two different actions; system state never silently changes what a gesture does.
+- **Undo over "Are you sure?"** for reversible actions (remove line, move, clear draft): do it, show Undo toast (~5–10 s). Confirm only irreversible/costly ones (payment, delete all table orders, chiusura serata), with a specific verb label ("Elimina 3 ordini", not "OK"), no default on the destructive button, destructive button away from the safe one.
+- **Error prevention.** Disable what makes no sense now (with reason) instead of erroring after. Safe defaults. Validate inline, not on submit.
+- **Errors in plain Italian**: what happened + how to fix. No codes alone.
+- **Fewer choices per step** (Hick). Primary action obvious, one per view. Rare options behind ⋯.
+- **Fitts.** Frequent targets big and close to where the hand/pointer already is.
+- **Contrast** text ≥4.5:1, large text/icons/borders ≥3:1 (WCAG 1.4.3, 1.4.11). Never colour as the only signal (table colours also need text/icon).
+- **i18n**: all strings via `src/lib/i18n`, keys in both `it` and `en`.
 
-### 1. Prima l'oggetto, poi l'azione
-L'utente sceglie *quale* cosa (quella pizza, quella riga, quel tavolo), poi cosa farle.
-- Un gruppo ("1202 ×3") non è un oggetto su cui agire: per variare un pezzo deve poter toccare *quel* pezzo.
-- ❌ Visto qui: pressione lunga su un piatto con N pezzi uguali che apre un selettore "quanti dei 3?" (stepper V1 / caselle V2, branch `feat/variazione-pezzi`). L'utente sceglie un numero invece di un oggetto.
-- ✅ Cassa: tocco sulla riga, poi barra azioni della riga (`src/components/pos/ticket-lines.tsx`).
+## Mobile (`/m`, phone, PWA/Android shell)
+- **Targets ≥44×44 px** (Apple 44 pt, Material 48 dp; WCAG 2.5.8 floor is 24 px, 2.5.5 is 44). ≥8 px between targets. Small icon → enlarge hit area with padding.
+- **One-handed reach.** Primary/frequent actions in lower–middle screen (bottom bar, bottom sheet). Nothing frequent in top corners. Destructive away from the thumb's resting spot.
+- **Gestures:** tap = primary action; `+` adds, `−` removes; **long press = open variations/details, never adds or commits**. Never reuse a standard gesture for a custom meaning, never make a gesture the only path: every long-press action also reachable by a visible control. Long press via `src/hooks/use-long-press.ts`, not a copied timer. Give feedback while pressing.
+- **No hover** on touch: nothing only discoverable on hover.
+- **Bottom sheets** for contextual choices; full-screen only for multi-step flows. Sheet keeps the main action reachable without scrolling.
+- **Text input last resort**: prefer chips, steppers, recent items. Correct `inputMode` (numeric for qty/price). Keyboard must not cover the field/action.
+- **Speed over density**: one column, big rows, search-first for long lists (menu has thousands of items).
+- **Respect safe areas** (notch, home indicator) for bottom bars.
 
-### 2. Manipolazione diretta
-Si tocca la cosa da cambiare. Niente controlli aggiunti apposta per *scegliere su quali pezzi* agire (stepper, caselle, frecce).
-- Non vale per −/+ della quantità sulle righe del menù telefono: quelli sono la cosa stessa.
+## Desktop (`/pos` cassa, Impostazioni, Sala, Analisi)
+- **Density is fine, hierarchy is not optional**: group with spacing/alignment, primary action visually dominant.
+- **Keyboard**: everything reachable by Tab, visible focus ring, Enter = primary, Esc = close/cancel. Shortcuts for frequent cassa actions as optional accelerators, shown in tooltip/menu.
+- **Hover** may reveal secondary actions, never the only path; the cassa may be used with a finger → primary cassa buttons ≥44 px too.
+- **Selection model**: click selects the line, then action bar acts on the selection (`src/components/pos/ticket-lines.tsx`). Multi-select explicit (checkbox/shift), never implicit grouping.
+- **Editors in a right side panel**: never grow chips/rows inline to edit them; open `SheetContent side="right"` (`src/components/ui/sheet.tsx`). Chip = name + at most a small count.
+- **Modal only when blocking**; otherwise panel or inline. No modal on modal.
+- **Tables/lists**: sortable where useful, sticky header, empty state that says what to do next.
 
-### 3. Riconoscere, non ricordare
-Ogni elemento mostra il suo stato. Niente da tenere a mente.
-- Variazioni scritte sotto la riga (−mozzarella, +alici), non solo un'icona o un colore.
-- Badge visibili per lo stato (QR/online, inviato/da inviare, in pausa).
+## Project patterns (decided with the owner 2026-12-18)
+- **One line per piece while ordering, grouped later.** In order taking each piece is its own line (1202, 1202 −mozzarella, 1202 −pomodoro +alici). Comande and conto group equal lines. A default that re-merges pieces already placed is a bug.
+- **Act on the last added (implicit selection).** After an add, the next action (variation, Ripeti) targets the last added piece without asking; highlight it.
+- **Ripeti duplicates a line** with its variations; never make the user rebuild a variation.
 
-### 4. Un gesto, un significato
-Sul telefono: **+ aggiunge, − toglie, pressione lunga apre le variazioni e non aggiunge mai.**
-- Lo stesso gesto non deve fare cose diverse a seconda di uno stato che il sistema sceglie e l'utente non vede.
-- ❌ Visto qui: pressione lunga che a volte trasforma i pezzi già messi e a volte ne aggiunge uno nuovo.
-- Gesto lungo: usa `src/hooks/use-long-press.ts`, non un timer copiato.
-
-### 5. Una riga per pezzo mentre si ordina, raggruppate dopo
-In presa ordine ogni pezzo è una riga sua (1202, 1202 −mozzarella, 1202 −pomodoro +alici). Comande e conto raggruppano gli uguali.
-- ❌ Un default che ricomprime pezzi già messi separati. Raggruppare è compito della stampa e del conto, non dello schermo di ordinazione.
-
-### 6. Agisci sull'ultimo aggiunto (selezione implicita)
-Dopo un'aggiunta, l'azione successiva (variazione, Ripeti) va all'ultimo pezzo aggiunto senza chiedere quale. L'ultimo aggiunto si vede evidenziato.
-
-### 7. Ripeti invece di ricomporre
-Per un altro pezzo uguale a uno già variato: "Ripeti" duplica la riga con le sue variazioni. Mai obbligare a rifare la variazione da capo.
-
-### 8. Annulla invece di "Sei sicuro?"
-Azioni reversibili (togli riga, sposta, svuota bozza): esegui subito e offri **Annulla** (come l'annulla sulle righe inviate in cassa).
-- Le azioni irreversibili tengono la conferma: pagamento, elimina tutti gli ordini del tavolo, chiusura serata.
-
-### 9. Euristiche di base
-- **Visibilità dello stato:** ogni tocco ha una risposta visibile subito (riga che compare, contatore, toast). Invio/stampa: mostra in corso/fatto/fallito.
-- **Prevenzione errori:** disabilita ciò che non ha senso ora invece di dare errore dopo; default sicuri.
-- **Coerenza:** stessa parola = stessa azione in tutta l'app; stessa posizione per la stessa azione tra cassa e telefono. Testi in i18n (`src/lib/i18n`), sia `it` sia `en`.
-- **Bersagli ≥ 44 px sul telefono**, raggiungibili col pollice (azioni principali in basso), distanziati da quelli distruttivi.
-- **Desktop / Impostazioni:** non far crescere chip o righe in linea per modificarle; apri il pannello a destra (`SheetContent side="right"`, `src/components/ui/sheet.tsx`). Chip = nome + al massimo un piccolo conteggio.
-
-## Anti-pattern già incontrati
-- **Due pulsanti con la stessa parola e significati diversi:** "+ Aggiungi" ingrediente nella scheda variazioni (`pos.addSection`) accanto a "Aggiungi €12,50" che mette il piatto nell'ordine (`m.addToOrder`). Usa verbi diversi per azioni diverse.
-- **Un gesto con due significati scelti dal sistema:** vedi regola 4.
-- **Un default che ricomprime pezzi già messi:** vedi regola 5.
-- **Selettore di quantità per scegliere i pezzi da variare:** vedi regole 1–2.
-
-## Cosa riportare
-Per ogni regola 1–9: **ok** / **violazione** con `file:riga` e correzione proposta / **n.a.**. Correggi le violazioni prima di chiudere; se una correzione cambia un comportamento già deciso con l'utente, chiedi prima.
+## Anti-patterns already shipped here — do not repeat
+- Same word, two meanings: "+ Aggiungi" ingredient in variation sheet (`pos.addSection`) next to "Aggiungi €12,50" adding the dish to the order (`m.addToOrder`).
+- Long press that sometimes varies existing pieces and sometimes adds a new one (system picks).
+- "How many of the 3?" selector (stepper / checkboxes) to choose pieces to vary: a group treated as an object (branch `feat/variazione-pezzi`, V1/V2).
+- Inline-expanding chips in settings to show their details.
