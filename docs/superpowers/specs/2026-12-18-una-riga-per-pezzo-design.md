@@ -35,7 +35,7 @@ su 36 hanno 1 pezzo, e che i camerieri scrivono ingredienti nella nota libera
 
 ## Approcci considerati
 
-1. **Una riga per pezzo (scelto).** Ogni + su un piatto variabile crea una
+1. **Una riga per pezzo (scelto).** Ogni + crea una
    riga sua.
 2. Caselle per pezzo, pizza per pizza con frecce, tabella pizze × ingredienti:
    scartati dall'utente (troppi controlli aggiunti).
