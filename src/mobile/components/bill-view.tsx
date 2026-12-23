@@ -15,6 +15,10 @@ import {
   Wallet,
 } from "lucide-react";
 import { CoversChip, CoversPrompt } from "@/components/order/covers-prompt";
+import {
+  PickupChip,
+  PickupTimeControl,
+} from "@/components/takeaway/pickup-time-control";
 import { useOrderActions } from "@/hooks/use-order-actions";
 import { type OrderItemWithName, updateOrderCovers } from "@/lib/api";
 import { formatMoney } from "@/lib/constants";
@@ -169,13 +173,27 @@ export function BillView({ orderId }: { orderId: string }) {
         title={label || "…"}
         backHref={backHref}
         action={
-          order.order_type === "dine_in" && (
+          order.order_type === "dine_in" ? (
             <CoversChip
               covers={covers}
               onClick={() => setCoversOpen(true)}
               className="mr-1 h-8 px-2.5"
             />
-          )
+          ) : order.order_type === "takeaway" ? (
+            // same permission as the order screen, where the time is also edited
+            canTakeOrders ? (
+              <PickupTimeControl
+                orderId={order.id}
+                pickupAt={order.pickup_at}
+                onChanged={refresh}
+                className="mr-1 h-11"
+              />
+            ) : (
+              order.pickup_at !== null && (
+                <PickupChip pickupAt={order.pickup_at} className="mr-1 h-11" />
+              )
+            )
+          ) : null
         }
       />
 

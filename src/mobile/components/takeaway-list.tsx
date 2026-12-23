@@ -121,9 +121,11 @@ export function TakeawayList() {
     [orders],
   );
 
+  // The summary first, like a table: what is already on the order, with
+  // "Aggiungi" there to open the menu.
   function openOrder(o: Order) {
     setTakeaway(o.id, o.customer_name ?? "");
-    router.push(mRoutes.takeawayOrder(o.id));
+    router.push(mRoutes.bill(o.id));
   }
 
   async function addOrder(parent: Order) {
