@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
-import { VariantBadge } from "@/mobile/variants/variant-badge";
+import { cn } from "@/lib/utils";
 
 /**
- * Variant B header: one low row where the table number is the dominant,
- * always-visible element ("Tavolo" small, "32" large). Same back rules as
- * MHeader: an in-screen onBack wins over the backHref that leaves the screen.
+ * Order screen header: one low row where the table number is the dominant,
+ * always-visible element ("Tavolo" small, "32" large). A take-away's title is
+ * a customer name of any length, so it truncates instead of pushing the pickup
+ * time off the row. Same back rules as MHeader: an in-screen onBack wins over
+ * the backHref that leaves the screen.
  */
 export function OrderHeaderB({
   prefix,
@@ -45,21 +47,37 @@ export function OrderHeaderB({
           </Link>
         )
       )}
-      <h1 className="flex min-w-fit flex-1 items-baseline gap-1.5 leading-none">
+      <h1
+        className={cn(
+          "flex flex-1 items-baseline gap-1.5 leading-none",
+          prefix ? "min-w-fit" : "min-w-0",
+        )}
+      >
         {prefix && (
           <span className="shrink-0 text-sm font-medium text-muted-foreground">
             {prefix}
           </span>
         )}
-        <span className="whitespace-nowrap py-1 text-2xl font-bold tabular-nums tracking-tight">
+        <span
+          className={cn(
+            "whitespace-nowrap py-1 font-bold tabular-nums tracking-tight",
+            prefix ? "text-2xl" : "truncate text-xl",
+          )}
+        >
           {title}
         </span>
       </h1>
       {/* the table number never gives way: the action shrinks instead */}
-      <div className="flex min-w-0 shrink items-center overflow-hidden [&_button]:max-w-[9.5rem] [&_button]:truncate">
+      <div
+        className={cn(
+          "flex items-center",
+          prefix
+            ? "min-w-0 shrink overflow-hidden [&_button]:max-w-[9.5rem] [&_button]:truncate"
+            : "shrink-0",
+        )}
+      >
         {action}
       </div>
-      <VariantBadge />
     </header>
   );
 }

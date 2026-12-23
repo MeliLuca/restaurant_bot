@@ -24,6 +24,10 @@ interface MenuSearchBarProps {
    * Absent on the phone, where the categories are the menu's own landing
    * page and a second way to reach them is just chrome. */
   onBrowse?: () => void;
+  /** The phone's look: waiters could not make out the plain field at the
+   * bottom of the screen (2026-12-23). A taller pill with a dark outline and
+   * a solid search disc, on a bar lifted off the list by a shadow. */
+  prominent?: boolean;
   className?: string;
 }
 
@@ -32,6 +36,7 @@ export function MenuSearchBar({
   onQueryChange,
   resultCount,
   onBrowse,
+  prominent = false,
   className,
 }: MenuSearchBarProps) {
   const t = useT();
@@ -39,15 +44,33 @@ export function MenuSearchBar({
   const searching = query.trim().length > 0;
 
   return (
-    <div className={cn("shrink-0 border-t bg-card", className)}>
+    <div
+      className={cn(
+        "shrink-0 border-t bg-card",
+        prominent &&
+          "relative z-10 shadow-[0_-6px_20px_-6px_rgb(0_0_0/0.18)]",
+        className,
+      )}
+    >
       {searching && (
         <p className="px-4 pt-2 text-xs tabular-nums text-muted-foreground">
           {t("pos.resultsCount", { count: resultCount })}
         </p>
       )}
-      <div className="flex items-center gap-2 p-2">
+      <div
+        className={cn("flex items-center gap-2", prominent ? "p-3" : "p-2")}
+      >
         <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+          {prominent ? (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute left-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground"
+            >
+              <Search className="h-5 w-5" strokeWidth={2.5} />
+            </span>
+          ) : (
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+          )}
           {/* a raw input, because text-base is what stops iOS zooming the
               whole page when the field takes focus */}
           <input
@@ -59,7 +82,12 @@ export function MenuSearchBar({
             }}
             placeholder={t("pos.searchMenuPlaceholder")}
             aria-label={t("pos.searchMenuAria")}
-            className="h-12 w-full rounded-lg border bg-background pl-10 pr-12 text-base outline-none focus:ring-2 focus:ring-ring"
+            className={cn(
+              "w-full bg-background text-base outline-none",
+              prominent
+                ? "h-14 rounded-full border-2 border-muted-foreground pl-14 pr-14 font-medium transition-shadow placeholder:font-normal placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring"
+                : "h-12 rounded-lg border pl-10 pr-12 focus:ring-2 focus:ring-ring",
+            )}
           />
           {searching && (
             <button
@@ -69,7 +97,12 @@ export function MenuSearchBar({
                 onQueryChange("");
                 inputRef.current?.focus();
               }}
-              className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-muted-foreground"
+              className={cn(
+                "absolute top-1/2 flex -translate-y-1/2 items-center justify-center",
+                prominent
+                  ? "right-1.5 h-11 w-11 rounded-full text-foreground active:bg-accent"
+                  : "right-1 h-10 w-10 text-muted-foreground",
+              )}
             >
               <X className="h-5 w-5" />
             </button>

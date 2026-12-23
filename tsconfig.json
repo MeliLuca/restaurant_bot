@@ -37,6 +37,8 @@
   ],
   "exclude": [
     "node_modules",
-    "apps"
+    "apps",
+    ".next-prod-a",
+    ".next-prod-b"
   ]
 }

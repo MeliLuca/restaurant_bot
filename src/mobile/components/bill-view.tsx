@@ -31,8 +31,8 @@ import { cn } from "@/lib/utils";
 import { mRoutes } from "@/mobile/lib/routes";
 import { useBill } from "@/mobile/hooks/use-bill";
 import { useBillTarget } from "@/mobile/hooks/use-bill-target";
-import { MHeader } from "./m-header";
 import { ReprintSheet } from "./reprint-sheet";
+import { MHeader } from "./m-header";
 
 /** A settled bill, a cancelled one, and a bad id all look the same from here:
  *  the order id no longer resolves. Say so — a back gesture off a checkout
@@ -80,7 +80,9 @@ function sortedForBill(items: OrderItemWithName[]): OrderItemWithName[] {
 }
 
 /**
- * One bill: what is on it, what has already been paid, what is left.
+ * One bill: what is on it, what has already been paid, what is left. Compact
+ * rows where the dish name leads; totals and actions in a fixed footer in the
+ * thumb zone.
  *
  * Payment lives one route further on (/pay) rather than in a sheet, so the OS
  * back gesture is the cancel affordance and no focus trap fights the keyboard.
@@ -152,6 +154,15 @@ export function BillView({ orderId }: { orderId: string }) {
   // send is offered first rather than folded silently into the charge.
   const blockedByPending = lines.length > 0;
 
+  const canAdd = Boolean(
+    canTakeOrders && (order.table_id || order.order_type === "takeaway"),
+  );
+  const canMove = Boolean(
+    canTakeOrders && order.order_type === "dine_in" && order.table_id,
+  );
+  const actionBtn =
+    "flex h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-center text-sm font-semibold leading-tight";
+
   return (
     <>
       <MHeader
@@ -162,7 +173,7 @@ export function BillView({ orderId }: { orderId: string }) {
             <CoversChip
               covers={covers}
               onClick={() => setCoversOpen(true)}
-              className="mr-2"
+              className="mr-1 h-8 px-2.5"
             />
           )
         }
@@ -182,7 +193,7 @@ export function BillView({ orderId }: { orderId: string }) {
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
         <ParkedCards
             {...(order.order_type === "takeaway"
               ? { orderId: order.id }
@@ -197,9 +208,9 @@ export function BillView({ orderId }: { orderId: string }) {
             className="mb-3"
           />
         {blockedByPending && (
-          <div className="mb-3 flex flex-col gap-3 rounded-xl border border-amber-500/60 bg-amber-500/10 p-3">
+          <div className="mb-2 flex flex-col gap-2 rounded-xl border border-amber-500/60 bg-amber-500/10 p-2.5">
             <p className="flex items-start gap-2 text-sm">
-              <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
               <span>
                 {t(
                   pendingCount === 1
@@ -214,7 +225,7 @@ export function BillView({ orderId }: { orderId: string }) {
                 type="button"
                 disabled={busy}
                 onClick={() => void send()}
-                className="flex min-h-12 items-center justify-center gap-2 rounded-lg bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50"
+                className="flex h-12 items-center justify-center gap-2 rounded-lg bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50"
               >
                 <ChefHat className="h-5 w-5" />
                 {t("pos.sendToKitchenBtn")}
@@ -223,7 +234,7 @@ export function BillView({ orderId }: { orderId: string }) {
           </div>
         )}
 
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col divide-y">
           {sortedForBill(collapseCoperto(items)).map((i) => {
             // labelled the same way the menu labelled it: pizze and bruschette
             // by codice, with the toppings on the line underneath
@@ -238,7 +249,7 @@ export function BillView({ orderId }: { orderId: string }) {
             // produced it; a paid one is settled and stays put.
             const Row = isCoperto && !paid ? "button" : "div";
             return (
-              <li key={i.id}>
+              <li key={i.id} className="py-1.5">
                 <Row
                   {...(isCoperto && !paid
                     ? {
@@ -248,15 +259,15 @@ export function BillView({ orderId }: { orderId: string }) {
                       }
                     : {})}
                   className={cn(
-                    "flex w-full items-baseline gap-2 text-left text-base",
+                    "flex w-full items-baseline gap-1.5 text-left",
                     paid && "text-muted-foreground line-through",
                   )}
                 >
-                  <span className="w-7 shrink-0 font-semibold tabular-nums">
+                  <span className="w-7 shrink-0 text-sm tabular-nums text-muted-foreground">
                     {i.quantity}×
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="flex items-baseline gap-1.5">
+                    <span className="flex items-baseline gap-1.5 text-base font-medium leading-snug">
                       {isCoperto && (
                         <Users className="h-4 w-4 shrink-0 self-center text-muted-foreground" />
                       )}
@@ -269,14 +280,14 @@ export function BillView({ orderId }: { orderId: string }) {
                       </span>
                     )}
                   </span>
-                  <span className="shrink-0 tabular-nums">
+                  <span className="shrink-0 text-base tabular-nums">
                     {formatMoney(i.unit_price * i.quantity)}
                   </span>
                 </Row>
                 {(i.order_item_modifiers ?? []).map((m) => (
                   <div
                     key={m.id}
-                    className="pl-9 text-sm text-muted-foreground"
+                    className="pl-[2.125rem] text-sm leading-snug text-muted-foreground"
                   >
                     {m.is_removal ? "−" : "+"} {m.name}
                   </div>
@@ -284,13 +295,13 @@ export function BillView({ orderId }: { orderId: string }) {
                 {parseModifiers(i.notes).map((n) => (
                   <div
                     key={`note:${n}`}
-                    className="pl-9 text-sm italic text-muted-foreground"
+                    className="pl-[2.125rem] text-sm italic leading-snug text-muted-foreground"
                   >
                     {n}
                   </div>
                 ))}
                 {paid && (
-                  <div className="pl-9 text-xs font-medium uppercase text-emerald-600">
+                  <div className="pl-[2.125rem] text-xs font-medium uppercase text-emerald-600">
                     {t("pos.paid")}
                   </div>
                 )}
@@ -299,59 +310,126 @@ export function BillView({ orderId }: { orderId: string }) {
           })}
         </ul>
 
-        <div className="mt-4 flex flex-col gap-1 border-t pt-3 text-base">
-          <div className="flex justify-between text-muted-foreground">
-            <span>{t("pos.subtotal")}</span>
-            <span className="tabular-nums">{formatMoney(order.subtotal)}</span>
-          </div>
-          <div className="flex justify-between text-muted-foreground">
-            <span>{t("pos.tax")}</span>
-            <span className="tabular-nums">{formatMoney(order.tax)}</span>
-          </div>
-          <div className="flex justify-between text-lg font-semibold">
-            <span>{t("pos.total")}</span>
-            <span className="tabular-nums">{formatMoney(order.total)}</span>
-          </div>
+        {/* Payments already taken stay in the scroll area: a split bill with
+            many shares would otherwise grow the fixed footer and crush the
+            list. The amount still due is in the footer. */}
+        {(payments.length > 0 || onlinePaidTotal(payments) > 0) && (
+          <div className="mt-2 flex flex-col gap-0.5 border-t pt-2">
+            {payments.map((p) => (
+              <div
+                key={p.id}
+                className="flex justify-between text-sm text-emerald-600"
+              >
+                <span>
+                  {p.method === "online"
+                    ? t("qr.pos.onlinePayment")
+                    : p.kind === "even"
+                      ? t("pos.allaRomanaShare")
+                      : t("pos.itemsPayment")}
+                </span>
+                <span className="tabular-nums">−{formatMoney(p.amount)}</span>
+              </div>
+            ))}
 
-          {payments.map((p) => (
-            <div
-              key={p.id}
-              className="flex justify-between text-sm text-emerald-600"
-            >
-              <span>
-                {p.method === "online"
-                  ? t("qr.pos.onlinePayment")
-                  : p.kind === "even"
-                    ? t("pos.allaRomanaShare")
-                    : t("pos.itemsPayment")}
-              </span>
-              <span className="tabular-nums">−{formatMoney(p.amount)}</span>
-            </div>
-          ))}
+            {onlinePaidTotal(payments) > 0 && (
+              <PaidOnlineBadge
+                amount={formatMoney(onlinePaidTotal(payments))}
+                className="mt-1 self-start"
+              />
+            )}
+          </div>
+        )}
+      </div>
 
-          {onlinePaidTotal(payments) > 0 && (
-            <PaidOnlineBadge
-              amount={formatMoney(onlinePaidTotal(payments))}
-              className="mt-1 self-start"
-            />
-          )}
-
+      {/* Fixed footer (a shrink-0 sibling of the scroll region): totals, then
+          the actions right under them in the thumb zone. */}
+      <div className="shrink-0 border-t bg-card px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
+        <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+          <span className="tabular-nums">
+            {t("uiab.bBill.totalsSmall", {
+              net: formatMoney(order.subtotal),
+              tax: formatMoney(order.tax),
+            })}
+          </span>
           {payments.length > 0 && (
-            <div className="mt-1 flex justify-between border-t pt-2 text-lg font-semibold">
-              <span>{t("pos.balanceDue")}</span>
-              <span className="tabular-nums">
-                {formatMoney(balanceCents / 100)}
-              </span>
-            </div>
+            <span className="tabular-nums">
+              {t("uiab.bBill.totalSmall", { amount: formatMoney(order.total) })}
+            </span>
           )}
         </div>
+        <div className="flex items-baseline justify-between">
+          <span className="text-base font-semibold">
+            {payments.length > 0 ? t("pos.balanceDue") : t("pos.total")}
+          </span>
+          <span className="text-2xl font-bold tabular-nums">
+            {payments.length > 0
+              ? formatMoney(balanceCents / 100)
+              : formatMoney(order.total)}
+          </span>
+        </div>
 
-        {canTakeOrders && order.order_type === "dine_in" && order.table_id && (
+        <div className="mt-2 flex gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void preReceipt()}
+            className={cn(actionBtn, "border disabled:opacity-50")}
+          >
+            <Printer className="h-4 w-4 shrink-0" />
+            {t("uiab.bBill.printBill")}
+          </button>
+          {canAdd && order.table_id ? (
+            <Link
+              href={mRoutes.order(order.table_id, order.subtable)}
+              aria-label={t("m.addOrder")}
+              className={cn(actionBtn, "border")}
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              {t("uiab.bBill.add")}
+            </Link>
+          ) : canAdd ? (
+            <Link
+              href={mRoutes.takeawayOrder(orderId)}
+              aria-label={t("m.addOrder")}
+              className={cn(actionBtn, "border")}
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              {t("uiab.bBill.add")}
+            </Link>
+          ) : null}
+          {canCheckout &&
+            // Unsent lines are not in this total, so paying now would settle
+            // the wrong amount: the link becomes an inert button until they
+            // are sent.
+            (blockedByPending ? (
+              <button
+                type="button"
+                disabled
+                className={cn(
+                  actionBtn,
+                  "bg-primary text-primary-foreground opacity-50",
+                )}
+              >
+                <Wallet className="h-4 w-4 shrink-0" />
+                {t("uiab.bBill.pay")}
+              </button>
+            ) : (
+              <Link
+                href={mRoutes.pay(orderId)}
+                className={cn(actionBtn, "bg-primary text-primary-foreground")}
+              >
+                <Wallet className="h-4 w-4 shrink-0" />
+                {t("uiab.bBill.pay")}
+              </Link>
+            ))}
+        </div>
+
+        {canMove && (
           <Link
             href={mRoutes.move(orderId)}
-            className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl border text-base font-semibold"
+            className="mt-1 flex h-10 items-center justify-center gap-1.5 text-sm font-medium text-muted-foreground"
           >
-            <ArrowRightLeft className="h-5 w-5" />
+            <ArrowRightLeft className="h-4 w-4" />
             {t("move.button")}
           </Link>
         )}
@@ -361,9 +439,9 @@ export function BillView({ orderId }: { orderId: string }) {
             <button
               type="button"
               onClick={() => setReprintOpen(true)}
-              className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border text-base font-semibold"
+              className="mt-1 flex h-10 w-full items-center justify-center gap-1.5 text-sm font-medium text-muted-foreground"
             >
-              <Printer className="h-5 w-5" />
+              <Printer className="h-4 w-4" />
               {t("reprint.button")}
             </button>
             <ReprintSheet
@@ -373,60 +451,6 @@ export function BillView({ orderId }: { orderId: string }) {
               onClose={() => setReprintOpen(false)}
             />
           </>
-        )}
-      </div>
-
-      {/* The "+" sits in a column of its own between the two actions, with a
-          gap either side, so a thumb aiming for it never lands on Pre-conto
-          or Paga (it used to float over the seam between them). */}
-      <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-t bg-card p-3">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void preReceipt()}
-          className="flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-2 text-center text-sm font-semibold leading-tight disabled:opacity-50"
-        >
-          <Printer className="h-5 w-5 shrink-0" />
-          {t("pos.preReceiptBtn")}
-        </button>
-        {canTakeOrders && (order.table_id || order.order_type === "takeaway") ? (
-          <Link
-            href={
-              order.table_id
-                ? mRoutes.order(order.table_id, order.subtable)
-                : mRoutes.takeawayOrder(orderId)
-            }
-            aria-label={t("m.addOrder")}
-            className="flex aspect-square h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg"
-          >
-            <Plus className="h-7 w-7" />
-          </Link>
-        ) : (
-          <span aria-hidden className="w-0" />
-        )}
-        {canCheckout ? (
-          // Unsent lines are not in this total, so paying now would settle the
-          // wrong amount: the link becomes an inert button until they are sent.
-          blockedByPending ? (
-            <button
-              type="button"
-              disabled
-              className="flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-primary px-2 text-center text-sm font-semibold leading-tight text-primary-foreground opacity-50"
-            >
-              <Wallet className="h-5 w-5 shrink-0" />
-              {t("pos.checkoutBtn", { amount: formatMoney(balanceCents / 100) })}
-            </button>
-          ) : (
-            <Link
-              href={mRoutes.pay(orderId)}
-              className="flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-primary px-2 text-center text-sm font-semibold leading-tight text-primary-foreground"
-            >
-              <Wallet className="h-5 w-5 shrink-0" />
-              {t("pos.checkoutBtn", { amount: formatMoney(balanceCents / 100) })}
-            </Link>
-          )
-        ) : (
-          <span aria-hidden />
         )}
       </div>
     </>

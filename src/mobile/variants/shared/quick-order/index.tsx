@@ -1,8 +1,7 @@
 "use client";
 
-// "Ordina veloce" (A/B/C test, variants B and C): the tab bar's middle slot
-// becomes a keypad that takes the waiter straight to a table's order screen.
-import { useEffect, useState, type ComponentType } from "react";
+// "Ordina veloce": the tab bar's middle slot, a keypad that takes the waiter straight to a table's order screen.
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Delete, X, Zap } from "lucide-react";
 import { fetchTables } from "@/lib/api";
@@ -15,7 +14,7 @@ type QuickTable = { id: string; name: string };
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "/", "0", "back"];
 
-function QuickOrderButton() {
+export function QuickOrderTab() {
   const t = useT();
   const [open, setOpen] = useState(false);
   return (
@@ -169,5 +168,3 @@ function QuickOrderSheet({ onClose }: { onClose: () => void }) {
     </div>
   );
 }
-
-export const QuickOrderTab: ComponentType | null = QuickOrderButton;

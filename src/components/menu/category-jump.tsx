@@ -43,7 +43,7 @@ export function CategoryJump({
         onPick(id);
         onOpenChange(false);
       }}
-      variant={variant === "dialog" ? "tiles" : "rows"}
+      variant={variant === "dialog" ? "tiles" : "grid"}
     />
   );
 

@@ -5,7 +5,8 @@ import type { Category } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 
 /**
- * The categories as a list of big tappable rows (emoji, name, how many dishes).
+ * The categories as big tappable cells (emoji and name; the till adds how many
+ * dishes).
  * Shared by the till's category-jump dialog and the phone's menu, where it is
  * the landing page itself (user's request, 2026-12-07): a waiter picks the
  * category first, then browses the dishes.
@@ -26,8 +27,9 @@ export function CategoryPickList({
   /** Items per category id; empty categories are left out */
   counts: Map<string, number>;
   onPick: (categoryId: string) => void;
-  /** Bordered tiles at the till, full-width rows on the phone */
-  variant: "tiles" | "rows";
+  /** Wide tiles with the count at the till, a 3-column grid on the phone:
+   *  every category in reach with little or no scrolling */
+  variant: "tiles" | "grid";
   className?: string;
 }) {
   const sorted = [...categories].sort((a, b) =>
@@ -39,7 +41,7 @@ export function CategoryPickList({
       className={cn(
         variant === "tiles"
           ? "grid grid-cols-2 gap-2 sm:grid-cols-3"
-          : "divide-y",
+          : "grid grid-cols-3 gap-2 p-2",
         className,
       )}
     >
@@ -54,20 +56,33 @@ export function CategoryPickList({
               className={
                 variant === "tiles"
                   ? "flex min-h-14 w-full items-center justify-between gap-2 rounded-lg border px-4 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  : "flex min-h-16 w-full items-center justify-between gap-2 px-4 text-left active:bg-accent"
+                  : "flex h-full min-h-20 w-full flex-col items-center justify-center gap-1 rounded-xl border bg-card px-1.5 py-2 text-center transition-colors active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               }
             >
-              <span className="flex min-w-0 items-center gap-3">
-                <span aria-hidden className="shrink-0 text-3xl leading-none">
-                  {categoryEmoji(c.name)}
-                </span>
-                <span className="min-w-0 truncate text-base font-medium">
-                  {c.name}
-                </span>
-              </span>
-              <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
-                {count}
-              </span>
+              {variant === "tiles" ? (
+                <>
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span aria-hidden className="shrink-0 text-3xl leading-none">
+                      {categoryEmoji(c.name)}
+                    </span>
+                    <span className="min-w-0 truncate text-base font-medium">
+                      {c.name}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+                    {count}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span aria-hidden className="text-3xl leading-none">
+                    {categoryEmoji(c.name)}
+                  </span>
+                  <span className="line-clamp-2 text-sm font-medium leading-tight">
+                    {c.name}
+                  </span>
+                </>
+              )}
             </button>
           </li>
         );

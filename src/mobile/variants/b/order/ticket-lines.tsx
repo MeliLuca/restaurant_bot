@@ -16,9 +16,8 @@ import {
 } from "@/stores/ticket-store";
 
 /**
- * Variant B review sheet: same data and actions as variant A's
- * TicketLinesSheet, but the dish is the loudest thing on each row and the
- * controls (−, qty, +, Variazioni, trash) appear only on the tapped row —
+ * Review sheet: the dish is the loudest thing on each row and the controls
+ * (−, qty, +, Variazioni, trash) appear only on the tapped row —
  * the desktop Cassa's tap-line action bar. Tap the row again to close it,
  * another row to move it.
  */

@@ -1,7 +1,7 @@
 "use client";
 
 import { ParkedCards } from "@/components/parked/parked-cards";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { notesForCategory } from "@/lib/pos/variation-selection";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -38,11 +38,14 @@ import {
 } from "@/mobile/hooks/use-ticket-target";
 import { PickupTimeControl } from "@/components/takeaway/pickup-time-control";
 import { TakeawayCapacityBanner } from "@/components/takeaway/capacity-banner";
-import { MHeader } from "./m-header";
-import { VariationScreen } from "./variation-screen";
-import { TicketLinesSheet } from "./ticket-lines";
-import { TakeawayNameField, useTakeawayNameDraft } from "./takeaway-name-field";
-import { useUiTestRun } from "@/mobile/variants/ui-test";
+import { MHeader } from "@/mobile/components/m-header";
+import { OrderHeaderB } from "@/mobile/variants/b/order/header";
+import { VariationSheetB } from "@/mobile/variants/b/order/variation-sheet";
+import { TicketLinesSheetB } from "@/mobile/variants/b/order/ticket-lines";
+import {
+  TakeawayNameField,
+  useTakeawayNameDraft,
+} from "@/mobile/components/takeaway-name-field";
 
 /** What this screen is adding items to */
 export type OrderTarget =
@@ -68,6 +71,10 @@ export type OrderTarget =
  * The two targets share the whole screen because a waiter browsing the menu is
  * doing the same job either way; what differs is the header (guests vs pickup
  * time), and where "send" takes you afterwards.
+ *
+ * The outcome of the A/B/C test (2026-12-23): the category grid of variant C,
+ * everything else (header, bottom search, variation sheet, compact review)
+ * from variant B.
  */
 export function OrderScreen({ target }: { target: OrderTarget }) {
   const t = useT();
@@ -143,12 +150,6 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
     matches,
   );
   const keyboardInset = useKeyboardInset();
-  // A/B/C UI test: same measuring points in every variant
-  const uiTest = useUiTestRun("order", takeaway ? null : (table?.name ?? null));
-  const { mark } = uiTest;
-  useEffect(() => {
-    if (query.trim()) mark("search");
-  }, [query, mark]);
 
   const pendingCount = lines.reduce((n, l) => n + l.quantity, 0);
   const pendingTotal = calcTotals(
@@ -215,7 +216,6 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
    * most recent line of that dish (one with variations or a note). */
   function handleRemove(item: MenuItemView) {
     const line = lineToDecrement(lines, item.id);
-    uiTest.mark("listRemove");
     if (line) setQuantity(line.lineId, line.quantity - 1);
   }
 
@@ -223,7 +223,6 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
    *  or not the dish is on the order already. Nothing is added until the form
    *  is confirmed; pieces already there are changed from the review. */
   function openNewPiece(item: MenuItemView) {
-    uiTest.mark("variation");
     setNewPiece(item);
   }
 
@@ -245,10 +244,8 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
   async function handleSend() {
     // the name first: the kitchen slip prints what the order row says
     if (nameDraft && !(await nameDraft.commit())) return;
-    const sentLines = lines.length;
     const ok = await send();
     if (ok) {
-      uiTest.finish(sentLines);
       setTicketOpen(false);
       // back where the new round is now on the bill
       router.push(backHref);
@@ -263,7 +260,8 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
         className="flex min-h-0 flex-1 flex-col"
         style={keyboardInset ? { paddingBottom: keyboardInset } : undefined}
       >
-        <MHeader
+        <OrderHeaderB
+          prefix={takeaway ? undefined : t("uiab.bOrder.tablePrefix")}
           title={
             target.kind === "takeaway"
               ? target.name ||
@@ -281,13 +279,13 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
                 orderId={openOrder?.order.id ?? null}
                 pickupAt={openOrder?.order.pickup_at ?? null}
                 onChanged={refresh}
-                className="mr-2"
+                className="mr-1"
               />
             ) : (
               <CoversChip
                 covers={covers}
                 onClick={() => setCoversOpen(true)}
-                className="mr-2"
+                className="h-8 px-2.5"
               />
             )
           }
@@ -318,7 +316,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
               categories={categories}
               counts={categoryCounts}
               onPick={openCategory}
-              variant="rows"
+              variant="grid"
             />
           </div>
         ) : (
@@ -362,7 +360,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
               <button
                 type="button"
                 onClick={() => setTicketOpen(true)}
-                className="flex min-h-14 flex-1 items-center justify-between gap-2 rounded-xl border px-4"
+                className="flex min-h-12 flex-1 items-center justify-between gap-2 rounded-xl border px-3"
               >
                 <span className="flex items-center gap-2 text-base font-medium">
                   <ReceiptText className="h-5 w-5" />
@@ -380,7 +378,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
                 type="button"
                 disabled={busy}
                 onClick={() => setTicketOpen(true)}
-                className="min-h-14 rounded-xl bg-primary px-6 text-base font-semibold text-primary-foreground disabled:opacity-50"
+                className="min-h-12 rounded-xl bg-primary px-5 text-base font-semibold text-primary-foreground disabled:opacity-50"
               >
                 {t("m.reviewBtn")}
               </button>
@@ -392,17 +390,15 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
           query={query}
           onQueryChange={setQuery}
           resultCount={results.length}
+          prominent
           className="pb-[env(safe-area-inset-bottom)]"
         />
       </div>
 
       {ticketOpen && (
-        <TicketLinesSheet
+        <TicketLinesSheetB
           onClose={() => setTicketOpen(false)}
-          onEditModifiers={(l) => {
-            uiTest.mark("variation");
-            setEditLine(l);
-          }}
+          onEditModifiers={setEditLine}
           canEditLine={canEditLine}
           total={pendingTotal}
           busy={busy}
@@ -437,7 +433,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
       )}
 
       {editLine && (
-        <VariationScreen
+        <VariationSheetB
           itemName={editLine.name}
           basePrice={editLine.unitPrice}
           dishIngredients={variations.byItem[editLine.menuItemId] ?? []}
@@ -460,7 +456,7 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
       )}
 
       {newPiece && (
-        <VariationScreen
+        <VariationSheetB
           itemName={labelOf(newPiece).title}
           basePrice={newPiece.price}
           dishIngredients={variations.byItem[newPiece.id] ?? []}

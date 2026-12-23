@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import { CategoryPickList } from "@/components/menu/category-pick-list";
 import { CategoryFilterChip } from "@/components/menu/category-filter-chip";
 import { MenuList } from "@/components/menu/menu-list";
@@ -10,7 +9,6 @@ import { useMenuSearch } from "@/hooks/use-menu-search";
 import { useT } from "@/lib/i18n/use-translation";
 import { useKeyboardInset } from "@/mobile/hooks/use-keyboard-inset";
 import { MHeader } from "./m-header";
-import { MENU_HOME_EVENT } from "./m-tab-bar";
 
 const NO_COUNTS = new Map<string, number>();
 const noop = () => {};
@@ -38,11 +36,6 @@ export function MenuBrowse() {
   } = useMenuSearch(items, categories);
   const keyboardInset = useKeyboardInset();
 
-  useEffect(() => {
-    window.addEventListener(MENU_HOME_EVENT, backToCategories);
-    return () => window.removeEventListener(MENU_HOME_EVENT, backToCategories);
-  }, [backToCategories]);
-
   return (
     <>
       <div
@@ -65,7 +58,7 @@ export function MenuBrowse() {
               categories={categories}
               counts={categoryCounts}
               onPick={openCategory}
-              variant="rows"
+              variant="grid"
             />
           </div>
         ) : (
@@ -93,6 +86,7 @@ export function MenuBrowse() {
           query={query}
           onQueryChange={setQuery}
           resultCount={results.length}
+          prominent
         />
       </div>
     </>

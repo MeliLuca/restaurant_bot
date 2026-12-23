@@ -39,7 +39,6 @@ import { mRoutes } from "@/mobile/lib/routes";
 import { useLongPress } from "@/hooks/use-long-press";
 import type { RestaurantTable } from "@/lib/database.types";
 import { MHeader, DesktopSwitch } from "./m-header";
-import { useUiVariant } from "@/mobile/variants/variant-store";
 import { TableActionsSheet } from "./table-actions-sheet";
 
 /**
@@ -115,8 +114,6 @@ export function TableList() {
     return tables.filter((tb) => tb.name.toLowerCase().includes(q));
   }, [tables, query]);
 
-  const uiVariant = useUiVariant();
-
   return (
     <>
       <MHeader
@@ -167,17 +164,16 @@ export function TableList() {
                 )}
               </button>
             )}
-            {/* A/B/C test: in B and C the Menù leaves the tab bar for here */}
-            {uiVariant !== "A" && (
-              <Link
-                href={mRoutes.menu()}
-                aria-label={t("m.tabMenu")}
-                title={t("m.tabMenu")}
-                className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"
-              >
-                <BookOpen className="h-5 w-5" />
-              </Link>
-            )}
+            {/* the listino lives here: the tab bar's middle slot is
+                "Ordina veloce" */}
+            <Link
+              href={mRoutes.menu()}
+              aria-label={t("m.tabMenu")}
+              title={t("m.tabMenu")}
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"
+            >
+              <BookOpen className="h-5 w-5" />
+            </Link>
             <DesktopSwitch />
           </div>
         }
