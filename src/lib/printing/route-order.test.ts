@@ -261,6 +261,14 @@ describe("added base ingredient changes the pizza head (2026-12-23)", () => {
     expect(await line("Mozzarella, brie", ["mozzarella", "brie"], [add("pomodoro"), add("speck")])).toEqual(["BASE", ["brie", "speck"], []]);
   });
 
+  it("both base ingredients in the recipe → BASE, whatever the dish is called (Patatosa, Romana)", async () => {
+    const rec = ["mozzarella", "pomodoro", "patate"];
+    expect(await line("Patatosa", rec, [])).toEqual(["BASE", ["patate"], []]);
+    expect(await line("Patatosa", rec, [add("speck")])).toEqual(["BASE", ["patate", "speck"], []]);
+    expect(await line("Patatosa", rec, [rm("pomodoro")])).toEqual(["* BIANCA *", ["patate"], []]);
+    expect(await line("Romana", ["mozzarella", "pomodoro", "acciughe"], [])).toEqual(["BASE", ["acciughe"], []]);
+  });
+
   it("rossa + mozzarella → BASE", async () => {
     expect(await line("Marinara", ["pomodoro", "aglio"], [add("mozzarella")])).toEqual(["BASE", ["aglio"], []]);
   });
@@ -315,10 +323,6 @@ describe("added base ingredient changes the pizza head (2026-12-23)", () => {
 
     const [p] = buildProductionPayloads([dish({ name: "Burger" })], [printer("k", "CUCINA")], [], company, meta);
     expect((p.ticket as ProductionTicket).lines[0].modifiers).toEqual(["+ abbondante radicchio"]);
-  });
-
-  it("a named dish with both keeps its own layout", async () => {
-    expect(await line("Romana", ["pomodoro", "mozzarella", "acciughe"], [])).toEqual(["pomodoro", ["mozzarella", "acciughe"], []]);
   });
 });
 

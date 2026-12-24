@@ -128,12 +128,12 @@ export function pizzaLine(
   if (!item.category || !PIZZA_CATEGORIES.has(norm(item.category))) return null;
   if (!item.dishName || !item.recipe || item.recipe.length === 0) return null;
 
-  const recipe = item.recipe;
   const final = finalIngredients(item);
 
-  // Head of the line: "Base, …" dishes and the margherita (whole recipe IS the
-  // base) → BASE; mozzarella without pomodoro → * BIANCA *; pomodoro without
-  // mozzarella → * ROSSA *. The head's own ingredients aren't listed again.
+  // Head of the line: pomodoro and mozzarella both on it → BASE, whatever the
+  // dish is called ("Base, …", the margherita, Patatosa, Romana);
+  // mozzarella without pomodoro → * BIANCA *; pomodoro without mozzarella →
+  // * ROSSA *. The head's own ingredients aren't listed again.
   // A removed head ingredient ("no pomodoro" on a BASE pizza) changes the head:
   // BASE → * BIANCA *, no mozzarella → * ROSSA *. The removal itself is then
   // implied by the label, so it isn't repeated as a "NO …" row.
@@ -141,15 +141,9 @@ export function pizzaLine(
   // mozzarella → BASE. The label then stands for the addition, which isn't
   // listed again, unless there is more of it than the label says: a second
   // portion, or the pantry's own "abbondante pomodoro", stays listed.
-  const baseLike =
-    /^\s*base\b/i.test(item.dishName) ||
-    (BASE_INGREDIENTS.every((n) => recipe.some((r) => norm(r.name) === n)) &&
-      recipe.every((r) => BASE_INGREDIENTS.includes(norm(r.name))));
-  const own = (n: string) => final.some((i) => i.own && norm(i.name) === n);
   const has = (n: string) => final.some((i) => norm(i.name) === n || norm(i.name) === abundant(n));
-  const completed = BASE_INGREDIENTS.some((n) => has(n) && !own(n));
   const head: { label: string; covers: string[] } | null =
-    (baseLike || completed) && BASE_INGREDIENTS.every(has)
+    BASE_INGREDIENTS.every(has)
       ? { label: "BASE", covers: BASE_INGREDIENTS }
       : has("mozzarella") && !has("pomodoro")
         ? { label: "* BIANCA *", covers: ["mozzarella"] }
