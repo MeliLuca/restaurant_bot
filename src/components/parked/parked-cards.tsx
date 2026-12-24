@@ -14,6 +14,7 @@ import { formatMoney } from "@/lib/constants";
 import { useT } from "@/lib/i18n/use-translation";
 import { deviceId } from "@/lib/parked/device-id";
 import { parkedTotal, type ParkedOrder } from "@/lib/parked/rules";
+import { portionRows } from "@/lib/pos/portions";
 import { cn } from "@/lib/utils";
 import { useParkedOrders } from "@/stores/parked-store";
 import { lineUnitPrice, useTicketStore } from "@/stores/ticket-store";
@@ -111,8 +112,8 @@ function ParkedCard({ row, label, onResume, onResumed }: CardProps) {
             {(l.modifiers.length > 0 || !!l.notes?.length) && (
               <p className="pl-5 text-xs text-muted-foreground">
                 {[
-                  ...l.modifiers.map(
-                    (m) => `${m.isRemoval ? "−" : "+"} ${m.name}`,
+                  ...portionRows(l.modifiers).map(
+                    ({ mod, name }) => `${mod.isRemoval ? "−" : "+"} ${name}`,
                   ),
                   ...(l.notes ?? []),
                 ].join(", ")}

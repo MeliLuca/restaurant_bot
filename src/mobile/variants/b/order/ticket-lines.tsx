@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Minus, Plus, Trash2, X } from "lucide-react";
 import { formatMoney } from "@/lib/constants";
 import { modifierAmounts } from "@/lib/money";
+import { portionRows } from "@/lib/pos/portions";
 import { useT } from "@/lib/i18n/use-translation";
 import { LinePressArea } from "@/mobile/components/line-press-area";
 import { cn } from "@/lib/utils";
@@ -69,7 +70,10 @@ export function TicketLinesSheetB({
         )}
         {lines.map((l) => {
           const active = activeId === l.lineId;
-          const amounts = modifierAmounts(l.modifiers, l.quantity);
+          const variations = portionRows(
+            l.modifiers,
+            modifierAmounts(l.modifiers, l.quantity),
+          );
           return (
             <li key={l.lineId} className={cn(active && "bg-accent/60")}>
               <LinePressArea
@@ -106,21 +110,21 @@ export function TicketLinesSheetB({
                         {l.ingredients}
                       </span>
                     )}
-                    {l.modifiers.map((m, mi) => (
+                    {variations.map(({ key, mod, name, amount }) => (
                       <span
-                        key={`${m.ingredientId}:${m.isRemoval}`}
+                        key={key}
                         className={cn(
                           "flex justify-between gap-2 text-sm leading-snug",
-                          m.isRemoval ? "text-destructive" : "text-foreground",
+                          mod.isRemoval ? "text-destructive" : "text-foreground",
                         )}
                       >
                         <span className="min-w-0 break-words">
-                          {m.isRemoval ? "− " : "+ "}
-                          {m.name}
+                          {mod.isRemoval ? "− " : "+ "}
+                          {name}
                         </span>
-                        {amounts[mi] > 0 && (
+                        {amount > 0 && (
                           <span className="shrink-0 tabular-nums text-muted-foreground">
-                            +{formatMoney(amounts[mi])}
+                            +{formatMoney(amount)}
                           </span>
                         )}
                       </span>

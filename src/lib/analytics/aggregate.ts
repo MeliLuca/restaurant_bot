@@ -228,8 +228,8 @@ export function modifierStats(orders: AnalyticsOrder[]): ModifierStat[] {
         chargedByName.set(k, (chargedByName.get(k) ?? 0) + charges[i]);
       });
 
-      for (const m of line.order_item_modifiers) {
-        const k = statKey(m);
+      // once per dish: a double portion is two rows, not two dishes
+      for (const k of Array.from(new Set(line.order_item_modifiers.map(statKey)))) {
         const entry = acc.get(k) ?? { attached: 0, revenueCents: 0 };
         entry.attached += line.quantity;
         acc.set(k, entry);

@@ -11,8 +11,10 @@ import {
 import { useT } from "@/lib/i18n/use-translation";
 import {
   addablePantry,
+  addPortion,
   seedVariations,
   toggleAddition,
+  toggleDouble,
   toggleNote,
   toggleRemoval,
   variationPricePreview,
@@ -168,7 +170,7 @@ export function VariationSheetB({
   }
 
   function addSuggestion(id: string) {
-    setState((s) => toggleAddition(s, id));
+    setState((s) => addPortion(s, id));
     setQuery("");
     searchRef.current?.focus();
   }
@@ -261,6 +263,7 @@ export function VariationSheetB({
                 added={picked}
                 onUndoRemoval={(id) => setState((s) => toggleRemoval(s, id))}
                 onUndoAddition={(id) => setState((s) => toggleAddition(s, id))}
+                onToggleDouble={(id) => setState((s) => toggleDouble(s, id))}
               />
 
               {tab === "remove" ? (

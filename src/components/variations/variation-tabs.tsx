@@ -1,9 +1,12 @@
 "use client";
 
-import { Minus, Plus, X } from "lucide-react";
+import { Check, Minus, Plus, X } from "lucide-react";
 import { formatMoney } from "@/lib/constants";
 import { useT } from "@/lib/i18n/use-translation";
-import type { VariationOption } from "@/lib/pos/variation-selection";
+import type {
+  PickedAddition,
+  VariationOption,
+} from "@/lib/pos/variation-selection";
 import { cn } from "@/lib/utils";
 
 /**
@@ -100,22 +103,26 @@ export function VariationTabs({
 
 /**
  * Every change so far, whichever tab is open: removals red and struck
- * through, add-ons green with their price. Tap one to undo it.
+ * through, add-ons green with their price. Tap one to undo it. An add-on also
+ * carries "Abbondante": on, the ingredient is on the dish twice and charged so.
  */
 export function VariationSummary({
   removed,
   added,
   onUndoRemoval,
   onUndoAddition,
+  onToggleDouble,
 }: {
   removed: VariationOption[];
-  added: VariationOption[];
+  added: PickedAddition[];
   onUndoRemoval: (id: string) => void;
   onUndoAddition: (id: string) => void;
+  onToggleDouble: (id: string) => void;
 }) {
+  const t = useT();
   if (removed.length === 0 && added.length === 0) return null;
   const pill =
-    "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors";
+    "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors";
   return (
     <div className="flex flex-wrap gap-1.5">
       {removed.map((i) => (
@@ -131,21 +138,47 @@ export function VariationSummary({
         </button>
       ))}
       {added.map((i) => (
-        <button
-          key={`a-${i.id}`}
-          type="button"
-          onClick={() => onUndoAddition(i.id)}
-          className={cn(pill, ADDED_TONE)}
-        >
-          <Plus className="h-3.5 w-3.5 shrink-0" />
-          <span>{i.name}</span>
-          {i.price > 0 && (
-            <span className="text-xs tabular-nums opacity-80">
-              +{formatMoney(i.price)}
-            </span>
+        // two halves of one pill, apart enough that a hurried "Abbondante"
+        // doesn't take the ingredient off
+        <span key={`a-${i.id}`} className="inline-flex max-w-full gap-2">
+          <button
+            type="button"
+            onClick={() => onUndoAddition(i.id)}
+            className={cn(
+              pill,
+              ADDED_TONE,
+              "min-w-0 text-left",
+              i.canDouble && "rounded-r-md",
+            )}
+          >
+            <Plus className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0 break-words">{i.name}</span>
+            {i.price > 0 && (
+              <span className="text-xs tabular-nums opacity-80">
+                +{formatMoney(i.price)}
+              </span>
+            )}
+            <X className="h-3.5 w-3.5 shrink-0 opacity-80" />
+          </button>
+          {i.canDouble && (
+            <button
+              type="button"
+              aria-pressed={i.doubled}
+              aria-label={t("pos.abundantAria", { name: i.name })}
+              onClick={() => onToggleDouble(i.id)}
+              className={cn(
+                pill,
+                "shrink-0 rounded-l-md font-semibold",
+                i.doubled
+                  ? ADDED_TONE
+                  : "border-emerald-600 bg-card text-emerald-700 dark:text-emerald-400",
+              )}
+            >
+              {i.doubled && <Check className="h-3.5 w-3.5 shrink-0" />}
+              {t("pos.abundant")}
+            </button>
           )}
-          <X className="h-3.5 w-3.5 shrink-0 opacity-80" />
-        </button>
+        </span>
       ))}
     </div>
   );

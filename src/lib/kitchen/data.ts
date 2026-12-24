@@ -3,6 +3,7 @@
 // server code (the AI prototype's late-order watch), so it has no React.
 
 import { getSupabase } from "@/lib/supabase/client";
+import { portionRows } from "@/lib/pos/portions";
 import { parseModifiers } from "@/lib/printing/route-order";
 import type { OrderType, PrinterType } from "@/lib/database.types";
 
@@ -112,7 +113,9 @@ export async function fetchKitchenOrders(): Promise<KitchenOrder[]> {
           (i.custom_name ?? i.menu_items?.name ?? "Item") +
           (i.fraction_of ? ` (1/${i.fraction_of})` : ""),
         modifiers: [
-          ...i.order_item_modifiers.map(modifierLabel),
+          ...portionRows(i.order_item_modifiers).map(({ mod, name }) =>
+            modifierLabel({ ...mod, name }),
+          ),
           ...parseModifiers(i.notes),
         ],
         station:

@@ -4,6 +4,7 @@ import {
   addedIngredientsSurcharge,
   toCents,
 } from "@/lib/money";
+import { abundant, isAbundant } from "@/lib/pos/portions";
 import type { SelectedModifier } from "@/stores/ticket-store";
 
 /**
@@ -26,7 +27,8 @@ export interface VariationOption {
   price: number;
 }
 
-/** What the picker is holding, as two disjoint sets of ingredient ids. */
+/** What the picker is holding: ingredient ids, never the same one on both
+ * sides. An id twice in `addedIds` is a double portion ("abbondante"). */
 export interface VariationState {
   removedIds: string[];
   addedIds: string[];
@@ -34,7 +36,7 @@ export interface VariationState {
 
 export const EMPTY_VARIATIONS: VariationState = { removedIds: [], addedIds: [] };
 
-/** Map a line's existing modifiers back into the two sets. */
+/** Map a line's existing modifiers back into the two lists. */
 export function seedVariations(initial: SelectedModifier[]): VariationState {
   const removedIds: string[] = [];
   const addedIds: string[] = [];
@@ -53,9 +55,14 @@ export function toggleRemoval(
   state: VariationState,
   ingredientId: string,
 ): VariationState {
-  return { ...state, removedIds: toggle(state.removedIds, ingredientId) };
+  return {
+    removedIds: toggle(state.removedIds, ingredientId),
+    // taken off the dish: an extra portion of it goes too
+    addedIds: state.addedIds.filter((id) => id !== ingredientId),
+  };
 }
 
+/** On or off altogether, however many portions there were */
 export function toggleAddition(
   state: VariationState,
   ingredientId: string,
@@ -63,8 +70,37 @@ export function toggleAddition(
   return { ...state, addedIds: toggle(state.addedIds, ingredientId) };
 }
 
+/** One more portion: what picking a search suggestion does */
+export function addPortion(
+  state: VariationState,
+  ingredientId: string,
+): VariationState {
+  return { ...state, addedIds: [...state.addedIds, ingredientId] };
+}
+
+const portionsOf = (state: VariationState, id: string) =>
+  state.addedIds.filter((x) => x === id).length;
+
+/** An added ingredient between one portion and two ("Abbondante") */
+export function toggleDouble(
+  state: VariationState,
+  ingredientId: string,
+): VariationState {
+  const next = portionsOf(state, ingredientId) > 1 ? 1 : 2;
+  // the portions stay side by side, where the ingredient was first picked
+  return {
+    ...state,
+    addedIds: state.addedIds.flatMap((id, i, all) => {
+      if (id !== ingredientId) return [id];
+      return all.indexOf(id) === i ? Array<string>(next).fill(id) : [];
+    }),
+  };
+}
+
 /**
- * Flatten the two sets into the SelectedModifier[] a ticket line holds.
+ * Flatten the picks into the SelectedModifier[] a ticket line holds; a double
+ * portion is two equal additions. More of an ingredient the dish already has
+ * is named "abbondante …", so every screen and slip reads it as extra.
  *
  * Removals are emitted first (they read as corrections to the dish) and always
  * at price 0 — a removal is never a discount, which the DB also enforces. They
@@ -102,7 +138,7 @@ export function variationsToModifiers(
       ? [
           {
             ingredientId: id,
-            name: opt.name,
+            name: dishById.has(id) ? abundant(opt.name) : opt.name,
             priceAdjustment: opt.price,
             isRemoval: false,
           },
@@ -112,17 +148,28 @@ export function variationsToModifiers(
   return [...removals, ...additions];
 }
 
+/** An addition as the picker shows it: `price` counts both portions. */
+export interface PickedAddition extends VariationOption {
+  /** Two portions of it */
+  doubled: boolean;
+  /** Whether "Abbondante" is on offer for it */
+  canDouble: boolean;
+}
+
 /**
  * The pantry as the "add" section should render it: the picked additions, plus
  * search suggestions for the query. Nothing is suggested until something is
  * typed — the pantry runs to a couple of hundred rows and browsing it was
  * slower than typing three letters.
  *
- * The dish's own ingredients are excluded — they belong to the "remove"
- * section, and letting them appear in both would allow one line to carry the
- * same ingredient added AND removed. Picked additions are returned apart from
- * the suggestions and never filtered, so a search never hides something the
- * waiter has selected (and the total always matches what is on screen).
+ * An ingredient stops at double (2026-12-23): one added once is suggested
+ * again as "abbondante X", and so is one the dish already has, for its second
+ * portion. Two exceptions. Where the pantry has its own "abbondante X" row,
+ * that row and its house price are the only way to more. And an ingredient
+ * taken off the dish is not suggested, or one line could carry it added AND
+ * removed. Picked additions are returned apart from the suggestions and never
+ * filtered, so a search never hides something the waiter has selected (and the
+ * total always matches what is on screen).
  */
 export function addablePantry(
   pantry: VariationOption[],
@@ -130,12 +177,35 @@ export function addablePantry(
   state: VariationState,
   query: string,
   limit: number,
-): { picked: VariationOption[]; matches: VariationOption[]; hiddenCount: number } {
+): { picked: PickedAddition[]; matches: VariationOption[]; hiddenCount: number } {
   const ownIds = new Set(dishIngredients.map((i) => i.id));
-  const addable = pantry.filter((i) => !ownIds.has(i.id));
-  const pickedIds = new Set(state.addedIds);
+  const removedIds = new Set(state.removedIds);
+  const names = new Set(pantry.map((i) => i.name.trim().toLowerCase()));
+  const doubles = (i: VariationOption) =>
+    !isAbundant(i.name) && !names.has(abundant(i.name.trim().toLowerCase()));
 
-  const picked = addable.filter((i) => pickedIds.has(i.id));
+  const picked = pantry.flatMap((i) => {
+    const portions = portionsOf(state, i.id);
+    if (portions === 0) return [];
+    const own = ownIds.has(i.id);
+    return [
+      {
+        ...i,
+        name: own ? abundant(i.name) : i.name,
+        price: (toCents(i.price) * portions) / 100,
+        doubled: portions > 1,
+        canDouble: !own && doubles(i),
+      },
+    ];
+  });
+  const addable = pantry.flatMap((i) => {
+    const portions = portionsOf(state, i.id) + (ownIds.has(i.id) ? 1 : 0);
+    // `bare`: a second portion ranks where the ingredient itself does
+    const bare = i.name.toLowerCase();
+    if (portions === 0) return [{ option: i, bare }];
+    if (portions > 1 || removedIds.has(i.id) || !doubles(i)) return [];
+    return [{ option: { ...i, name: abundant(i.name) }, bare }];
+  });
   const q = query.trim().toLowerCase();
   if (!q) return { picked, matches: [], hiddenCount: 0 };
 
@@ -145,17 +215,18 @@ export function addablePantry(
   // free ones are mostly dish descriptions the listino import split into the
   // pantry ("involtino di speck … di bufala" must not beat "mozzarella di
   // bufala" to the Enter key). The sort is stable, so the rest stays A–Z.
-  const tier = (i: VariationOption) => {
-    const name = i.name.toLowerCase();
-    const t = name.startsWith(q) ? 0 : name.includes(` ${q}`) ? 1 : 2;
-    return t * 2 + (i.price > 0 ? 0 : 1);
+  const tier = ({ option, bare }: (typeof addable)[number]) => {
+    const name = option.name.toLowerCase();
+    const t =
+      name.startsWith(q) || bare.startsWith(q) ? 0 : name.includes(` ${q}`) ? 1 : 2;
+    return t * 2 + (option.price > 0 ? 0 : 1);
   };
   const rest = addable
-    .filter((i) => !pickedIds.has(i.id) && i.name.toLowerCase().includes(q))
+    .filter(({ option }) => option.name.toLowerCase().includes(q))
     .sort((a, b) => tier(a) - tier(b));
   return {
     picked,
-    matches: rest.slice(0, limit),
+    matches: rest.slice(0, limit).map(({ option }) => option),
     hiddenCount: Math.max(0, rest.length - limit),
   };
 }
@@ -198,7 +269,8 @@ export function toggleNote(
 }
 
 export interface VariationPricePreview {
-  /** How many priced additions are selected (removals excluded) */
+  /** How many priced ingredients are added (removals excluded); a double
+   * portion is one, as on the picker's tab */
   addedCount: number;
   /** Straight sum of the additions — shown struck through when tapered */
   linearExtras: number;
@@ -221,8 +293,11 @@ export function variationPricePreview(
   const netExtras = addedIngredientsNetSum(selected);
   const surcharge = addedIngredientsSurcharge(selected);
   return {
-    addedCount: selected.filter((m) => !m.isRemoval && m.priceAdjustment > 0)
-      .length,
+    addedCount: new Set(
+      selected
+        .filter((m) => !m.isRemoval && m.priceAdjustment > 0)
+        .map((m) => m.ingredientId),
+    ).size,
     linearExtras,
     surcharge,
     tapered: surcharge < netExtras,

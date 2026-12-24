@@ -238,6 +238,90 @@ describe("removed head ingredient changes the pizza head (2026-12-16)", () => {
   });
 });
 
+describe("added base ingredient changes the pizza head (2026-12-23)", () => {
+  const recipe = (...names: string[]) => names.map((n) => ({ id: n, name: n }));
+  const add = (name: string) => ({ name, ingredient_id: name, is_removal: false, price_adjustment: 1 });
+  const rm = (name: string) => ({ name, ingredient_id: name, is_removal: true, price_adjustment: 0 });
+  const line = async (dishName: string, rec: string[], modifiers: RoutableItem["modifiers"], over: Partial<RoutableItem> = {}) => {
+    const { pizzaLine } = await import("./route-order");
+    const l = pizzaLine({
+      quantity: 1, unit_price: 10, notes: null, target_printer_id: null,
+      name: dishName, dishName, category: "Pizze", recipe: recipe(...rec), modifiers, ...over,
+    });
+    return l && [l.name, l.ingredients, l.modifiers];
+  };
+  const bianca = ["Mozzarella, radicchio, zucca, gorgonzola", ["mozzarella", "radicchio", "zucca", "gorgonzola"]] as const;
+
+  it("bianca + pomodoro → BASE, pomodoro not listed again", async () => {
+    expect(await line(bianca[0], [...bianca[1]], [add("pomodoro")])).toEqual(["BASE", ["radicchio", "zucca", "gorgonzola"], []]);
+    expect(await line(bianca[0], [...bianca[1]], [add("pomodoro")], { fractionOf: 2 })).toEqual(["BASE (1/2)", ["radicchio", "zucca", "gorgonzola"], []]);
+  });
+
+  it("bianca + pomodoro + another addition: only pomodoro goes into the head", async () => {
+    expect(await line("Mozzarella, brie", ["mozzarella", "brie"], [add("pomodoro"), add("speck")])).toEqual(["BASE", ["brie", "speck"], []]);
+  });
+
+  it("rossa + mozzarella → BASE", async () => {
+    expect(await line("Marinara", ["pomodoro", "aglio"], [add("mozzarella")])).toEqual(["BASE", ["aglio"], []]);
+  });
+
+  it("neither one in the recipe: the added one gives the head", async () => {
+    const rec = ["stracciatella", "zucca"];
+    expect(await line("Stracciatella, zucca", rec, [add("pomodoro")])).toEqual(["* ROSSA *", rec, []]);
+    expect(await line("Stracciatella, zucca", rec, [add("mozzarella")])).toEqual(["* BIANCA *", rec, []]);
+    expect(await line("Stracciatella, zucca", rec, [add("mozzarella"), add("pomodoro")])).toEqual(["BASE", rec, []]);
+  });
+
+  it("abbondante pomodoro is pomodoro too, but stays listed", async () => {
+    expect(await line("Mozzarella, brie", ["mozzarella", "brie"], [add("abbondante pomodoro")])).toEqual(["BASE", ["brie", "abbondante pomodoro"], []]);
+    // swapped on a BASE pizza: no "NO pomodoro" next to it
+    expect(await line("Base, brie", ["pomodoro", "mozzarella", "brie"], [rm("pomodoro"), add("abbondante pomodoro")])).toEqual(["BASE", ["brie", "abbondante pomodoro"], []]);
+  });
+
+  it("other tomatoes are toppings: still BIANCA", async () => {
+    for (const t of ["pomodorini", "pomodoro fresco", "pomodori secchi", "pomodoro e rucola"])
+      expect(await line("Mozzarella, brie", ["mozzarella", "brie"], [add(t)])).toEqual(["* BIANCA *", ["brie", t], []]);
+  });
+
+  it("an extra of what the pizza already has is abbondante, once, in its place", async () => {
+    expect(await line("Base, speck, brie", ["pomodoro", "mozzarella", "speck", "brie"], [add("speck")])).toEqual(["BASE", ["abbondante speck", "brie"], []]);
+    expect(await line("Base, brie", ["pomodoro", "mozzarella", "brie"], [add("pomodoro")])).toEqual(["BASE", ["brie", "abbondante pomodoro"], []]);
+    expect(await line("Mozzarella, brie", ["mozzarella", "brie"], [add("mozzarella")])).toEqual(["* BIANCA *", ["abbondante mozzarella", "brie"], []]);
+    // as the picker names it: same ingredient, already called abbondante
+    const extra = { ...add("speck"), name: "abbondante speck" };
+    expect(await line("Base, speck, brie", ["pomodoro", "mozzarella", "speck", "brie"], [extra])).toEqual(["BASE", ["abbondante speck", "brie"], []]);
+  });
+
+  it("added twice → abbondante, once", async () => {
+    expect(await line("Pomodoro, mozzarella", ["pomodoro", "mozzarella"], [add("radicchio"), add("noci"), add("radicchio")])).toEqual(["BASE", ["abbondante radicchio", "noci"], []]);
+    // the head stands for one pomodoro, the second must still reach the pizzaiolo
+    expect(await line("Mozzarella, brie", ["mozzarella", "brie"], [add("pomodoro"), add("pomodoro")])).toEqual(["BASE", ["brie", "abbondante pomodoro"], []]);
+  });
+
+  it("abbondante on the conto, on a salad and on a dish with the standard layout", async () => {
+    const { compactLine } = await import("./route-order");
+    const twice = [add("radicchio"), add("radicchio")];
+    const dish = (over: Partial<RoutableItem>): RoutableItem => ({
+      quantity: 1, unit_price: 10.6, notes: null, target_printer_id: "k", name: "x", modifiers: twice, ...over,
+    });
+    const pizza = dish({ dishName: "Pomodoro, mozzarella", category: "Pizze", recipe: recipe("pomodoro", "mozzarella") });
+    expect(cassaLines([pizza])[0].name).toBe("Pizza Pomodoro, Mozzarella, Abbondante Radicchio");
+    const own = dish({ dishName: "Base, speck", category: "Pizze", recipe: recipe("pomodoro", "mozzarella", "speck"), modifiers: [add("speck")] });
+    expect(cassaLines([own])[0].name).toBe("Pizza Pomodoro, Mozzarella, Abbondante Speck");
+    expect(cassaLines([dish({ name: "Burger", category: "Panini" })])[0].modifiers).toEqual(["+ abbondante radicchio"]);
+
+    const salad = dish({ dishName: "Insalatona base", recipe: recipe("mais", "tonno"), modifiers: [add("tonno"), ...twice] });
+    expect(compactLine(salad)?.ingredients).toEqual(["mais", "abbondante tonno", "abbondante radicchio"]);
+
+    const [p] = buildProductionPayloads([dish({ name: "Burger" })], [printer("k", "CUCINA")], [], company, meta);
+    expect((p.ticket as ProductionTicket).lines[0].modifiers).toEqual(["+ abbondante radicchio"]);
+  });
+
+  it("a named dish with both keeps its own layout", async () => {
+    expect(await line("Romana", ["pomodoro", "mozzarella", "acciughe"], [])).toEqual(["pomodoro", ["mozzarella", "acciughe"], []]);
+  });
+});
+
 describe("food slips show the rest of the round (2026-12-11)", () => {
   const named = (id: string, type: string, name: string) =>
     ({ ...printer(id, type), name }) as Printer;

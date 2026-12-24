@@ -8,6 +8,7 @@ import type {
   PrintTemplateRow,
   RestaurantSettings,
 } from "@/lib/database.types";
+import { abundant, portionRows } from "@/lib/pos/portions";
 import type {
   CassaTicket,
   PrintPayload,
@@ -67,6 +68,40 @@ const BASE_INGREDIENTS = ["pomodoro", "mozzarella"];
 
 const norm = (s: string) => s.trim().toLowerCase();
 
+const sameIngredient = (m: RoutableModifier, r: { id: string | null; name: string }) =>
+  (!!m.ingredient_id && m.ingredient_id === r.id) || norm(m.name) === norm(r.name);
+
+interface DishIngredient {
+  id: string | null;
+  name: string;
+  /** From the dish's own recipe, not added to it */
+  own: boolean;
+  /** Twice on the dish: added twice, or added to a dish that has it already */
+  double: boolean;
+}
+
+/** What goes on the dish in the end, each ingredient once: the recipe minus
+ * the removals, then the additions in the order they were chosen. */
+function finalIngredients(item: RoutableItem): DishIngredient[] {
+  const removals = item.modifiers.filter((m) => m.is_removal);
+  const out: DishIngredient[] = [];
+  for (const r of item.recipe ?? []) {
+    if (removals.some((m) => sameIngredient(m, r))) continue;
+    if (out.some((x) => x.id === r.id || norm(x.name) === norm(r.name))) continue;
+    out.push({ ...r, own: true, double: false });
+  }
+  for (const m of item.modifiers) {
+    if (m.is_removal) continue;
+    const there = out.find((x) => sameIngredient(m, x));
+    if (there) there.double = true;
+    else out.push({ id: m.ingredient_id ?? null, name: m.name, own: false, double: false });
+  }
+  return out;
+}
+
+/** "abbondante radicchio" when it is there twice */
+const printedName = (i: DishIngredient) => (i.double ? abundant(i.name) : i.name);
+
 /** Where an ingredient appears in the dish name ("Base, speck saurius, noci"),
  * so the list follows the menu's order; unmatched ones go last. */
 function namePosition(dishName: string, ingredient: string): number {
@@ -79,6 +114,13 @@ function namePosition(dishName: string, ingredient: string): number {
   return i < 0 ? Number.MAX_SAFE_INTEGER : i;
 }
 
+/** A removal that matches nothing in the recipe must still reach the cook
+ * explicitly; the others show as an ingredient less on the row. */
+const unmatchedRemovals = (item: RoutableItem) =>
+  item.modifiers
+    .filter((m) => m.is_removal && !(item.recipe ?? []).some((r) => sameIngredient(m, r)))
+    .map((m) => `NO ${m.name}`);
+
 /** The pizza layout of a slip line, or null to keep the standard layout */
 export function pizzaLine(
   item: RoutableItem,
@@ -86,15 +128,8 @@ export function pizzaLine(
   if (!item.category || !PIZZA_CATEGORIES.has(norm(item.category))) return null;
   if (!item.dishName || !item.recipe || item.recipe.length === 0) return null;
 
-  // dedupe the recipe (by id, then by name)
-  const recipe: { id: string; name: string }[] = [];
-  for (const r of item.recipe) {
-    if (!recipe.some((x) => x.id === r.id || norm(x.name) === norm(r.name))) recipe.push(r);
-  }
-  const removals = item.modifiers.filter((m) => m.is_removal);
-  const additions = item.modifiers.filter((m) => !m.is_removal);
-  const isRemoved = (r: { id: string; name: string }) =>
-    removals.some((m) => (m.ingredient_id && m.ingredient_id === r.id) || norm(m.name) === norm(r.name));
+  const recipe = item.recipe;
+  const final = finalIngredients(item);
 
   // Head of the line: "Base, …" dishes and the margherita (whole recipe IS the
   // base) → BASE; mozzarella without pomodoro → * BIANCA *; pomodoro without
@@ -102,35 +137,33 @@ export function pizzaLine(
   // A removed head ingredient ("no pomodoro" on a BASE pizza) changes the head:
   // BASE → * BIANCA *, no mozzarella → * ROSSA *. The removal itself is then
   // implied by the label, so it isn't repeated as a "NO …" row.
+  // An added one changes it too (2026-12-23): bianca + pomodoro → BASE, rossa +
+  // mozzarella → BASE. The label then stands for the addition, which isn't
+  // listed again, unless there is more of it than the label says: a second
+  // portion, or the pantry's own "abbondante pomodoro", stays listed.
   const baseLike =
     /^\s*base\b/i.test(item.dishName) ||
-    (recipe.length === BASE_INGREDIENTS.length && BASE_INGREDIENTS.every((n) => recipe.some((r) => norm(r.name) === n)));
-  const has = (n: string) => recipe.some((r) => norm(r.name) === n && !isRemoved(r));
+    (BASE_INGREDIENTS.every((n) => recipe.some((r) => norm(r.name) === n)) &&
+      recipe.every((r) => BASE_INGREDIENTS.includes(norm(r.name))));
+  const own = (n: string) => final.some((i) => i.own && norm(i.name) === n);
+  const has = (n: string) => final.some((i) => norm(i.name) === n || norm(i.name) === abundant(n));
+  const completed = BASE_INGREDIENTS.some((n) => has(n) && !own(n));
   const head: { label: string; covers: string[] } | null =
-    baseLike && BASE_INGREDIENTS.every(has)
+    (baseLike || completed) && BASE_INGREDIENTS.every(has)
       ? { label: "BASE", covers: BASE_INGREDIENTS }
       : has("mozzarella") && !has("pomodoro")
         ? { label: "* BIANCA *", covers: ["mozzarella"] }
         : has("pomodoro") && !has("mozzarella")
           ? { label: "* ROSSA *", covers: ["pomodoro"] }
           : null;
-  const listed = recipe
-    .filter((r) => !head?.covers.includes(norm(r.name)))
-    .sort((a, b) => namePosition(item.dishName!, a.name) - namePosition(item.dishName!, b.name));
-
+  const listed = final.filter((i) => i.double || !head?.covers.includes(norm(i.name)));
   const ingredients = [
-    ...listed.filter((r) => !isRemoved(r)).map((r) => r.name),
-    ...additions.map((m) => m.name),
-  ];
-  // a removal that isn't simply dropped from the list (a head ingredient, or
-  // one that matches nothing) must still reach the pizzaiolo explicitly
-  const silent = listed.filter(isRemoved);
-  const modifiers = [
-    ...removals
-      .filter((m) => !silent.some((r) => (m.ingredient_id && m.ingredient_id === r.id) || norm(m.name) === norm(r.name)))
-      .map((m) => `NO ${m.name}`),
-    ...parseModifiers(item.notes),
-  ];
+    ...listed
+      .filter((i) => i.own)
+      .sort((a, b) => namePosition(item.dishName!, a.name) - namePosition(item.dishName!, b.name)),
+    ...listed.filter((i) => !i.own),
+  ].map(printedName);
+  const modifiers = [...unmatchedRemovals(item), ...parseModifiers(item.notes)];
   const fraction = item.fractionOf ? ` (1/${item.fractionOf})` : "";
   const section = norm(item.category) === "bruschette" ? "BRUSCHETTE" : "PIZZE";
   if (head) return { name: `${head.label}${fraction}`, ingredients, modifiers, section };
@@ -147,21 +180,8 @@ const INSALATONA = "insalatona base";
 
 function saladLine(item: RoutableItem): CompactLine | null {
   if (!item.dishName || norm(item.dishName) !== INSALATONA) return null;
-  const recipe: { id: string; name: string }[] = [];
-  for (const r of item.recipe ?? []) {
-    if (!recipe.some((x) => x.id === r.id || norm(x.name) === norm(r.name))) recipe.push(r);
-  }
-  const matches = (m: RoutableModifier, r: { id: string; name: string }) =>
-    (m.ingredient_id && m.ingredient_id === r.id) || norm(m.name) === norm(r.name);
-  const removals = item.modifiers.filter((m) => m.is_removal);
-  const ingredients = [
-    ...recipe.filter((r) => !removals.some((m) => matches(m, r))).map((r) => r.name),
-    ...item.modifiers.filter((m) => !m.is_removal).map((m) => m.name),
-  ];
-  const modifiers = [
-    ...removals.filter((m) => !recipe.some((r) => matches(m, r))).map((m) => `NO ${m.name}`),
-    ...parseModifiers(item.notes),
-  ];
+  const ingredients = finalIngredients(item).map(printedName);
+  const modifiers = [...unmatchedRemovals(item), ...parseModifiers(item.notes)];
   const fraction = item.fractionOf ? ` (1/${item.fractionOf})` : "";
   return { name: `INSALATA${fraction}`, ingredients, modifiers, section: "INSALATE" };
 }
@@ -188,12 +208,13 @@ function modifierLabel(m: RoutableModifier): string {
   return `${m.is_removal ? "-" : "+"} ${m.name}`;
 }
 
+/** The variations as signed rows, an ingredient added twice on one */
+const variationRows = (item: RoutableItem): string[] =>
+  portionRows(item.modifiers).map(({ mod, name }) => modifierLabel({ ...mod, name }));
+
 /** Structured modifiers first, then free-text notes — one print row each */
-function itemModifiers(
-  item: RoutableItem,
-  label: (m: RoutableModifier) => string,
-): string[] {
-  return [...item.modifiers.map(label), ...parseModifiers(item.notes)];
+function itemModifiers(item: RoutableItem): string[] {
+  return [...variationRows(item), ...parseModifiers(item.notes)];
 }
 
 // A varied dish's ingredient list on the conto (user request 2026-12-11):
@@ -220,17 +241,7 @@ export function titleCase(name: string): string {
  * additions — one comma-separated row. Null when the dish wasn't varied. */
 function orderedIngredients(item: RoutableItem): string | null {
   if (item.modifiers.length === 0) return null;
-  const removed = (r: { id: string; name: string }) =>
-    item.modifiers.some(
-      (m) => m.is_removal && ((m.ingredient_id && m.ingredient_id === r.id) || norm(m.name) === norm(r.name)),
-    );
-  const names: string[] = [];
-  const add = (n: string) => {
-    if (!names.some((x) => norm(x) === norm(n))) names.push(n);
-  };
-  for (const r of item.recipe ?? []) if (!removed(r)) add(r.name);
-  for (const m of item.modifiers) if (!m.is_removal) add(m.name);
-  return names.join(", ");
+  return finalIngredients(item).map(printedName).join(", ");
 }
 
 // Conto order (user request 2026-12-11): coperti, pizzeria, cucina, birre
@@ -277,7 +288,7 @@ export function cassaLines(items: RoutableItem[], printers: Printer[] = []): Tic
     // Every other category keeps its name and lists the variations under it.
     const kind = CONTO_KIND_BY_CATEGORY[norm(item.category ?? "")];
     const ingredients = kind ? orderedIngredients(item) : null;
-    const variations = kind ? [] : item.modifiers.map(modifierLabel);
+    const variations = kind ? [] : variationRows(item);
     const fraction = item.fractionOf ? ` (1/${item.fractionOf})` : "";
     const name = ingredients
       ? (kind ? `${kind} ` : "") + titleCase(ingredients) + fraction
@@ -339,7 +350,7 @@ export function slipLines(
     const compact = opts.plain ? null : compactLine(i);
     const line: ProductionTicket["lines"][number] = compact
       ? { quantity: i.quantity, ...compact }
-      : { quantity: i.quantity, name: i.name, modifiers: itemModifiers(i, modifierLabel) };
+      : { quantity: i.quantity, name: i.name, modifiers: itemModifiers(i) };
     const varied = i.modifiers.length > 0 || parseModifiers(i.notes).length > 0;
     const key = [line.section ?? "", line.name, (line.ingredients ?? []).join("\u0001"), line.modifiers.join("\u0001")].join("\u0002");
     const same = rows.find((r) => r.key === key);

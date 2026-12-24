@@ -15,9 +15,11 @@ import {
 import { formatMoney } from "@/lib/constants";
 import {
   addablePantry,
+  addPortion,
   EMPTY_VARIATIONS,
   seedVariations,
   toggleAddition,
+  toggleDouble,
   toggleNote,
   toggleRemoval,
   variationPricePreview,
@@ -204,7 +206,7 @@ export function VariationDialog({
   // Picking a suggestion clears the box and keeps focus there, so the next
   // ingredient is just more typing.
   function addSuggestion(id: string) {
-    setState((s) => toggleAddition(s, id));
+    setState((s) => addPortion(s, id));
     setQuery("");
     searchRef.current?.focus();
   }
@@ -266,6 +268,7 @@ export function VariationDialog({
               added={picked}
               onUndoRemoval={(id) => setState((s) => toggleRemoval(s, id))}
               onUndoAddition={(id) => setState((s) => toggleAddition(s, id))}
+              onToggleDouble={(id) => setState((s) => toggleDouble(s, id))}
             />
 
             {tab === "remove" ? (

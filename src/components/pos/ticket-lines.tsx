@@ -6,6 +6,7 @@ import { Check, ChevronDown, Users } from "lucide-react";
 import type { OpenOrder, OrderItemWithName, VariationData } from "@/lib/api";
 import { formatMoney } from "@/lib/constants";
 import { modifierAmounts } from "@/lib/money";
+import { portionRows } from "@/lib/pos/portions";
 import { orderItemLabel } from "@/lib/menu-display";
 import {
   buildBillSections,
@@ -221,12 +222,12 @@ function sentModifierRows(
     })),
     quantity,
   );
-  return mods.map((m, mi) => ({
-    key: m.id,
-    name: m.name,
+  return portionRows(mods, amounts).map(({ mod, name, amount }) => ({
+    key: mod.id,
+    name,
     // a split share's price is a fraction: its amounts could not add up
-    amount: i.fraction_of ? 0 : amounts[mi],
-    isRemoval: m.is_removal,
+    amount: i.fraction_of ? 0 : amount,
+    isRemoval: mod.is_removal,
   }));
 }
 
@@ -670,11 +671,14 @@ export function TicketLines({
                   title={shown.title}
                   codice={codice}
                   ingredients={shown.ingredients}
-                  modifiers={l.modifiers.map((m, mi) => ({
-                    key: `${m.ingredientId}:${m.isRemoval}`,
-                    name: m.name,
-                    amount: modifierAmounts(l.modifiers, l.quantity)[mi],
-                    isRemoval: m.isRemoval,
+                  modifiers={portionRows(
+                    l.modifiers,
+                    modifierAmounts(l.modifiers, l.quantity),
+                  ).map(({ key, mod, name, amount }) => ({
+                    key,
+                    name,
+                    amount,
+                    isRemoval: mod.isRemoval,
                   }))}
                   notes={l.notes ?? []}
                   price={lineUnitPrice(l) * l.quantity}

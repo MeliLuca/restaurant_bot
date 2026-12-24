@@ -28,6 +28,7 @@ import { onlinePaidTotal } from "@/lib/qr-ordering/helpers";
 import { useT } from "@/lib/i18n/use-translation";
 import { remainingBalanceCents } from "@/lib/money";
 import { collapseCoperto } from "@/lib/pos/coperto";
+import { portionRows } from "@/lib/pos/portions";
 import { parseModifiers } from "@/lib/printing/route-order";
 import { calcTotals, lineUnitPrice, useTicketStore } from "@/stores/ticket-store";
 import { usePermission } from "@/stores/auth-store";
@@ -302,12 +303,12 @@ export function BillView({ orderId }: { orderId: string }) {
                     {formatMoney(i.unit_price * i.quantity)}
                   </span>
                 </Row>
-                {(i.order_item_modifiers ?? []).map((m) => (
+                {portionRows(i.order_item_modifiers ?? []).map(({ key, mod, name }) => (
                   <div
-                    key={m.id}
+                    key={key}
                     className="pl-[2.125rem] text-sm leading-snug text-muted-foreground"
                   >
-                    {m.is_removal ? "−" : "+"} {m.name}
+                    {mod.is_removal ? "−" : "+"} {name}
                   </div>
                 ))}
                 {parseModifiers(i.notes).map((n) => (

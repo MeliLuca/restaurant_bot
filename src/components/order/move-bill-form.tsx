@@ -15,6 +15,7 @@ import { formatMoney } from "@/lib/constants";
 import type { Order, RestaurantTable } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
 import { orderItemLabel } from "@/lib/menu-display";
+import { portionRows } from "@/lib/pos/portions";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
 
@@ -254,8 +255,8 @@ export function MoveBillForm({
                       </span>
                       {(i.order_item_modifiers ?? []).length > 0 && (
                         <span className="truncate text-xs text-muted-foreground">
-                          {(i.order_item_modifiers ?? [])
-                            .map((m) => `${m.is_removal ? "−" : "+"} ${m.name}`)
+                          {portionRows(i.order_item_modifiers ?? [])
+                            .map(({ mod, name }) => `${mod.is_removal ? "−" : "+"} ${name}`)
                             .join(", ")}
                         </span>
                       )}
