@@ -99,12 +99,13 @@ export class EscPos {
     return lines > 0 ? this.raw(ESC, 0x64, lines) : this;
   }
 
-  /** Feed the printed tail past the blade, then partial-cut (GS V 66) */
+  /** Partial cut. GS V 66 feeds the last row past the blade by itself: the one
+   * line before it is only a small margin (user request 2026-12-24, was 3) */
   cut(): this {
-    return this.raw(ESC, 0x64, 3, GS, 0x56, 0x42, 0x00);
+    return this.raw(ESC, 0x64, 1, GS, 0x56, 0x42, 0x00);
   }
 
-  /** Same tail feed as cut(), without cutting (tear-off by hand) */
+  /** No cut: feed enough paper to tear the slip off by hand */
   tearOff(): this {
     return this.raw(ESC, 0x64, 3);
   }
