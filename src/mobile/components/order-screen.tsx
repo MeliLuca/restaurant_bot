@@ -247,8 +247,9 @@ export function OrderScreen({ target }: { target: OrderTarget }) {
     const ok = await send();
     if (ok) {
       setTicketOpen(false);
-      // back where the new round is now on the bill
-      router.push(backHref);
+      // a take-away is done once sent: back to the list for the next one. A
+      // table goes back to its own page, where the new round is on the bill.
+      router.push(takeaway ? mRoutes.takeaway() : mRoutes.table(tableId));
     }
   }
 
