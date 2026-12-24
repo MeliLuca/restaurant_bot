@@ -308,7 +308,8 @@ export function VariationScreen({
             onChange={(e) => setCustomNote(e.target.value)}
             maxLength={CUSTOM_NOTE_MAX}
             placeholder={t("m.customNotePlaceholder")}
-            autoComplete="off"
+            // no autoComplete="off": on Android it turns off keyboard
+            // suggestions and autocorrect
             enterKeyHint="done"
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();

@@ -408,7 +408,8 @@ export function VariationSheetB({
                   onFocus={(e) => followNote(e.currentTarget)}
                   maxLength={CUSTOM_NOTE_MAX}
                   placeholder={t("m.customNotePlaceholder")}
-                  autoComplete="off"
+                  // no autoComplete="off": on Android it turns off keyboard
+                  // suggestions and autocorrect
                   enterKeyHint="done"
                   className="block w-full resize-none rounded-lg border bg-card px-3 py-2 text-base leading-6 outline-none focus:border-primary"
                 />
