@@ -102,15 +102,15 @@ export function RolesManager({ roles, staff, onChanged }: RolesManagerProps) {
         <CardDescription>{t("settingsAdmin.rolesIntro")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <form onSubmit={handleCreate} className="flex gap-2">
+        <form onSubmit={handleCreate} className="flex flex-wrap gap-2">
           <Input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder={t("roles.newRolePlaceholder")}
-            className="h-11 min-w-0"
+            className="h-11 w-full min-w-0 sm:w-auto sm:flex-1"
             aria-label={t("roles.newRoleAria")}
           />
-          <Button type="submit" className="h-11" disabled={busy || !newName.trim()}>
+          <Button type="submit" className="ml-auto h-11 sm:ml-0" disabled={busy || !newName.trim()}>
             <Plus className="mr-1 h-4 w-4" /> {t("roles.addRole")}
           </Button>
         </form>

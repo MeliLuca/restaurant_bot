@@ -164,7 +164,7 @@ export function IngredientsTab({
           <div>
             <div
               aria-hidden
-              className="flex gap-3 border-b px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+              className="sticky top-0 z-10 flex gap-3 border-b bg-card px-2 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
             >
               <span className="flex-1">{t("settingsAdmin.colIngredient")}</span>
               <span className="w-24 text-right">{t("settingsAdmin.colSurcharge")}</span>

@@ -122,15 +122,15 @@ export function LineNotesTab({ categories }: { categories: Category[] }) {
         <CardDescription>{t("settingsAdmin.notesIntro")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <form onSubmit={handleAdd} className="flex gap-2">
+        <form onSubmit={handleAdd} className="flex flex-wrap gap-2">
           <Input
             value={newNote}
             onChange={(e) => setNewNote(e.target.value)}
             placeholder={t("menu.newLineNotePlaceholder")}
-            className="h-11 min-w-0"
+            className="h-11 w-full min-w-0 sm:w-auto sm:flex-1"
             aria-label={t("menu.newLineNoteAria")}
           />
-          <Button type="submit" className="h-11" disabled={busy || !newNote.trim()}>
+          <Button type="submit" className="ml-auto h-11 sm:ml-0" disabled={busy || !newNote.trim()}>
             <Plus className="mr-1 h-4 w-4" /> {t("common.add")}
           </Button>
         </form>

@@ -19,7 +19,7 @@ export function LinkTabs<T extends string>({
   return (
     <nav
       aria-label={label}
-      className="flex w-full flex-wrap gap-1 self-start rounded-lg bg-muted p-1 sm:w-auto"
+      className="grid w-full grid-cols-2 gap-1 self-start rounded-lg bg-muted p-1 sm:flex sm:w-auto"
     >
       {tabs.map((tab) => (
         <Link
@@ -28,7 +28,7 @@ export function LinkTabs<T extends string>({
           scroll={false}
           aria-current={tab.id === current ? "page" : undefined}
           className={cn(
-            "flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-md px-3 text-center text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none sm:px-4",
+            "flex min-h-11 items-center justify-center whitespace-nowrap rounded-md px-3 text-center text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4",
             tab.id === current
               ? "bg-background text-foreground shadow"
               : "text-muted-foreground hover:text-foreground",

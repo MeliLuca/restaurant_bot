@@ -122,15 +122,15 @@ export function CategoriesTab({
         <CardDescription>{t("settingsAdmin.categoriesIntro")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <form onSubmit={handleAdd} className="flex gap-2">
+        <form onSubmit={handleAdd} className="flex flex-wrap gap-2">
           <Input
             value={newCategory}
             onChange={(e) => setNewCategory(e.target.value)}
             placeholder={t("menu.newCategoryPlaceholder")}
-            className="h-11 min-w-0"
+            className="h-11 w-full min-w-0 sm:w-auto sm:flex-1"
             aria-label={t("menu.newCategoryAria")}
           />
-          <Button type="submit" className="h-11" disabled={locked || !newCategory.trim()}>
+          <Button type="submit" className="ml-auto h-11 sm:ml-0" disabled={locked || !newCategory.trim()}>
             <Plus className="mr-1 h-4 w-4" /> {t("menu.addCategory")}
           </Button>
         </form>
