@@ -38,7 +38,7 @@ import { useSmartFloor } from "@/stores/smart-floor-store";
 import { mRoutes } from "@/mobile/lib/routes";
 import { useLongPress } from "@/hooks/use-long-press";
 import type { RestaurantTable } from "@/lib/database.types";
-import { MHeader, DesktopSwitch } from "./m-header";
+import { MHeader } from "./m-header";
 import { TableActionsSheet } from "./table-actions-sheet";
 
 /**
@@ -174,7 +174,6 @@ export function TableList() {
             >
               <BookOpen className="h-5 w-5" />
             </Link>
-            <DesktopSwitch />
           </div>
         }
       />

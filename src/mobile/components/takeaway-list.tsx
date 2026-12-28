@@ -24,7 +24,7 @@ import { useAuthStore, usePermission } from "@/stores/auth-store";
 import { useParkedOrders } from "@/stores/parked-store";
 import { useTicketStore } from "@/stores/ticket-store";
 import { mRoutes } from "@/mobile/lib/routes";
-import { MHeader, DesktopSwitch } from "./m-header";
+import { MHeader } from "./m-header";
 import { NewTakeawaySheet } from "./new-takeaway-sheet";
 
 /** How close to the promised time an order starts asking for attention */
@@ -141,7 +141,7 @@ export function TakeawayList() {
   if (!canView) {
     return (
       <>
-        <MHeader title={t("takeaway.title")} action={<DesktopSwitch />} />
+        <MHeader title={t("takeaway.title")} />
         <div className="flex flex-col items-center gap-3 p-6 text-center">
           <TriangleAlert className="h-10 w-10 text-amber-500" />
           <p className="text-sm text-muted-foreground">
@@ -154,7 +154,7 @@ export function TakeawayList() {
 
   return (
     <>
-      <MHeader title={t("takeaway.title")} action={<DesktopSwitch />} />
+      <MHeader title={t("takeaway.title")} />
 
       <div className="flex shrink-0 gap-2 overflow-x-auto border-b p-2">
         <button

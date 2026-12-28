@@ -6,7 +6,7 @@ import { useT } from "@/lib/i18n/use-translation";
 import { useAuthStore } from "@/stores/auth-store";
 import { useChatStore } from "@/stores/chat-store";
 import { mRoutes } from "@/mobile/lib/routes";
-import { MHeader, DesktopSwitch } from "./m-header";
+import { MHeader } from "./m-header";
 
 /**
  * Conversation list.
@@ -30,7 +30,7 @@ export function ChatList() {
 
   return (
     <>
-      <MHeader title={t("m.tabChat")} action={<DesktopSwitch />} />
+      <MHeader title={t("m.tabChat")} />
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {!user || !ready ? (
