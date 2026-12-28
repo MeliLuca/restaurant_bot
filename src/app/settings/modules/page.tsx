@@ -1,10 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { TriangleAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { SettingsNav } from "@/components/settings/settings-nav";
+import { SettingsPage } from "@/components/settings/shared/settings-page";
 import { SmartFloorModule } from "@/components/settings/smart-floor-module";
 import { AiModule } from "@/components/settings/ai-module";
 import { fetchCategories } from "@/lib/api";
@@ -17,7 +14,7 @@ import { useAiModule } from "@/stores/ai-store";
 
 export default function ModulesSettingsPage() {
   const t = useT();
-  const canManage = usePermission("manage_floor");
+  const canManage = usePermission("manage_modules");
   const { settings, error: settingsError } = useSmartFloor();
   const refreshSettings = useSmartFloorStore((s) => s.refresh);
   // Assistente AI prototype: only in a build that carries it
@@ -55,29 +52,12 @@ export default function ModulesSettingsPage() {
   const shownError = error ?? (settings ? null : settingsError);
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 p-4 sm:p-6">
-      <h1 className="text-2xl font-bold">{t("settings.title")}</h1>
-      <SettingsNav />
-
-      {!canManage ? (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            {t("smartFloor.needsPermission")}
-          </CardContent>
-        </Card>
-      ) : shownError ? (
-        <Card>
-          <CardContent className="flex items-center gap-3 py-5 text-sm">
-            <TriangleAlert className="h-5 w-5 text-destructive" />
-            <span className="flex-1">{shownError}</span>
-            <Button variant="outline" size="sm" onClick={() => void refresh()}>
-              {t("common.retry")}
-            </Button>
-          </CardContent>
-        </Card>
-      ) : loading || !settings ? (
-        <div className="h-64 animate-pulse rounded-xl bg-muted" />
-      ) : (
+    <SettingsPage
+      loading={loading || !settings}
+      error={shownError}
+      onRetry={() => void refresh()}
+    >
+      {settings && (
         <SmartFloorModule
           settings={settings}
           tags={tags}
@@ -85,8 +65,7 @@ export default function ModulesSettingsPage() {
           onChanged={refresh}
         />
       )}
-
-      {canManage && ai.available && ai.settings && <AiModule settings={ai.settings} />}
-    </div>
+      {ai.available && ai.settings && <AiModule settings={ai.settings} />}
+    </SettingsPage>
   );
 }

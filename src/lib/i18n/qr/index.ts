@@ -10,7 +10,6 @@ export const qrIt = {
   },
   settings: {
     nav: "Ordini QR",
-    noPermission: "Serve il permesso «Ordini dal tavolo (QR)» per questa pagina.",
     loadFailed: "Impossibile caricare le impostazioni degli ordini QR",
     saveFailed: "Salvataggio non riuscito",
     saved: "Salvato",
@@ -107,7 +106,6 @@ export const qrEn: typeof qrIt = {
   },
   settings: {
     nav: "QR orders",
-    noPermission: "You need the “QR table ordering” permission for this page.",
     loadFailed: "Could not load the QR ordering settings",
     saveFailed: "Could not save",
     saved: "Saved",

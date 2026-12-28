@@ -1,10 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { TriangleAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { SettingsNav } from "@/components/settings/settings-nav";
+import { SettingsPage } from "@/components/settings/shared/settings-page";
 import {
   TablesManager,
   TagsManager,
@@ -51,30 +48,9 @@ export default function TablesSettingsPage() {
   }, [refresh]);
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6 p-6">
-      <h1 className="text-2xl font-semibold">{t("settings.title")}</h1>
-      <SettingsNav />
-
-      {!canManage ? (
-        <Card>
-          <CardContent className="py-6 text-sm text-muted-foreground">
-            {t("settings.floorRequiresPerm")}
-          </CardContent>
-        </Card>
-      ) : error ? (
-        <div className="flex flex-col items-center gap-3 py-8 text-center">
-          <TriangleAlert className="h-8 w-8 text-amber-500" />
-          <p className="text-sm text-muted-foreground">{error}</p>
-          <Button onClick={() => refresh()}>{t("common.retry")}</Button>
-        </div>
-      ) : loading ? (
-        <div className="h-64 animate-pulse rounded-xl bg-muted" />
-      ) : (
-        <>
-          <TablesManager tables={tables} tags={tags} onChanged={refresh} />
-          <TagsManager tags={tags} tables={tables} onChanged={refresh} />
-        </>
-      )}
-    </div>
+    <SettingsPage loading={loading} error={error} onRetry={() => void refresh()}>
+      <TablesManager tables={tables} tags={tags} onChanged={refresh} />
+      <TagsManager tags={tags} tables={tables} onChanged={refresh} />
+    </SettingsPage>
   );
 }

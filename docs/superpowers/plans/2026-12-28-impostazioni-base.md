@@ -159,12 +159,12 @@ Priorità: permesso mancante, errore, caricamento, contenuto. Il permesso si ric
 
 **Interfaces — Consumes:** `SettingsPage` (Task 2), `visibleGroups`, `canOpen`, `SETTINGS_GROUPS` (Task 1). **Produces:** `PrintTabs(): JSX.Element`, schede collegate alle pagine di stampa che l'utente può aprire; con una sola pagina non mostra nulla.
 
-- [ ] **Step 1:** Convertire ogni pagina: via titolo, chip, scheda di permesso, errore e caricamento propri. `width="wide"` solo per `floor-maps`, `print-templates`, `print-texts`. Ordini QR passa da `max-w-4xl` a normale. `takeaway` carica i dati con `manage_takeaway`, `modules` con `manage_modules`.
-- [ ] **Step 2:** Spostare `UsersManager`, `RolesManager` e il loro caricamento da `/settings` a `/settings/staff`. In Generale restano Lingua, Interfaccia, Accesso.
-- [ ] **Step 3:** `PrintTabs` in cima a `printers`, `print-templates`, `print-texts`. È provvisoria a tre voci: la sessione Stampa la porta a due.
-- [ ] **Step 4:** `grep -rn "mx-auto\|<h1\|SettingsNav" src/app/settings` → nessun risultato fuori dalle pagine con `[id]`. Togliere i testi `*RequiresPerm`, `needsPermission`, `noPermission` solo dove `grep` non trova più usi.
-- [ ] **Step 5: Browser**, server su :3002, a 1440, 1024 e 375 px, su tutte le 12 pagine. Atteso: stessa `x` di `h1` e della prima chip in ogni pagina alla stessa larghezza; nessuno scorrimento orizzontale; al massimo due righe di chip a 1024 px.
-- [ ] **Step 6:** `npm run test && npm run lint && npx tsc --noEmit` → PASS. Commit `feat(impostazioni): tutte le pagine allineate, Personale e ruoli separata`.
+- [x] **Step 1:** Convertire ogni pagina: via titolo, chip, scheda di permesso, errore e caricamento propri. `width="wide"` solo per `floor-maps`, `print-templates`, `print-texts`. Ordini QR passa da `max-w-4xl` a normale. `takeaway` carica i dati con `manage_takeaway`, `modules` con `manage_modules`.
+- [x] **Step 2:** Spostare `UsersManager`, `RolesManager` e il loro caricamento da `/settings` a `/settings/staff`. In Generale restano Lingua, Interfaccia, Accesso.
+- [x] **Step 3:** `PrintTabs` in cima a `printers`, `print-templates`, `print-texts`. È provvisoria a tre voci: la sessione Stampa la porta a due.
+- [x] **Step 4:** `grep -rn "mx-auto\|<h1\|SettingsNav" src/app/settings` → nessun risultato fuori dalle pagine con `[id]`. Togliere i testi `*RequiresPerm`, `needsPermission`, `noPermission` solo dove `grep` non trova più usi.
+- [x] **Step 5: Browser**, server su :3002, a 1440, 1024 e 375 px, su tutte le 12 pagine. Atteso: stessa `x` di `h1` e della prima chip in ogni pagina alla stessa larghezza; nessuno scorrimento orizzontale; al massimo due righe di chip a 1024 px.
+- [x] **Step 6:** `npm run test && npm run lint && npx tsc --noEmit` → PASS. Commit `feat(impostazioni): tutte le pagine allineate, Personale e ruoli separata`.
 
 ### Task 4: Ricerca e selezione multipla
 

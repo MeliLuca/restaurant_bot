@@ -895,8 +895,6 @@ export const it = {
     signedInAs: "Accesso come {name}",
     role: "Ruolo: {role} —",
     noPermissions: "nessun permesso",
-    staffRolesRequiresPerm:
-      "La gestione di personale e ruoli richiede il permesso “Gestisci personale e ruoli”.",
     navGeneral: "Generale",
     navStaff: "Personale e ruoli",
     navPrint: "Stampa",
@@ -934,19 +932,12 @@ export const it = {
     removeLimit: "Rimuovi",
     noCategoriesYet: "Nessuna categoria a menù.",
     failedLoadTakeaway: "Impossibile caricare le impostazioni asporto",
-    needsPermission: "Serve il permesso per gestire il menù.",
     failedLoadMenu: "Impossibile caricare il menù",
     failedLoadTables: "Impossibile caricare i tavoli",
     failedLoadPrinters: "Impossibile caricare le stampanti",
     failedLoadAvailability: "Impossibile caricare la disponibilità",
-    menuRequiresPerm:
-      "La configurazione del menù richiede il permesso “Gestisci menù”.",
     floorRequiresPerm:
       "La configurazione della sala richiede il permesso “Gestisci disposizione sala”.",
-    printersRequiresPerm:
-      "La configurazione delle stampanti richiede il permesso “Gestisci stampanti”.",
-    availabilityRequiresPerm:
-      "La disponibilità di stasera richiede il permesso “Gestisci disponibilità”.",
   },
   roles: {
     somethingWrong: "Qualcosa è andato storto",
@@ -1051,7 +1042,6 @@ export const it = {
     saved: "Testi salvati",
     unsaved: "Modifiche non salvate",
     unsavedConfirm: "Ci sono testi non salvati. Cambiare comunque?",
-    requiresPerm: "Per modificare i testi di stampa serve il permesso \"Modifica testi di stampa\".",
     failedLoad: "Impossibile caricare i modelli di stampa",
   },
   printTemplates: {
@@ -1550,7 +1540,6 @@ export const it = {
       "Attivo su tutti i dispositivi. Le regole qui sotto valgono subito per ogni nuova assegnazione.",
     offNote:
       "Spento: l'app funziona come prima, ogni prenotazione con un tavolo scelto a mano. Puoi preparare le regole qui sotto e attivarlo quando vuoi.",
-    needsPermission: "Serve il permesso per gestire la disposizione della sala.",
     loadFailed: "Impossibile caricare il modulo",
     timesTitle: "Tempi",
     timesBody:
@@ -2764,8 +2753,6 @@ export const en: typeof it = {
     signedInAs: "Signed in as {name}",
     role: "Role: {role} —",
     noPermissions: "no permissions",
-    staffRolesRequiresPerm:
-      "Staff and role management requires the “Manage staff & roles” permission.",
     navGeneral: "General",
     navStaff: "Staff & roles",
     navPrint: "Printing",
@@ -2801,18 +2788,12 @@ export const en: typeof it = {
     removeLimit: "Remove",
     noCategoriesYet: "No menu categories yet.",
     failedLoadTakeaway: "Could not load take-away settings",
-    needsPermission: "You need the menu-management permission.",
     failedLoadMenu: "Failed to load the menu",
     failedLoadTables: "Failed to load tables",
     failedLoadPrinters: "Failed to load printers",
     failedLoadAvailability: "Failed to load availability",
-    menuRequiresPerm: "Menu configuration requires the “Manage menu” permission.",
     floorRequiresPerm:
       "Floor layout configuration requires the “Manage floor layout” permission.",
-    printersRequiresPerm:
-      "Printer configuration requires the “Manage printers” permission.",
-    availabilityRequiresPerm:
-      "Tonight's availability requires the “Manage availability” permission.",
   },
   roles: {
     somethingWrong: "Something went wrong",
@@ -2917,7 +2898,6 @@ export const en: typeof it = {
     saved: "Texts saved",
     unsaved: "Unsaved changes",
     unsavedConfirm: "Some texts are not saved. Switch anyway?",
-    requiresPerm: "Editing print texts requires the \"Edit print texts\" permission.",
     failedLoad: "Could not load print templates",
   },
   printTemplates: {
@@ -3412,7 +3392,6 @@ export const en: typeof it = {
       "On for every device. The rules below apply to every new assignment straight away.",
     offNote:
       "Off: the app works as before, every reservation on a hand-picked table. You can set up the rules below and switch it on whenever you like.",
-    needsPermission: "You need the floor-layout permission.",
     loadFailed: "Could not load the module",
     timesTitle: "Times",
     timesBody:

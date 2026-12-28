@@ -27,12 +27,15 @@ export function SettingsPage({
   loading = false,
   error = null,
   onRetry,
+  tabs,
   children,
 }: {
   width?: "normal" | "wide";
   loading?: boolean;
   error?: string | null;
   onRetry?: () => void;
+  /** Tabs above the content: they stay put while it loads or fails */
+  tabs?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const t = useT();
@@ -54,6 +57,7 @@ export function SettingsPage({
           width === "wide" ? "max-w-7xl" : "max-w-3xl",
         )}
       >
+        {!blocked && tabs}
         {blocked ? (
           <div className="flex flex-col items-center gap-2 rounded-xl border px-4 py-10 text-center">
             <Lock className="h-8 w-8 text-muted-foreground" aria-hidden />
