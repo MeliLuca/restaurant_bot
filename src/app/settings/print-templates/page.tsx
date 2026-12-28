@@ -27,10 +27,7 @@ export default function PrintTemplatesPage() {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!canManage) {
-      setLoading(false);
-      return;
-    }
+    if (!canManage) return;
     try {
       const [tpl, p, s] = await Promise.all([
         fetchPrintTemplates(),

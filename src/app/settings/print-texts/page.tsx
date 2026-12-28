@@ -29,10 +29,7 @@ export default function PrintTextsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!allowed) {
-      setLoading(false);
-      return;
-    }
+    if (!allowed) return;
     try {
       const [tpl, p, s] = await Promise.all([
         fetchPrintTemplates(),

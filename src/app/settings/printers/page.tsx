@@ -27,10 +27,7 @@ export default function PrintersSettingsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!canManage) {
-      setLoading(false);
-      return;
-    }
+    if (!canManage) return;
     try {
       const [p, tpl, s] = await Promise.all([
         fetchPrinters(),

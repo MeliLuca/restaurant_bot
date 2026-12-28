@@ -17,7 +17,8 @@ const NO_PERMISSIONS: string[] = [];
  * width so they do not move from page to page.
  *
  * The permission comes from the address (`src/lib/settings/sections.ts`), so a
- * page cannot forget it. A page still skips its own fetch when not allowed.
+ * page cannot forget it. A page still skips its own fetch when not allowed, and
+ * leaves `loading` on: the permission may arrive a moment later (AuthGate).
  *
  * `children` are unmounted while loading or in error: set `loading` for the
  * first load only, not on every refresh, or open panels and drafts are lost.

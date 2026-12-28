@@ -18,10 +18,7 @@ export default function StaffSettingsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!canManage) {
-      setLoading(false);
-      return;
-    }
+    if (!canManage) return;
     try {
       const [r, s] = await Promise.all([fetchRoles(), fetchStaff()]);
       setRoles(r);
