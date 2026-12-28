@@ -2,23 +2,44 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Armchair, Plus, Tags, Trash2, X } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { ConfirmDeleteDialog } from "@/components/settings/shared/confirm-delete-dialog";
+import { ListSearch } from "@/components/settings/shared/list-search";
+import { SelectionBar } from "@/components/settings/shared/selection-bar";
+import { TableBulkActions } from "@/components/settings/tables/bulk-actions";
+import { CheckBox } from "@/components/settings/tables/check-box";
+import { TablePanel, type TableDraft } from "@/components/settings/tables/table-panel";
+import { useRun } from "@/components/settings/tables/use-run";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  addTagToTables,
   createTable,
   createTableTag,
   deleteTable,
   deleteTableTag,
+  removeTagFromTables,
+  setTablesCapacity,
   setTableTags,
   tableHasOrders,
   updateTable,
   type TableWithTags,
 } from "@/lib/settings-api";
 import type { TableTag } from "@/lib/database.types";
+import { toggleAllShown, toggleOne } from "@/lib/settings/list";
+import {
+  capacitiesOf,
+  filterTables,
+  tagsOnSelected,
+  tagUsage,
+} from "@/lib/settings/tables-list";
 import { useT } from "@/lib/i18n/use-translation";
 import { cn } from "@/lib/utils";
 
@@ -49,17 +70,46 @@ export async function runAction(
 
 export function TablesManager({ tables, tags, onChanged }: TablesManagerProps) {
   const t = useT();
-  const [busy, setBusy] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [newCapacity, setNewCapacity] = useState("4");
+  const { busy, run } = useRun(onChanged);
+  const [query, setQuery] = useState("");
+  const [tagFilter, setTagFilter] = useState("all");
+  const [seatsFilter, setSeatsFilter] = useState("all");
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  /** A table's id, "new", or closed */
+  const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<TableWithTags | null>(null);
+  const [checking, setChecking] = useState(false);
 
-  const run = (action: () => Promise<void>, success: string) =>
-    runAction(setBusy, action, success, onChanged, t("common.somethingWrong"));
+  const capacities = capacitiesOf(tables);
+  // a filter whose tag or seats no longer exist shows everything again
+  const tagId = tags.some((g) => g.id === tagFilter) ? tagFilter : null;
+  const capacity = capacities.includes(Number(seatsFilter)) ? Number(seatsFilter) : null;
+  const shown = filterTables(tables, { query, tagId, capacity });
+  const shownIds = shown.map((x) => x.id);
+  // deleted elsewhere: out of the selection
+  const selected = new Set(tables.filter((x) => picked.has(x.id)).map((x) => x.id));
+  const ids = Array.from(selected);
+  const allShown = shownIds.length > 0 && shownIds.every((id) => selected.has(id));
+  const current = tables.find((x) => x.id === editing) ?? null;
+  const seatsLabel = (n: number) =>
+    n === 1 ? t("settingsLists.seatsOne") : t("settingsLists.seatsMany", { count: n });
+
+  async function save(draft: TableDraft) {
+    const ok = current
+      ? await run(async () => {
+          await updateTable(current.id, { name: draft.name, capacity: draft.capacity });
+          await setTableTags(current.id, draft.tagIds);
+        }, t("tablesMgr.tableUpdated", { name: draft.name }))
+      : await run(
+          () => createTable(draft.name, draft.capacity, draft.tagIds),
+          t("tablesMgr.tableAdded", { name: draft.name }),
+        );
+    if (ok) setEditing(null);
+  }
 
   async function askDelete(table: TableWithTags) {
     // the database refuses it anyway: say so before asking
-    setBusy(true);
+    setChecking(true);
     try {
       if (await tableHasOrders(table.id))
         toast.error(t("settingsUi.tableHasOrders", { name: table.name }));
@@ -67,106 +117,156 @@ export function TablesManager({ tables, tags, onChanged }: TablesManagerProps) {
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
     } finally {
-      setBusy(false);
+      setChecking(false);
     }
-  }
-
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
-    const name = newName.trim();
-    const capacity = parseInt(newCapacity, 10);
-    if (!name) return;
-    if (!Number.isFinite(capacity) || capacity < 1) {
-      toast.error(t("tablesMgr.capacityMin"));
-      return;
-    }
-    await run(
-      async () => {
-        await createTable(name, capacity, []);
-      },
-      t("tablesMgr.tableAdded", { name }),
-    );
-    setNewName("");
-    setNewCapacity("4");
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Armchair className="h-5 w-5" /> {t("tablesMgr.tablesTitle")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-1">
-        {tables.map((tbl, i) => (
-          <div key={tbl.id}>
-            {i > 0 && <Separator className="my-1" />}
-            <TableRow
-              table={tbl}
-              tags={tags}
-              busy={busy}
-              onSave={(fields) =>
-                run(
-                  () => updateTable(tbl.id, fields),
-                  t("tablesMgr.tableUpdated", { name: tbl.name }),
-                )
-              }
-              onToggleTag={(tagId) => {
-                const current = tbl.table_tags.map((g) => g.id);
-                const next = current.includes(tagId)
-                  ? current.filter((x) => x !== tagId)
-                  : [...current, tagId];
-                void run(
-                  () => setTableTags(tbl.id, next),
-                  t("tablesMgr.tagsUpdated", { name: tbl.name }),
-                );
-              }}
-              onDelete={() => askDelete(tbl)}
-            />
-          </div>
-        ))}
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-48 flex-1">
+          <h2 className="text-lg font-semibold">{t("tablesMgr.tablesTitle")}</h2>
+          <p className="text-sm text-muted-foreground">{t("settingsLists.tablesHelp")}</p>
+        </div>
+        <Button className="h-11" onClick={() => setEditing("new")}>
+          <Plus className="mr-1 h-4 w-4" /> {t("tablesMgr.addTable")}
+        </Button>
+      </div>
 
-        <form onSubmit={handleCreate} className="mt-3 flex gap-2">
-          <Input
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder={t("tablesMgr.newTablePlaceholder")}
-            className="h-12"
-            aria-label={t("tablesMgr.newTableAria")}
-          />
-          <Input
-            value={newCapacity}
-            onChange={(e) => setNewCapacity(e.target.value)}
-            type="number"
-            min={1}
-            inputMode="numeric"
-            className="h-12 w-24"
-            aria-label={t("tablesMgr.newCapacityAria")}
-          />
-          <Button
-            type="submit"
-            className="h-12"
-            disabled={busy || !newName.trim()}
-          >
-            <Plus className="mr-1 h-4 w-4" /> {t("tablesMgr.addTable")}
-          </Button>
-        </form>
-      </CardContent>
+      <ListSearch
+        value={query}
+        onChange={setQuery}
+        placeholder={t("settingsLists.searchTables")}
+        shown={shown.length}
+        total={tables.length}
+      >
+        <Select value={tagId ?? "all"} onValueChange={setTagFilter}>
+          <SelectTrigger className="h-11 w-auto gap-2" aria-label={t("settingsLists.filterTag")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all" className="min-h-11">
+              {t("settingsLists.allTags")}
+            </SelectItem>
+            {tags.map((tag) => (
+              <SelectItem key={tag.id} value={tag.id} className="min-h-11">
+                {tag.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={capacity === null ? "all" : String(capacity)} onValueChange={setSeatsFilter}>
+          <SelectTrigger className="h-11 w-auto gap-2" aria-label={t("settingsLists.filterSeats")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all" className="min-h-11">
+              {t("settingsLists.allSeats")}
+            </SelectItem>
+            {capacities.map((n) => (
+              <SelectItem key={n} value={String(n)} className="min-h-11">
+                {seatsLabel(n)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </ListSearch>
+
+      <SelectionBar count={selected.size} onClear={() => setPicked(new Set())}>
+        <TableBulkActions
+          tags={tags}
+          removable={tagsOnSelected(tables, selected)}
+          busy={busy}
+          onAddTag={(tag) =>
+            void run(
+              () => addTagToTables(tag.id, ids),
+              t("settingsLists.tagAdded", { name: tag.name, count: ids.length }),
+            )
+          }
+          onRemoveTag={(tag) =>
+            void run(
+              () => removeTagFromTables(tag.id, ids),
+              t("settingsLists.tagRemoved", { name: tag.name, count: ids.length }),
+            )
+          }
+          onSetSeats={(seats) =>
+            run(
+              () => setTablesCapacity(ids, seats),
+              t("settingsLists.seatsSet", { count: ids.length }),
+            )
+          }
+        />
+      </SelectionBar>
+
+      {shown.length === 0 ? (
+        <p className="rounded-xl border px-4 py-8 text-center text-sm text-muted-foreground">
+          {tables.length === 0 ? t("settingsLists.noTables") : t("settingsLists.noResults")}
+        </p>
+      ) : (
+        <div className="rounded-xl border">
+          <div className="flex items-center gap-2 border-b pl-1 pr-3 text-xs font-medium text-muted-foreground">
+            <CheckBox
+              label={t("settingsLists.selectAll")}
+              checked={allShown}
+              mixed={shownIds.some((id) => selected.has(id))}
+              onChange={() => setPicked(toggleAllShown(selected, shownIds))}
+            />
+            <span className="w-20 shrink-0 sm:w-32">{t("settingsLists.colTable")}</span>
+            <span className="w-12 shrink-0">{t("settingsLists.colSeats")}</span>
+            <span className="min-w-0 flex-1">{t("settingsLists.colTags")}</span>
+          </div>
+          <ul className="divide-y">
+            {shown.map((tbl) => (
+              <li key={tbl.id} className="flex items-center gap-2 pl-1">
+                <CheckBox
+                  label={t("settingsLists.selectRow", { name: tbl.name })}
+                  checked={selected.has(tbl.id)}
+                  onChange={() => setPicked(toggleOne(selected, tbl.id))}
+                />
+                <button
+                  type="button"
+                  onClick={() => setEditing(tbl.id)}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-2 py-1 pr-3 text-left text-sm hover:bg-accent"
+                >
+                  <span className="w-20 shrink-0 break-words font-semibold sm:w-32">{tbl.name}</span>
+                  <span className="w-12 shrink-0 tabular-nums">{tbl.capacity}</span>
+                  <span className="min-w-0 flex-1 break-words text-muted-foreground">
+                    {tbl.table_tags.map((g) => g.name).join(", ") || "—"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {(editing === "new" || current) && (
+        <TablePanel
+          key={editing}
+          table={current}
+          tags={tags}
+          busy={busy || checking}
+          onClose={() => setEditing(null)}
+          onSave={(draft) => void save(draft)}
+          onDelete={current ? () => void askDelete(current) : undefined}
+        />
+      )}
       <ConfirmDeleteDialog
         open={deleting !== null}
         title={t("settingsUi.deleteTableTitle", { name: deleting?.name ?? "" })}
         confirmLabel={t("tablesMgr.deleteTableAria", { name: deleting?.name ?? "" })}
         busy={busy}
         onClose={() => setDeleting(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!deleting) return;
           const { id, name } = deleting;
-          return run(() => deleteTable(id), t("tablesMgr.tableDeleted", { name }));
+          if (await run(() => deleteTable(id), t("tablesMgr.tableDeleted", { name })))
+            setEditing(null);
         }}
       >
         <p className="text-sm">{t("settingsUi.deleteTableEffect")}</p>
       </ConfirmDeleteDialog>
-    </Card>
+    </section>
   );
 }
 
@@ -273,92 +373,77 @@ interface TagsManagerProps {
 
 export function TagsManager({ tags, tables, onChanged }: TagsManagerProps) {
   const t = useT();
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useRun(onChanged);
   const [newTag, setNewTag] = useState("");
   const [deleting, setDeleting] = useState<TableTag | null>(null);
-  const deletingUses = deleting ? usageCount(deleting.id) : 0;
-
-  const run = (action: () => Promise<void>, success: string) =>
-    runAction(setBusy, action, success, onChanged, t("common.somethingWrong"));
-
-  function usageCount(id: string) {
-    return tables.filter((tbl) => tbl.table_tags.some((g) => g.id === id)).length;
-  }
+  const usage = tagUsage(tables);
+  const deletingUses = deleting ? (usage.get(deleting.id) ?? 0) : 0;
+  const tablesLabel = (n: number) =>
+    n === 1 ? t("settingsLists.tagTablesOne") : t("settingsLists.tagTables", { count: n });
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     const name = newTag.trim();
     if (!name) return;
-    await run(
-      () => createTableTag(name),
-      t("tablesMgr.tagCreated", { name }),
-    );
-    setNewTag("");
+    if (await run(() => createTableTag(name), t("tablesMgr.tagCreated", { name })))
+      setNewTag("");
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Tags className="h-5 w-5" /> {t("tablesMgr.featureTags")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">
-          {t("tablesMgr.tagsHelp")}
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-lg font-semibold">{t("settingsLists.tabTags")}</h2>
+        <p className="text-sm text-muted-foreground">{t("settingsLists.tagsHelp")}</p>
+      </div>
+      <form onSubmit={handleCreate} className="flex gap-2">
+        <Input
+          value={newTag}
+          onChange={(e) => setNewTag(e.target.value)}
+          placeholder={t("tablesMgr.newTagPlaceholder")}
+          className="h-11"
+          aria-label={t("tablesMgr.newTagAria")}
+        />
+        <Button type="submit" className="h-11 shrink-0" disabled={busy || !newTag.trim()}>
+          <Plus className="mr-1 h-4 w-4" /> {t("tablesMgr.addTag")}
+        </Button>
+      </form>
+      {tags.length === 0 ? (
+        <p className="rounded-xl border px-4 py-8 text-center text-sm text-muted-foreground">
+          {t("tablesMgr.noTags")}
         </p>
-        <div className="flex flex-wrap gap-2">
-          {tags.length === 0 && (
-            <p className="text-sm text-muted-foreground">{t("tablesMgr.noTags")}</p>
-          )}
+      ) : (
+        <ul className="divide-y rounded-xl border">
           {tags.map((tag) => (
-            <span
-              key={tag.id}
-              className="flex h-11 items-center gap-1.5 rounded-full border pl-4 text-sm"
-            >
-              {tag.name}
-              <span className="text-xs text-muted-foreground">
-                {usageCount(tag.id)}
+            <li key={tag.id} className="flex items-center gap-3 py-1 pl-4 pr-1">
+              <span className="min-w-0 flex-1 break-words text-sm font-medium">{tag.name}</span>
+              <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+                {tablesLabel(usage.get(tag.id) ?? 0)}
               </span>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
+                className="h-11 w-11 shrink-0 text-muted-foreground"
                 aria-label={t("tablesMgr.deleteTagAria", { name: tag.name })}
                 disabled={busy}
-                className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground disabled:opacity-50"
                 onClick={() => setDeleting(tag)}
               >
-                <X className="h-4 w-4" />
-              </button>
-            </span>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </li>
           ))}
-        </div>
-        <form onSubmit={handleCreate} className="flex gap-2">
-          <Input
-            value={newTag}
-            onChange={(e) => setNewTag(e.target.value)}
-            placeholder={t("tablesMgr.newTagPlaceholder")}
-            className="h-12"
-            aria-label={t("tablesMgr.newTagAria")}
-          />
-          <Button
-            type="submit"
-            className="h-12"
-            disabled={busy || !newTag.trim()}
-          >
-            <Plus className="mr-1 h-4 w-4" /> {t("tablesMgr.addTag")}
-          </Button>
-        </form>
-      </CardContent>
+        </ul>
+      )}
       <ConfirmDeleteDialog
         open={deleting !== null}
         title={t("settingsUi.deleteTagTitle", { name: deleting?.name ?? "" })}
         confirmLabel={t("tablesMgr.deleteTagAria", { name: deleting?.name ?? "" })}
         busy={busy}
         onClose={() => setDeleting(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!deleting) return;
           const { id, name } = deleting;
-          return run(() => deleteTableTag(id), t("tablesMgr.tagDeleted", { name }));
+          await run(() => deleteTableTag(id), t("tablesMgr.tagDeleted", { name }));
         }}
       >
         <p className="text-sm">
@@ -370,6 +455,6 @@ export function TagsManager({ tags, tables, onChanged }: TagsManagerProps) {
           {t("settingsUi.deleteTagRequests")}
         </p>
       </ConfirmDeleteDialog>
-    </Card>
+    </section>
   );
 }

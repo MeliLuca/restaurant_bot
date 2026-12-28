@@ -1,53 +1,59 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { SettingsPage } from "@/components/settings/shared/settings-page";
 import {
   TablesManager,
   TagsManager,
 } from "@/components/settings/tables-manager";
-import {
-  fetchTablesWithTags,
-  fetchTableTags,
-  type TableWithTags,
-} from "@/lib/settings-api";
-import type { TableTag } from "@/lib/database.types";
+import { TabLinks } from "@/components/settings/tables/tab-links";
+import { useSettingsData } from "@/components/settings/tables/use-settings-data";
+import { fetchTablesWithTags, fetchTableTags } from "@/lib/settings-api";
 import { useT } from "@/lib/i18n/use-translation";
 import { usePermission } from "@/stores/auth-store";
 
+const load = () => Promise.all([fetchTablesWithTags(), fetchTableTags()]);
+
 export default function TablesSettingsPage() {
+  return (
+    <Suspense>
+      <TablesSettings />
+    </Suspense>
+  );
+}
+
+function TablesSettings() {
   const t = useT();
   const canManage = usePermission("manage_floor");
-  const [tables, setTables] = useState<TableWithTags[]>([]);
-  const [tags, setTags] = useState<TableTag[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const refresh = useCallback(async () => {
-    if (!canManage) return;
-    try {
-      const [t, g] = await Promise.all([
-        fetchTablesWithTags(),
-        fetchTableTags(),
-      ]);
-      setTables(t);
-      setTags(g);
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("settings.failedLoadTables"));
-    } finally {
-      setLoading(false);
-    }
-  }, [canManage, t]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+  const tab = useSearchParams().get("tab") === "tags" ? "tags" : "tables";
+  const { data, error, loading, refresh, retry } = useSettingsData(
+    load,
+    canManage,
+    t("settings.failedLoadTables"),
+  );
 
   return (
-    <SettingsPage loading={loading} error={error} onRetry={() => void refresh()}>
-      <TablesManager tables={tables} tags={tags} onChanged={refresh} />
-      <TagsManager tags={tags} tables={tables} onChanged={refresh} />
+    <SettingsPage
+      loading={loading}
+      error={error}
+      onRetry={retry}
+      tabs={
+        <TabLinks
+          active={tab}
+          tabs={[
+            { id: "tables", label: t("settingsLists.tabTables") },
+            { id: "tags", label: t("settingsLists.tabTags") },
+          ]}
+        />
+      }
+    >
+      {data &&
+        (tab === "tags" ? (
+          <TagsManager tables={data[0]} tags={data[1]} onChanged={refresh} />
+        ) : (
+          <TablesManager tables={data[0]} tags={data[1]} onChanged={refresh} />
+        ))}
     </SettingsPage>
   );
 }
