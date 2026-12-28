@@ -3,7 +3,10 @@ import { persist } from "zustand/middleware";
 
 /**
  * "auto" lets the device decide; the other two are explicit choices made from
- * the "Versione desktop" / "Versione telefono" controls. Persisted per device
+ * Impostazioni → Interfaccia or by the Android app, whose admin menu (behind
+ * the PIN) opens the start page with `?ui=` (lib/ui-mode-param). The phone UI
+ * itself has no switch, on purpose: waiters must not leave it by accident.
+ * Persisted per device
  * (same pattern as rms-auth / rms-lang) because that is the right scope: a
  * shared terminal should not inherit a waiter's phone preference.
  */

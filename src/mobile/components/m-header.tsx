@@ -1,10 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ChevronLeft, Monitor } from "lucide-react";
-import { useT } from "@/lib/i18n/use-translation";
-import { useUiModeStore } from "@/stores/ui-mode-store";
+import { ChevronLeft } from "lucide-react";
 
 /**
  * Compact phone header: a back affordance, a title, and an optional action.
@@ -53,28 +50,5 @@ export function MHeader({
       </h1>
       {action}
     </header>
-  );
-}
-
-/** Escape hatch out of the phone UI. Sets an explicit preference, so the
- *  device redirect stops sending this device to /m. */
-export function DesktopSwitch() {
-  const t = useT();
-  const router = useRouter();
-  const setMode = useUiModeStore((s) => s.setMode);
-
-  return (
-    <button
-      type="button"
-      title={t("m.desktopVersion")}
-      aria-label={t("m.desktopVersion")}
-      onClick={() => {
-        setMode("desktop");
-        router.replace("/floor-plan");
-      }}
-      className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"
-    >
-      <Monitor className="h-5 w-5" />
-    </button>
   );
 }

@@ -4,7 +4,21 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { isPhone } from "@/lib/device";
 import { MOBILE_ROOT, isMobileRoute } from "@/lib/mobile-route";
+import { searchWithoutUiMode, uiModeFromSearch } from "@/lib/ui-mode-param";
 import { useUiModeStore } from "@/stores/ui-mode-store";
+
+/** Saves the interface asked for in the address, if any, then cleans it. */
+function applyModeFromAddress() {
+  const { pathname, search, hash } = window.location;
+  const asked = uiModeFromSearch(search);
+  if (!asked) return;
+  useUiModeStore.getState().setMode(asked);
+  window.history.replaceState(
+    window.history.state,
+    "",
+    pathname + searchWithoutUiMode(search) + hash,
+  );
+}
 
 /**
  * Mounted OUTSIDE <AuthGate>, which renders <LockScreen/> rather than its
@@ -21,11 +35,17 @@ export function DeviceRedirect() {
   // explicitly chose the desktop UI, on every single load.
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
-    if (useUiModeStore.persist.hasHydrated()) {
+    // after rehydration (it would overwrite the asked mode), before the first
+    // redirect (which must already see it)
+    const ready = () => {
+      applyModeFromAddress();
       setHydrated(true);
+    };
+    if (useUiModeStore.persist.hasHydrated()) {
+      ready();
       return;
     }
-    return useUiModeStore.persist.onFinishHydration(() => setHydrated(true));
+    return useUiModeStore.persist.onFinishHydration(ready);
   }, []);
 
   useEffect(() => {

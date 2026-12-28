@@ -8,7 +8,7 @@ import type { Order, RestaurantTable } from "@/lib/database.types";
 import { formatMoney } from "@/lib/constants";
 import { useT } from "@/lib/i18n/use-translation";
 import { mRoutes } from "@/mobile/lib/routes";
-import { MHeader, DesktopSwitch } from "./m-header";
+import { MHeader } from "./m-header";
 
 /**
  * Every open bill on the floor, so a waiter can answer "how much is table 7 at?"
@@ -62,7 +62,7 @@ export function BillList() {
 
   return (
     <>
-      <MHeader title={t("m.tabBills")} action={<DesktopSwitch />} />
+      <MHeader title={t("m.tabBills")} />
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error && (
