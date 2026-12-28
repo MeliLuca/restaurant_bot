@@ -23,8 +23,9 @@ import { leaveTarget } from "@/lib/settings/leave";
  *
  * Render `dialog` once in the page.
  *
- * Known limit: the browser's Back button is not caught. Next 14's router gives
- * no way to stop it, and faking history entries breaks Back everywhere else.
+ * Known limits: the browser's Back button is not caught (Next 14's router gives
+ * no way to stop it, and faking history entries breaks Back everywhere else),
+ * nor is "Cambia utente" in the sidebar, a button that signs out.
  */
 export function useUnsavedGuard(dirty: boolean): {
   confirmLeave: (go: () => void) => void;

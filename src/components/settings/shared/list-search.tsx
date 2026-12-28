@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +27,26 @@ export function ListSearch({
 }) {
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
+  const change = useRef(onChange);
+  useEffect(() => {
+    change.current = onChange;
+  });
+
+  // The first Esc empties the box, only the next one may close the panel around
+  // it. On window and in the capture phase because Radix listens the same way
+  // on document: a plain onKeyDown would run after the panel has closed.
+  const filled = value !== "";
+  useEffect(() => {
+    if (!filled) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.activeElement !== input.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      change.current("");
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [filled]);
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -39,19 +59,12 @@ export function ListSearch({
           ref={input}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== "Escape" || value === "") return;
-            // the first Esc empties the box; only the next one may close a panel
-            e.preventDefault();
-            e.stopPropagation();
-            onChange("");
-          }}
           placeholder={placeholder}
           aria-label={placeholder}
           autoComplete="off"
           className="h-11 pl-9 pr-11"
         />
-        {value !== "" && (
+        {filled && (
           <Button
             type="button"
             variant="ghost"
