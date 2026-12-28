@@ -20,10 +20,13 @@ export const settingsUiIt = {
   deleteTableTitle: "Eliminare il tavolo {name}?",
   deleteTableEffect:
     "Si perdono anche la posizione sulla mappa, l'assegnazione alle prenotazioni e l'eventuale ordine in attesa.",
+  tableHasOrders: "Il tavolo {name} ha ordini in archivio: non si può eliminare",
   deleteTagTitle: "Eliminare l'etichetta {name}?",
   deleteTagUnused: "Nessun tavolo la usa.",
   deleteTagEffectOne: "Sparisce da 1 tavolo.",
   deleteTagEffect: "Sparisce da {count} tavoli.",
+  deleteTagRequests:
+    "Si toglie anche dalle prenotazioni e dalla lista d'attesa che la richiedono.",
   deleteCategoryTitle: "Eliminare la categoria {name}?",
   deleteCategoryEffect:
     "Si perdono anche il suo limite per l'asporto e i collegamenti con le note rapide.",
@@ -52,10 +55,12 @@ export const settingsUiEn: typeof settingsUiIt = {
   deleteTableTitle: "Delete table {name}?",
   deleteTableEffect:
     "Its place on the map, its bookings' assignment and any order waiting to be sent are lost too.",
+  tableHasOrders: "Table {name} has orders on record: it cannot be deleted",
   deleteTagTitle: "Delete the tag {name}?",
   deleteTagUnused: "No table uses it.",
   deleteTagEffectOne: "It disappears from 1 table.",
   deleteTagEffect: "It disappears from {count} tables.",
+  deleteTagRequests: "It is also removed from the bookings and waitlist entries asking for it.",
   deleteCategoryTitle: "Delete the category {name}?",
   deleteCategoryEffect: "Its take-away limit and its quick-note links are lost too.",
   categoryHasItemsOne: "Move or delete the item in “{name}” first",

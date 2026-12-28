@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Armchair, Clock, Phone, Sparkles, Tag, UtensilsCrossed } from "lucide-react";
@@ -21,8 +21,10 @@ import {
   updateSmartFloorSettings,
   type SmartFloorNumberKey,
 } from "@/lib/smart-floor/settings";
+import { rebaseDraft } from "@/lib/settings/draft";
 import { formatDuration } from "@/lib/takeaway/slots";
 import { cn } from "@/lib/utils";
+import { usePermission } from "@/stores/auth-store";
 
 /** The part of the settings edited as one draft ("Salva" / "Annulla") */
 type Draft = Pick<
@@ -77,17 +79,23 @@ export function SmartFloorModule({
 }: SmartFloorModuleProps) {
   const t = useT();
   const [busy, setBusy] = useState(false);
+  const canOpenMaps = usePermission("manage_floor");
   const saved = toDraft(settings);
   const [text, setText] = useState<DraftText>(() => toText(saved));
   const [phoneRequired, setPhoneRequired] = useState(settings.phone_required);
   const [finishing, setFinishing] = useState(settings.finishing_category_ids);
 
-  // another device (or this one) saved: start over from what is stored
+  // The settings were read again (another device, the switch above, coming back
+  // to this window): take the values that changed, keep what is being edited.
+  const stored = useRef(saved);
   useEffect(() => {
-    const d = toDraft(settings);
-    setText(toText(d));
-    setPhoneRequired(d.phone_required);
-    setFinishing(d.finishing_category_ids);
+    const before = stored.current;
+    const after = toDraft(settings);
+    stored.current = after;
+    setText((prev) => rebaseDraft(prev, toText(before), toText(after)));
+    if (before.phone_required !== after.phone_required) setPhoneRequired(after.phone_required);
+    if (!sameIds(before.finishing_category_ids, after.finishing_category_ids))
+      setFinishing(after.finishing_category_ids);
   }, [settings]);
 
   const parsed = Object.fromEntries(
@@ -225,12 +233,14 @@ export function SmartFloorModule({
               joined: 6 + 10 + bonus,
             })}
           </div>
-          <p className="text-sm text-muted-foreground">
-            {t("smartFloor.pairsHint")}{" "}
-            <Link href="/settings/floor-maps" className="font-medium text-foreground underline underline-offset-2">
-              {t("smartFloor.pairsLink")}
-            </Link>
-          </p>
+          {canOpenMaps && (
+            <p className="text-sm text-muted-foreground">
+              {t("smartFloor.pairsHint")}{" "}
+              <Link href="/settings/floor-maps" className="font-medium text-foreground underline underline-offset-2">
+                {t("smartFloor.pairsLink")}
+              </Link>
+            </p>
+          )}
         </CardContent>
       </Card>
 

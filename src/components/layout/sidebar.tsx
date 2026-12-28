@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import type { Permission } from "@/lib/auth/permissions";
 import type { TranslationKey } from "@/lib/i18n/dictionaries";
 import { useT } from "@/lib/i18n/use-translation";
+import { leaveSafely } from "@/lib/settings/leave";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAiModule } from "@/stores/ai-store";
 import { BrandName } from "./brand";
@@ -101,7 +102,7 @@ export function Sidebar() {
       {user && (
         <button
           type="button"
-          onClick={signOut}
+          onClick={() => leaveSafely(signOut)}
           className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium text-muted-foreground transition-colors hover:text-accent-foreground"
         >
           <LogOut className="h-5 w-5" />
@@ -155,7 +156,7 @@ export function Sidebar() {
           </div>
           <button
             type="button"
-            onClick={signOut}
+            onClick={() => leaveSafely(signOut)}
             className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground lg:flex-row lg:justify-start lg:gap-3 lg:px-4 lg:text-sm"
           >
             <LogOut className="h-5 w-5" />

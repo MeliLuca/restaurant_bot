@@ -89,6 +89,17 @@ export async function updateTable(
   if (error) throw new Error(error.message);
 }
 
+/** Tables with orders, closed ones included, cannot be deleted */
+export async function tableHasOrders(tableId: string): Promise<boolean> {
+  const { data, error } = await getSupabase()
+    .from("orders")
+    .select("id")
+    .eq("table_id", tableId)
+    .limit(1);
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+}
+
 export async function deleteTable(tableId: string): Promise<void> {
   const { error } = await getSupabase()
     .from("tables")

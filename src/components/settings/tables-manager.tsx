@@ -14,6 +14,7 @@ import {
   deleteTable,
   deleteTableTag,
   setTableTags,
+  tableHasOrders,
   updateTable,
   type TableWithTags,
 } from "@/lib/settings-api";
@@ -55,6 +56,20 @@ export function TablesManager({ tables, tags, onChanged }: TablesManagerProps) {
 
   const run = (action: () => Promise<void>, success: string) =>
     runAction(setBusy, action, success, onChanged, t("common.somethingWrong"));
+
+  async function askDelete(table: TableWithTags) {
+    // the database refuses it anyway: say so before asking
+    setBusy(true);
+    try {
+      if (await tableHasOrders(table.id))
+        toast.error(t("settingsUi.tableHasOrders", { name: table.name }));
+      else setDeleting(table);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -106,7 +121,7 @@ export function TablesManager({ tables, tags, onChanged }: TablesManagerProps) {
                   t("tablesMgr.tagsUpdated", { name: tbl.name }),
                 );
               }}
-              onDelete={async () => setDeleting(tbl)}
+              onDelete={() => askDelete(tbl)}
             />
           </div>
         ))}
@@ -351,7 +366,8 @@ export function TagsManager({ tags, tables, onChanged }: TagsManagerProps) {
             ? t("settingsUi.deleteTagUnused")
             : deletingUses === 1
               ? t("settingsUi.deleteTagEffectOne")
-              : t("settingsUi.deleteTagEffect", { count: deletingUses })}
+              : t("settingsUi.deleteTagEffect", { count: deletingUses })}{" "}
+          {t("settingsUi.deleteTagRequests")}
         </p>
       </ConfirmDeleteDialog>
     </Card>

@@ -12,20 +12,21 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useT } from "@/lib/i18n/use-translation";
-import { leaveTarget } from "@/lib/settings/leave";
+import { guardLeaving, leaveTarget } from "@/lib/settings/leave";
 
 /**
  * Asks before unsaved changes are lost, while `dirty`:
  * - closing or reloading the window: the browser's own question;
  * - any in-app link (chips, sidebar): caught before Next sees the click;
+ * - buttons outside the page that leave it ("Cambia utente", the chat toast):
+ *   they call `leaveSafely`;
  * - anything else that drops the draft, such as a tab inside the page: wrap it
  *   in `confirmLeave`, which runs it at once when there is nothing to lose.
  *
  * Render `dialog` once in the page.
  *
- * Known limits: the browser's Back button is not caught (Next 14's router gives
- * no way to stop it, and faking history entries breaks Back everywhere else),
- * nor is "Cambia utente" in the sidebar, a button that signs out.
+ * Known limit: the browser's Back button is not caught. Next 14's router gives
+ * no way to stop it, and faking history entries breaks Back everywhere else.
  */
 export function useUnsavedGuard(dirty: boolean): {
   confirmLeave: (go: () => void) => void;
@@ -71,7 +72,7 @@ export function useUnsavedGuard(dirty: boolean): {
           target: link.getAttribute("target"),
           download: link.hasAttribute("download"),
         },
-        window.location.pathname + window.location.search,
+        window.location.href,
       );
       if (!href) return;
       e.preventDefault();
@@ -82,7 +83,9 @@ export function useUnsavedGuard(dirty: boolean): {
 
     window.addEventListener("beforeunload", onBeforeUnload);
     document.addEventListener("click", onClick, true);
+    const release = guardLeaving(ask);
     return () => {
+      release();
       window.removeEventListener("beforeunload", onBeforeUnload);
       document.removeEventListener("click", onClick, true);
     };
