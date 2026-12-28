@@ -184,7 +184,7 @@ export function SelectionBar(p: { count: number; onClear: () => void;
 ```
 `filterByText`: ogni parola cercata deve comparire nel testo, entrambi passati da `normalize` (`@/lib/menu-search`). `toggleAllShown`: se tutti i visibili sono già selezionati li toglie, altrimenti li aggiunge; gli altri non cambiano.
 
-- [ ] **Step 1: Test che fallisce**
+- [x] **Step 1: Test che fallisce**
 
 ```ts
 const rows = ["Caffè", "Prosciutto cotto", "Prosciutto crudo"];
@@ -210,9 +210,9 @@ it("toggleOne non modifica l'originale", () => {
 });
 ```
 
-- [ ] **Step 2:** `npx vitest run src/lib/settings/list.test.ts` → FAIL. **Step 3:** implementare le funzioni. **Step 4:** → PASS.
-- [ ] **Step 5: Componenti.** `ListSearch`: lente, X per svuotare, "{shown} di {total}" in `aria-live="polite"`; Esc svuota. `SelectionBar`: "{count} selezionati", azioni, "Annulla selezione"; resta visibile in alto durante lo scorrimento.
-- [ ] **Step 6:** Lint e tipi puliti. Commit `feat(impostazioni): ricerca e selezione condivise`.
+- [x] **Step 2:** `npx vitest run src/lib/settings/list.test.ts` → FAIL. **Step 3:** implementare le funzioni. **Step 4:** → PASS.
+- [x] **Step 5: Componenti.** `ListSearch`: lente, X per svuotare, "{shown} di {total}" in `aria-live="polite"`; Esc svuota. `SelectionBar`: "{count} selezionati", azioni, "Annulla selezione"; resta visibile in alto durante lo scorrimento.
+- [x] **Step 6:** Lint e tipi puliti. Commit `feat(impostazioni): ricerca e selezione condivise`.
 
 ### Task 5: Salvataggio, uscita ed eliminazione
 
