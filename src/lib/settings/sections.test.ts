@@ -15,9 +15,9 @@ describe("visibleGroups", () => {
       ["tables", "maps", "modules"],
     ]);
   });
-  it("solo testi di stampa: Stampa porta ai Testi", () => {
+  it("solo testi di stampa: Stampa porta a Comande e conti", () => {
     const print = visibleGroups(["edit_print_texts"])[0].sections.find((s) => s.id === "print");
-    expect(print?.href).toBe("/settings/print-texts");
+    expect(print?.href).toBe("/settings/print-templates");
   });
   it("con le stampanti, Stampa porta alle Stampanti", () => {
     const print = visibleGroups(["edit_print_texts", "manage_printers"])[0].sections.find(
@@ -50,7 +50,11 @@ describe("activeSection", () => {
 describe("pageAccess", () => {
   it("ogni pagina ha il suo permesso, anche nella stessa sezione", () => {
     expect(pageAccess("/settings/printers")?.anyOf).toEqual(["manage_printers"]);
-    expect(pageAccess("/settings/print-texts")?.anyOf).toEqual([
+    expect(pageAccess("/settings/print-templates")?.anyOf).toEqual([
+      "edit_print_texts",
+      "manage_printers",
+    ]);
+    expect(pageAccess("/settings/print-templates/abc")?.anyOf).toEqual([
       "edit_print_texts",
       "manage_printers",
     ]);
@@ -58,7 +62,7 @@ describe("pageAccess", () => {
   });
   it("canOpen: nessun permesso richiesto vale per tutti, altrimenti ne basta uno", () => {
     expect(canOpen({ href: "/settings", anyOf: [] }, [])).toBe(true);
-    const texts = pageAccess("/settings/print-texts")!;
+    const texts = pageAccess("/settings/print-templates")!;
     expect(canOpen(texts, ["manage_printers"])).toBe(true);
     expect(canOpen(texts, ["manage_menu"])).toBe(false);
   });

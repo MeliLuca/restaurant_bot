@@ -51,9 +51,8 @@ export const SETTINGS_GROUPS: {
         labelKey: "settings.navPrint",
         pages: [
           { href: "/settings/printers", anyOf: ["manage_printers"] },
-          { href: "/settings/print-templates", anyOf: ["manage_printers"] },
           {
-            href: "/settings/print-texts",
+            href: "/settings/print-templates",
             anyOf: ["edit_print_texts", "manage_printers"],
           },
         ],

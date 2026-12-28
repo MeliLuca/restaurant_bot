@@ -1,94 +1,108 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { TriangleAlert } from "lucide-react";
+import { useParams, usePathname } from "next/navigation";
+import { Lock, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { PrintTemplateEditor } from "@/components/settings/print-template-editor";
-import {
-  fetchPrinters,
-  fetchPrintTemplate,
-  fetchRestaurantSettings,
-} from "@/lib/settings-api";
-import type {
-  Printer,
-  PrintTemplateRow,
-  RestaurantSettings,
-} from "@/lib/database.types";
+import { usePrintData } from "@/components/settings/print/use-print-data";
 import { useT } from "@/lib/i18n/use-translation";
-import { usePermission } from "@/stores/auth-store";
+import { canOpen, pageAccess } from "@/lib/settings/sections";
+import { useAuthStore } from "@/stores/auth-store";
 
+const NO_PERMISSIONS: string[] = [];
+
+// Full screen, outside `SettingsPage`: the permission is checked here, from the
+// same list
 export default function PrintTemplateEditorPage() {
   const t = useT();
   const { id } = useParams<{ id: string }>();
-  const canManage = usePermission("manage_printers");
-  const [row, setRow] = useState<PrintTemplateRow | null>(null);
-  const [printers, setPrinters] = useState<Printer[]>([]);
-  const [settings, setSettings] = useState<RestaurantSettings | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const access = pageAccess(usePathname());
+  const permissions = useAuthStore((s) => s.user?.permissions ?? NO_PERMISSIONS);
+  const allowed = access !== null && canOpen(access, permissions);
+  const { data, error, refresh } = usePrintData(allowed);
+  // a new editor for each version loaded: its draft is seeded from the row
+  const [version, setVersion] = useState(0);
+  const row = data?.templates.find((tpl) => tpl.id === id);
 
-  const load = useCallback(async () => {
-    if (!canManage) {
-      setLoading(false);
-      return;
-    }
-    try {
-      const [tpl, p, s] = await Promise.all([
-        fetchPrintTemplate(id),
-        fetchPrinters(),
-        fetchRestaurantSettings(),
-      ]);
-      if (!tpl) throw new Error(t("printTemplates.notFound"));
-      setRow(tpl);
-      setPrinters(p);
-      setSettings(s);
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("printTemplates.failedLoad"));
-    } finally {
-      setLoading(false);
-    }
-  }, [canManage, id, t]);
+  async function reload() {
+    if (await refresh()) setVersion((v) => v + 1);
+  }
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  if (!canManage) {
+  if (!allowed) {
     return (
-      <div className="p-6">
-        <Card>
-          <CardContent className="py-6 text-sm text-muted-foreground">
-            {t("printTemplates.requiresPerm")}
-          </CardContent>
-        </Card>
-      </div>
+      <Message
+        icon={<Lock className="h-8 w-8 text-muted-foreground" aria-hidden />}
+        title={t("settingsUi.noPermissionTitle")}
+        body={t("settingsUi.noPermissionBody", {
+          permission: (access?.anyOf ?? []).map((p) => t(`perm.${p}.label`)).join(", "),
+        })}
+      />
     );
   }
   if (error) {
     return (
-      <div className="flex flex-col items-center gap-3 p-6 py-12 text-center">
-        <TriangleAlert className="h-8 w-8 text-amber-500" />
-        <p className="text-sm text-muted-foreground">{error}</p>
-        <Button asChild variant="outline">
-          <Link href="/settings/print-templates">{t("printTemplates.back")}</Link>
+      <Message
+        icon={<TriangleAlert className="h-8 w-8 text-amber-500" aria-hidden />}
+        title={error}
+      >
+        <Button className="h-11" onClick={() => void refresh()}>
+          {t("common.retry")}
         </Button>
-      </div>
+      </Message>
     );
   }
-  if (loading || !row || !settings) {
-    return <div className="m-6 h-96 animate-pulse rounded-xl bg-muted" />;
+  if (!data) {
+    return (
+      <div
+        role="status"
+        aria-label={t("settingsUi.loading")}
+        className="m-4 h-96 animate-pulse rounded-xl bg-muted sm:m-6"
+      />
+    );
+  }
+  if (!row) {
+    return (
+      <Message
+        icon={<TriangleAlert className="h-8 w-8 text-amber-500" aria-hidden />}
+        title={t("printTemplates.notFound")}
+      >
+        <Button asChild variant="outline" className="h-11">
+          <Link href="/settings/print-templates">{t("settingsPrint.backToTemplates")}</Link>
+        </Button>
+      </Message>
+    );
   }
   return (
     <PrintTemplateEditor
-      // a fresh editor per template: its draft state is seeded from the row
-      key={row.id}
+      key={`${row.id}-${version}`}
       row={row}
-      printers={printers}
-      company={settings}
+      printers={data.printers}
+      company={data.settings}
+      canManage={permissions.includes("manage_printers")}
+      onReload={reload}
     />
+  );
+}
+
+function Message({
+  icon,
+  title,
+  body,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  body?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
+      {icon}
+      <p className="font-medium">{title}</p>
+      {body && <p className="text-sm text-muted-foreground">{body}</p>}
+      {children}
+    </div>
   );
 }

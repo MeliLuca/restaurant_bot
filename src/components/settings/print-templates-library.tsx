@@ -1,8 +1,9 @@
 "use client";
 
-// Template library: the two built-in standard layouts (read-only, can be
+// "Comande e conti": the two built-in standard layouts (read-only, can be
 // duplicated) plus every saved template, each with a thumbnail of the paper
-// and the printers using it.
+// and the printers using it. Who may only edit the texts sees the saved ones,
+// with nothing to create, duplicate or delete.
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -22,6 +23,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ReceiptPreview } from "@/components/printing/receipt-preview";
+import { ReceiptDetails } from "@/components/settings/print/receipt-details";
+import { previewDoc } from "@/components/settings/print/template-preview";
+import { templateProblem } from "@/components/settings/print/use-template-draft";
+import { ConfirmDeleteDialog } from "@/components/settings/shared/confirm-delete-dialog";
 import type {
   Printer,
   PrintTemplateKind,
@@ -29,10 +34,9 @@ import type {
   RestaurantSettings,
 } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
-import { layoutTicket } from "@/lib/printing/layout";
-import { sampleTicket } from "@/lib/printing/sample";
 import type { PrintTemplate } from "@/lib/printing/template";
 import { standardTemplate, templateFromRow } from "@/lib/printing/template";
+import { printersUsing, textBlocksOf } from "@/lib/settings/print-templates";
 import { createPrintTemplate, deletePrintTemplate } from "@/lib/settings-api";
 import { cn } from "@/lib/utils";
 
@@ -45,16 +49,7 @@ function Thumbnail({
   template: PrintTemplate;
   company: RestaurantSettings;
 }) {
-  const doc = useMemo(
-    () =>
-      layoutTicket(
-        template,
-        sampleTicket({ kind: template.kind === "CONTO" ? "CASSA" : "CUCINA", company }),
-        company,
-        template.paperSize,
-      ),
-    [template, company],
-  );
+  const doc = useMemo(() => previewDoc(template, company), [template, company]);
   return (
     <div className="relative h-52 overflow-hidden rounded-lg bg-muted/60 pt-3">
       <ReceiptPreview doc={doc} paper={template.paperSize} fontSize={6} />
@@ -75,35 +70,37 @@ export function PrintTemplatesLibrary({
   templates,
   printers,
   company,
+  canManage,
   onChanged,
 }: {
   templates: PrintTemplateRow[];
   printers: Printer[];
   company: RestaurantSettings;
-  onChanged: () => Promise<void>;
+  /** `manage_printers`; without it only the texts of the saved ones */
+  canManage: boolean;
+  onChanged: () => Promise<unknown>;
 }) {
   const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<PrintTemplate | null>(null);
   const names = templates.map((tpl) => tpl.name);
-
-  function usersOf(kind: PrintTemplateKind, id: string | null): Printer[] {
-    return printers.filter(
-      (p) =>
-        (kind === "COMANDA" ? p.comanda_template_id : p.conto_template_id) === id &&
-        (kind === "COMANDA" || p.printer_type === "CASSA"),
-    );
-  }
 
   // The built-in layout as the printers still on it actually print it (their
   // legacy header/footer/price options), so a duplicate starts from reality.
   const standards = useMemo(
-    () => KINDS.map((k) => standardTemplate(k, usersOf(k, null)[0])),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    () => KINDS.map((k) => standardTemplate(k, printersUsing(printers, k, null)[0])),
     [printers],
   );
   const saved = useMemo(() => templates.map(templateFromRow), [templates]);
+
+  function report(e: unknown) {
+    const reason = templateProblem(e);
+    if (reason === "name_taken") toast.error(t("printTemplates.nameTaken"));
+    else if (reason === "in_use") toast.error(t("settingsPrint.templateInUse"));
+    else toast.error(t("common.somethingWrong"));
+  }
 
   async function create(template: PrintTemplate, name: string) {
     setBusy(true);
@@ -119,7 +116,7 @@ export function PrintTemplatesLibrary({
       toast.success(t("printTemplates.created"));
       router.push(`/settings/print-templates/${id}`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      report(e);
       setBusy(false);
     }
   }
@@ -130,27 +127,27 @@ export function PrintTemplatesLibrary({
 
   async function remove(template: PrintTemplate) {
     if (!template.id) return;
-    if (!window.confirm(t("printTemplates.confirmDelete", { name: template.name }))) return;
     setBusy(true);
     try {
       await deletePrintTemplate(template.id);
-      await onChanged();
       toast.success(t("printTemplates.deleted"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
-    } finally {
-      setBusy(false);
+      report(e);
     }
+    // even when refused: the list was out of date
+    await onChanged();
+    setBusy(false);
   }
 
   const card = (template: PrintTemplate) => {
     const builtIn = template.id === null;
-    const users = usersOf(template.kind, template.id);
+    const users = printersUsing(printers, template.kind, template.id);
+    const editable = canManage || textBlocksOf(template.blocks).length > 0;
     const userNames = users.map((p) => p.name).join(", ");
     return (
       <Card key={template.id ?? `std-${template.kind}`} className="flex flex-col overflow-hidden">
         <CardContent className="flex flex-1 flex-col gap-3 p-4">
-          {builtIn ? (
+          {builtIn || !editable ? (
             <Thumbnail template={template} company={company} />
           ) : (
             <Link href={`/settings/print-templates/${template.id}`} aria-label={template.name}>
@@ -158,7 +155,7 @@ export function PrintTemplatesLibrary({
             </Link>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{template.name}</span>
+            <span className="min-w-0 break-words font-medium">{template.name}</span>
             <Badge variant="secondary">
               {template.kind === "COMANDA"
                 ? t("printTemplates.kindComanda")
@@ -176,32 +173,36 @@ export function PrintTemplatesLibrary({
                 : t("printTemplates.unused")}
           </p>
           <div className="mt-auto flex flex-wrap gap-2">
-            {!builtIn && (
-              <Button asChild size="sm" className="h-9">
-                <Link href={`/settings/print-templates/${template.id}`}>
-                  <Pencil className="h-4 w-4" /> {t("printTemplates.edit")}
-                </Link>
+            {!builtIn &&
+              (editable ? (
+                <Button asChild className="h-11">
+                  <Link href={`/settings/print-templates/${template.id}`}>
+                    <Pencil />{" "}
+                    {t(canManage ? "printTemplates.edit" : "settingsPrint.editTexts")}
+                  </Link>
+                </Button>
+              ) : (
+                <p className="text-sm text-muted-foreground">{t("settingsPrint.cardNoTexts")}</p>
+              ))}
+            {canManage && (
+              <Button
+                variant="outline"
+                className="h-11"
+                disabled={busy}
+                onClick={() => duplicate(template)}
+              >
+                <Copy /> {t("printTemplates.duplicate")}
               </Button>
             )}
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-9"
-              disabled={busy}
-              onClick={() => duplicate(template)}
-            >
-              <Copy className="h-4 w-4" /> {t("printTemplates.duplicate")}
-            </Button>
-            {!builtIn && (
+            {canManage && !builtIn && (
               <Button
-                size="sm"
                 variant="ghost"
-                className="h-9 text-muted-foreground"
+                className="h-11 text-muted-foreground"
                 disabled={busy || users.length > 0}
                 title={users.length > 0 ? t("printTemplates.deleteInUse") : undefined}
-                onClick={() => remove(template)}
+                onClick={() => setDeleting(template)}
               >
-                <Trash2 className="h-4 w-4" /> {t("printTemplates.delete")}
+                <Trash2 /> {t("printTemplates.delete")}
               </Button>
             )}
           </div>
@@ -213,23 +214,49 @@ export function PrintTemplatesLibrary({
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-xl text-sm text-muted-foreground">{t("printTemplates.intro")}</p>
-        <Button className="h-11" onClick={() => setCreating(true)} disabled={busy}>
-          <Plus className="h-4 w-4" /> {t("printTemplates.newTemplate")}
-        </Button>
+        <p className="max-w-xl text-sm text-muted-foreground">
+          {t(canManage ? "settingsPrint.introManage" : "settingsPrint.introTexts")}
+        </p>
+        {canManage && (
+          <Button className="h-11" onClick={() => setCreating(true)} disabled={busy}>
+            <Plus /> {t("printTemplates.newTemplate")}
+          </Button>
+        )}
       </div>
 
-      {KINDS.map((kind) => (
-        <section key={kind} className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">
-            {kind === "COMANDA" ? t("printTemplates.kindComanda") : t("printTemplates.kindConto")}
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {standards.filter((s) => s.kind === kind).map(card)}
-            {saved.filter((s) => s.kind === kind).map(card)}
-          </div>
-        </section>
-      ))}
+      {canManage && <ReceiptDetails settings={company} onChanged={onChanged} />}
+
+      {!canManage && saved.length === 0 && (
+        <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+          {t("settingsPrint.noTemplates")}
+        </p>
+      )}
+
+      {KINDS.map((kind) => {
+        const shown = [...(canManage ? standards : []), ...saved].filter((s) => s.kind === kind);
+        if (shown.length === 0) return null;
+        return (
+          <section key={kind} className="flex flex-col gap-3">
+            <h2 className="text-lg font-semibold">
+              {t(
+                kind === "COMANDA" ? "printTemplates.kindComanda" : "printTemplates.kindConto",
+              )}
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{shown.map(card)}</div>
+          </section>
+        );
+      })}
+
+      <ConfirmDeleteDialog
+        open={deleting !== null}
+        title={t("settingsPrint.deleteTemplateTitle", { name: deleting?.name ?? "" })}
+        confirmLabel={t("settingsPrint.deleteNamed", { name: deleting?.name ?? "" })}
+        busy={busy}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => (deleting ? remove(deleting) : undefined)}
+      >
+        <p className="text-sm">{t("settingsPrint.deleteTemplateEffect")}</p>
+      </ConfirmDeleteDialog>
 
       <NewTemplateDialog
         open={creating}
