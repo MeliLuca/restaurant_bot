@@ -1,6 +1,6 @@
 # Guida: installare un telefono Android in modalità kiosk
 
-> **Aggiornata al 23/12/2026, app 0.3.7.** Ricavata dall'installazione reale su un Samsung Galaxy XCover7. Basta da sola: si può usare in una chat nuova, anche fuori dal progetto.
+> **Aggiornata al 28/12/2026, app 0.3.11.** Ricavata dall'installazione reale su un Samsung Galaxy XCover7. Basta da sola: si può usare in una chat nuova, anche fuori dal progetto.
 > **Non ancora definitiva:** restano problemi aperti (capitolo 7) e collaudo al ristorante da fare. Ogni passo dice se è stato provato.
 
 ## 0. Come usarla in una chat nuova
@@ -147,6 +147,7 @@ Provare **anche a mano**: i comandi adb non equivalgono sempre al gesto reale.
 | PIN → "Esci dal kiosk" → Impostazioni → riapertura app | Il blocco torna | Corretta; da rifare con il PIN |
 | Aggiornamento dell'app | Blocco, server e PIN conservati | Riuscita |
 | Wi-Fi spento e riacceso | Avviso, poi ripresa da sola | Riuscita |
+| Batteria nella barra in alto: normale, 20% o meno, 10% o meno, in carica, server non raggiungibile | Percentuale sempre visibile; "Batteria bassa" gialla, "Metti in carica" rossa, fulmine in carica | Riuscita con la 0.3.11 e livelli simulati via adb. Da rifare con scarica vera e cavo staccato |
 | Ordine completo; suggerimenti in chat e note | Funziona, campi non coperti dalla tastiera | Da rifare |
 | Messaggio chat a schermo spento dopo 1, 5, 10 e 20 minuti | Suono e vibrazione | Riuscita con la 0.3.7 nei log, con cavo collegato e batteria simulata. Da rifare a orecchio e con il cavo staccato |
 | Un'ora d'uso e telefono in tasca | Nessun tocco accidentale, batteria accettabile | Da fare |
@@ -162,6 +163,7 @@ Consegna:
 ## 6. Manutenzione
 
 - **Cambiare server:** 3 secondi in alto a sinistra → PIN → "Impostazioni server". Non serve reinstallare.
+- **Passare alla versione desktop o tornare a quella telefono (dalla 0.3.10):** gesto o "Cambia server" → PIN → "Passa alla versione desktop" / "Passa alla versione telefono". Equivale a cambiare "Pagina iniziale" in "Impostazioni server". Nelle pagine del telefono il pulsante non c'è più.
 - **Usare il telefono fuori dal kiosk:** gesto → PIN → "Esci dal kiosk". Alla fine riaprire ePino e **riavviare il telefono** (vedi bug aperto sull'arresto anomalo).
 - **Aggiornare l'app:** aumentare `versionCode` e `versionName` in `android/app/build.gradle.kts`, riattivare Debug USB, poi dalla cartella `android-shell`:
 
@@ -188,6 +190,7 @@ Con l'app 0.3.7 o successiva non serve fare nulla, salvo dove indicato.
 | Il solo tasto di accensione sblocca il telefono | L'app disattivava la schermata di blocco | 0.3.5: si apre trascinando in su |
 | Dopo un aggiornamento compare la schermata Home Samsung | L'aggiornamento chiude app e blocco | 0.3.6: l'app si riapre da sola in kiosk |
 | Messaggi chat ricevuti fino a circa un minuto dallo spegnimento dello schermo, poi più nulla fino alla riaccensione. Succede anche con il cavo USB | La WebView congela la pagina nascosta dopo 60 s (evento JavaScript `freeze`): timer fermi, nessun heartbeat, il server chiude il WebSocket. La rete e il resto dell'app funzionano | 0.3.7: 2 s dopo lo spegnimento la pagina torna a risultare visibile e non viene congelata. Misurato a 1, 5, 10 e 20 minuti: ricevuto in 1–2 s, con avviso |
+| In kiosk non si vede la carica della batteria | La barra di stato di Android è nascosta e disattivata | 0.3.11: percentuale nella barra in alto dell'app, visibile anche con il server non raggiungibile. Avvisi a 20% e 10%, senza suono né vibrazione. Il fulmine compare solo se il telefono carica davvero o è carico al 100% con il cavo collegato |
 
 ### Aperti
 
@@ -197,7 +200,11 @@ Con l'app 0.3.7 o successiva non serve fare nulla, salvo dove indicato.
 
 **Suggerimenti e correttore della tastiera.** Due cause: i campi nota del gestionale li disattivavano con `autoComplete="off"` (corretto nel web, da riprovare); in chat mancano benché il campo li ammetta, quindi probabile impostazione della tastiera Samsung. Restano spenti di proposito in ricerca e nomi.
 
-**Nuovo nome e nuova icona (0.3.8).** L'app si chiama ePino (il pacchetto resta `it.trattoria.rms`, quindi si aggiorna senza reinstallare). Il Santo con la cloche sostituisce il vecchio logo, anche nella barra di stato. APK compilato il 28/12/2026, non ancora installato né provato su un telefono. Da controllare: nome e icona nella schermata Home, icona a tema, simbolo nella barra di stato.
+**Nuovo nome e nuova icona (0.3.8).** L'app si chiama ePino (il pacchetto resta `it.trattoria.rms`, quindi si aggiorna senza reinstallare). Il Santo con la cloche sostituisce il vecchio logo, anche nella barra di stato. Installato il 28/12/2026 sul telefono n. 1, sopra la 0.3.7: kiosk, Device Owner e server conservati, app riaperta da sola. Da controllare: nome e icona nella schermata Home, icona a tema, simbolo nella barra di stato.
+
+**Icona con il Santo più grande (0.3.9).** Nell'icona 0.3.8 restava troppo vuoto in alto: ora il Santo è più grande e più in alto, anche nell'icona a tema. Cambia solo l'icona. Installato il 28/12/2026 sul telefono n. 1, sopra la 0.3.8: Device Owner conservato, app riaperta da sola e di nuovo bloccata in kiosk (prima dell'aggiornamento il blocco era spento). Da controllare: ritaglio dell'icona nella schermata Home.
+
+**Versione desktop solo dietro il PIN (0.3.10).** Prima un pulsante nelle pagine del telefono apriva la versione desktop a chiunque, mentre la pagina iniziale "Sala (desktop)" non aveva effetto: il gestionale riportava sempre un telefono a `/m/tables`. Ora la scelta è nel menu dopo il PIN e l'app la comunica al gestionale con `?ui=desktop` o `?ui=auto` nell'indirizzo iniziale. Servono sia l'app 0.3.10 sia il gestionale aggiornato. La 0.3.10 non è mai stata installata: la modifica è arrivata sul telefono n. 1 con la 0.3.11, installata il 28/12/2026 sopra la 0.3.9 (app riaperta da sola, blocco, server e accesso conservati); la parte web è provata nel browser. Da provare sul telefono: PIN → versione desktop → riavvio (resta desktop) → PIN → versione telefono.
 
 **Prima installazione con la 0.3.7.** Il telefono n. 1 è partito dalla 0.3.0 ed è stato aggiornato. Sul prossimo controllare con cura il primo avvio.
 
@@ -207,7 +214,7 @@ Mai scrivere PIN o password.
 
 | Data | Nome | Modello | Seriale | Android / One UI | WebView | App | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 23/12/2026 | XCover7 n. 1 | SM-G556B | R5GL803AYLB | 16 / 8.5, patch 2026-07-05 | 143 | 0.3.7 | Kiosk attivo. Server di sviluppo `192.168.0.173:3001`, da cambiare. Debug USB ancora acceso |
+| 23/12/2026 | XCover7 n. 1 | SM-G556B | R5GL803AYLB | 16 / 8.5, patch 2026-07-05 | 143 | 0.3.11 | Kiosk attivo. Server di produzione `192.168.0.173:3000`. Debug USB ancora acceso |
 
 WebView 108 o superiore: nessun account Google necessario. Se più vecchia, aggiungere l'account solo **dopo** il Device Owner e aggiornarla dal Play Store.
 
@@ -249,6 +256,7 @@ Dopo `adb -s SERIALE shell`:
 ### Trappole nelle prove
 
 - Con il cavo USB il telefono è in carica: per simulare la batteria `dumpsys battery unplug`, poi **sempre** `dumpsys battery reset`.
+- Per provare gli avvisi della batteria: `dumpsys battery set ac 0`, `set status 3` (2 = in carica, 4 = collegato ma non carica), `set level 15`. Con la carica simulata Android mostra per qualche istante un proprio riquadro sopra "Cambia server".
 - `dumpsys battery unplug` simula solo lo stato della batteria: il cavo continua a tenere sveglio il processore. La sospensione si prova solo a cavo staccato.
 - Provare le notifiche a 1, 5 e 10 minuti: dopo pochi secondi funzionano e ingannano. Non accendere lo schermo durante la prova.
 - `input text` salta la tastiera: per i suggerimenti toccare i tasti veri.
