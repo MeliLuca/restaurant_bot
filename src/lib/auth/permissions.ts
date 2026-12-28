@@ -55,9 +55,20 @@ export const PERMISSIONS = [
     description: "Add and edit menu items, prices, and their ingredients",
   },
   {
+    key: "manage_takeaway",
+    label: "Manage take-away",
+    description: "Set time slots and category limits",
+  },
+  {
     key: "manage_floor",
     label: "Manage floor layout",
     description: "Add and remove tables, manage feature tags",
+  },
+  {
+    key: "manage_modules",
+    label: "Manage modules",
+    description:
+      "Switch modules such as Gestione Sala Smart on or off and set them up",
   },
   {
     key: "manage_availability",

@@ -896,6 +896,8 @@ export const it = {
     staffRolesRequiresPerm:
       "La gestione di personale e ruoli richiede il permesso “Gestisci personale e ruoli”.",
     navGeneral: "Generale",
+    navStaff: "Personale e ruoli",
+    navPrint: "Stampa",
     navMenu: "Menù",
     navTablesTags: "Tavoli ed etichette",
     navFloorMaps: "Mappe sala",
@@ -1817,9 +1819,18 @@ export const it = {
       label: "Gestisci menù",
       description: "Aggiungi e modifica voci di menù, prezzi e ingredienti",
     },
+    manage_takeaway: {
+      label: "Gestisci asporto",
+      description: "Imposta fasce orarie e limiti per categoria",
+    },
     manage_floor: {
       label: "Gestisci disposizione sala",
       description: "Aggiungi e rimuovi tavoli, gestisci le etichette",
+    },
+    manage_modules: {
+      label: "Gestisci moduli",
+      description:
+        "Accendi, spegni e imposta i moduli come Gestione Sala Smart",
     },
     manage_availability: {
       label: "Gestisci disponibilità",
@@ -2753,6 +2764,8 @@ export const en: typeof it = {
     staffRolesRequiresPerm:
       "Staff and role management requires the “Manage staff & roles” permission.",
     navGeneral: "General",
+    navStaff: "Staff & roles",
+    navPrint: "Printing",
     navMenu: "Menu",
     navTablesTags: "Tables & tags",
     navFloorMaps: "Floor maps",
@@ -3667,9 +3680,18 @@ export const en: typeof it = {
       label: "Manage menu",
       description: "Add and edit menu items, prices, and their ingredients",
     },
+    manage_takeaway: {
+      label: "Manage take-away",
+      description: "Set time slots and category limits",
+    },
     manage_floor: {
       label: "Manage floor layout",
       description: "Add and remove tables, manage feature tags",
+    },
+    manage_modules: {
+      label: "Manage modules",
+      description:
+        "Switch modules such as Gestione Sala Smart on or off and set them up",
     },
     manage_availability: {
       label: "Manage availability",

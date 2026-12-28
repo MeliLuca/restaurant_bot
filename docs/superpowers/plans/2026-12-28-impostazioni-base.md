@@ -72,7 +72,7 @@ Contenuto, in quest'ordine:
 | | maps | `/settings/floor-maps` `manage_floor` |
 | | modules | `/settings/modules` `manage_modules` |
 
-- [ ] **Step 1: Test che fallisce**
+- [x] **Step 1: Test che fallisce**
 
 ```ts
 const ids = (p: string[]) => visibleGroups(p).map((g) => g.sections.map((s) => s.id));
@@ -103,8 +103,8 @@ it("sezione attiva", () => {
 });
 ```
 
-- [ ] **Step 2:** `npx vitest run src/lib/settings/sections.test.ts` → FAIL, modulo mancante.
-- [ ] **Step 3: Implementare** `sections.ts`, le due chiavi in `PERMISSIONS` e i testi `perm`:
+- [x] **Step 2:** `npx vitest run src/lib/settings/sections.test.ts` → FAIL, modulo mancante.
+- [x] **Step 3: Implementare** `sections.ts`, le due chiavi in `PERMISSIONS` e i testi `perm`:
 
 | Chiave | it | en |
 |---|---|---|
@@ -113,7 +113,7 @@ it("sezione attiva", () => {
 
 `sections.ts` usa come `labelKey` le chiavi `settings.nav*` esistenti e `qr.settings.nav`; aggiungere in `settings`: `navStaff` ("Personale e ruoli" / "Staff & roles") e `navPrint` ("Stampa" / "Printing").
 
-- [ ] **Step 4: Migrazione**, ripetibile, solo aggiunte:
+- [x] **Step 4: Migrazione**, ripetibile, solo aggiunte:
 
 ```sql
 update roles set permissions = permissions || 'manage_takeaway'::text
@@ -123,8 +123,8 @@ where 'manage_floor' = any (permissions) and not ('manage_modules' = any (permis
 ```
 Aggiungere le due chiavi anche al ruolo Admin in `seed.sql`.
 
-- [ ] **Step 5: Applicare su dev e controllare.** Salvare prima `select name, permissions from roles` nella cartella di lavoro temporanea, poi eseguire il file due volte con `psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f <file>` e registrarlo con `npx supabase migration repair --local --status applied 20261228000000`. Atteso: seconda esecuzione `UPDATE 0`; solo Admin cambia, con due chiavi in più.
-- [ ] **Step 6:** `npx vitest run src/lib/settings` → PASS. Commit `feat(impostazioni): elenco sezioni e permessi per asporto e moduli`.
+- [x] **Step 5: Applicare su dev e controllare.** Salvare prima `select name, permissions from roles` nella cartella di lavoro temporanea, poi eseguire il file due volte con `psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f <file>` e registrarlo con `npx supabase migration repair --local --status applied 20261228000000`. Atteso: seconda esecuzione `UPDATE 0`; solo Admin cambia, con due chiavi in più.
+- [x] **Step 6:** `npx vitest run src/lib/settings` → PASS. Commit `feat(impostazioni): elenco sezioni e permessi per asporto e moduli`.
 
 ### Task 2: Struttura comune e chip
 
