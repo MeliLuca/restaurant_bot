@@ -71,6 +71,7 @@ export function LineNotesTab({ categories }: { categories: Category[] }) {
       setNotes(
         (ns) => ns?.map((x) => (x.id === n.id ? { ...x, category_ids: next } : x)) ?? null,
       );
+      toast.success(t("settingsAdmin.noteUpdated", { name: n.name }));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
     } finally {
