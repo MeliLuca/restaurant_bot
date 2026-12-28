@@ -146,10 +146,10 @@ export function SettingsPage(props: {
 ```
 Priorità: permesso mancante, errore, caricamento, contenuto. Il permesso si ricava da `usePathname()`.
 
-- [ ] **Step 1: Testi** `settingsUi`: `noPermissionTitle` "Pagina non disponibile per il tuo ruolo" / "Not available for your role"; `noPermissionBody` "Chiedi a chi gestisce il personale di attivare: {permission}" / "Ask whoever manages staff to turn on: {permission}" (nomi da `perm.<chiave>.label`, uniti con virgola).
-- [ ] **Step 2: `SettingsNav`.** Un contenitore `flex flex-wrap` per gruppo. La linea è il bordo sinistro del gruppo; il contenitore esterno ha `overflow-hidden` e il margine negativo pari allo spazio del bordo, così la linea del primo gruppo di ogni riga viene tagliata e non resta mai sola. `aria-current="page"` sulla chip attiva. Lasciare spazio all'anello di focus perché `overflow-hidden` non lo tagli.
-- [ ] **Step 3: `SettingsPage`.** Contenitore `flex flex-col gap-6 p-4 sm:p-6`, `h1` `text-2xl font-semibold`, chip in `max-w-3xl`, contenuto nella larghezza scelta. Errore: icona, messaggio, "Riprova". Caricamento: blocco `h-64 animate-pulse`.
-- [ ] **Step 4:** `npx tsc --noEmit` e `npm run lint` → nessun errore nuovo. Commit `feat(impostazioni): struttura comune e chip raggruppate`.
+- [x] **Step 1: Testi** `settingsUi`: `noPermissionTitle` "Pagina non disponibile per il tuo ruolo" / "Not available for your role"; `noPermissionBody` "Chiedi a chi gestisce il personale di attivare: {permission}" / "Ask whoever manages staff to turn on: {permission}" (nomi da `perm.<chiave>.label`, uniti con virgola).
+- [x] **Step 2: `SettingsNav`.** Un contenitore `flex flex-wrap` per gruppo. La linea è il bordo sinistro del gruppo; il contenitore esterno ha `overflow-hidden` e il margine negativo pari allo spazio del bordo, così la linea del primo gruppo di ogni riga viene tagliata e non resta mai sola. `aria-current="page"` sulla chip attiva. Lasciare spazio all'anello di focus perché `overflow-hidden` non lo tagli.
+- [x] **Step 3: `SettingsPage`.** Contenitore `flex flex-col gap-6 p-4 sm:p-6`, `h1` `text-2xl font-semibold`, chip in `max-w-3xl`, contenuto nella larghezza scelta. Errore: icona, messaggio, "Riprova". Caricamento: blocco `h-64 animate-pulse`.
+- [x] **Step 4:** `npx tsc --noEmit` e `npm run lint` → nessun errore nuovo. Commit `feat(impostazioni): struttura comune e chip raggruppate`.
 
 ### Task 3: Tutte le pagine sulla struttura comune
 
