@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Wifi, WifiOff } from "lucide-react";
+import { useUnsavedGuard } from "@/components/settings/shared/use-unsaved-guard";
+import { errorText } from "@/lib/settings/error-text";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -52,7 +54,7 @@ export function QrGeneralTab({
       onSaved(await updateQrSettings(patch));
       return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("qr.settings.saveFailed"));
+      toast.error(errorText(e, t, t("qr.settings.saveFailed")));
       return false;
     } finally {
       setSaving(null);
@@ -62,6 +64,8 @@ export function QrGeneralTab({
   const urlTrimmed = url.trim();
   const urlValid = urlTrimmed === "" || normalizePublicUrl(urlTrimmed) !== null;
   const urlDirty = (normalizePublicUrl(urlTrimmed) ?? "") !== (settings.public_url ?? "");
+
+  const { dialog } = useUnsavedGuard(urlDirty || !urlValid);
 
   async function saveUrl() {
     if (!urlValid) return;
@@ -128,7 +132,7 @@ export function QrGeneralTab({
               onChange={(e) => setUrl(e.target.value)}
               aria-invalid={!urlValid}
               aria-label={t("qr.general.urlTitle")}
-              className="h-11 flex-1"
+              className="h-11 sm:flex-1"
             />
             <Button
               type="submit"
@@ -143,6 +147,7 @@ export function QrGeneralTab({
           )}
         </CardContent>
       </Card>
+      {dialog}
     </div>
   );
 }

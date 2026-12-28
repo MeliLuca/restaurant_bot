@@ -1,10 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
-import { Clock, Gauge } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import { ConfirmDeleteDialog } from "@/components/settings/shared/confirm-delete-dialog";
+import { ListSearch } from "@/components/settings/shared/list-search";
+import { SaveBar } from "@/components/settings/shared/save-bar";
+import { useUnsavedGuard } from "@/components/settings/shared/use-unsaved-guard";
+import { useRun } from "@/components/settings/shared/use-run";
+import { ActiveSwitch } from "@/components/settings/takeaway/active-switch";
+import { LimitPanel } from "@/components/settings/takeaway/limit-panel";
+import { NewLimitPanel } from "@/components/settings/takeaway/new-limit-panel";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -13,80 +19,58 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import {
+  createCategoryLimits,
   deleteCategoryLimit,
-  saveCategoryLimit,
+  updateCategoryLimit,
   updateSlotConfig,
 } from "@/lib/takeaway/api";
 import { formatDuration, parseHHmm, type SlotConfig } from "@/lib/takeaway/slots";
 import type { Category, TakeawayCategoryLimit } from "@/lib/database.types";
+import { rebaseDraft } from "@/lib/settings/draft";
+import { filterByText } from "@/lib/settings/list";
+import { activeCount } from "@/lib/settings/takeaway-limits";
 import { useT } from "@/lib/i18n/use-translation";
-import { cn } from "@/lib/utils";
 
 /** Slot widths worth offering: anything finer is noise on a phone-order pad */
 const SLOT_CHOICES = [15, 20, 30, 60];
-/** How many slot-widths a capacity window may span */
-const WINDOW_MULTIPLES = [1, 2, 3, 4];
+/** Past this many limits the list gets its search box */
+const SEARCH_FROM = 8;
 
-interface TakeawayManagerProps {
-  config: SlotConfig;
-  categories: Category[];
-  limits: TakeawayCategoryLimit[];
-  onChanged: () => Promise<void>;
-}
-
-export function TakeawayManager({
+export function SlotsForm({
   config,
-  categories,
-  limits,
   onChanged,
-}: TakeawayManagerProps) {
+}: {
+  config: SlotConfig;
+  onChanged: () => Promise<void>;
+}) {
   const t = useT();
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useRun(onChanged);
   const [draft, setDraft] = useState<SlotConfig>(config);
+  const stored = useRef(config);
 
-  useEffect(() => setDraft(config), [config]);
+  // a re-read with the same values must not wipe what is being typed
+  useEffect(() => {
+    const before = stored.current;
+    stored.current = config;
+    setDraft((d) => rebaseDraft({ ...d }, { ...before }, { ...config }));
+  }, [config]);
 
-  const byCategory = useMemo(() => {
-    const map = new Map<string, TakeawayCategoryLimit>();
-    for (const l of limits) map.set(l.category_id, l);
-    return map;
-  }, [limits]);
-
-  async function run(action: () => Promise<void>, success: string) {
-    setBusy(true);
-    try {
-      await action();
-      await onChanged();
-      toast.success(success);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const startMin = parseHHmm(draft.serviceStart);
-  const endMin = parseHHmm(draft.serviceEnd);
-  const windowInvalid = startMin === null || endMin === null;
-  const configDirty =
+  const windowInvalid =
+    parseHHmm(draft.serviceStart) === null || parseHHmm(draft.serviceEnd) === null;
+  const dirty =
     draft.slotMinutes !== config.slotMinutes ||
     draft.serviceStart !== config.serviceStart ||
     draft.serviceEnd !== config.serviceEnd;
+  const { dialog } = useUnsavedGuard(dirty);
 
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Clock className="h-5 w-5" /> {t("settings.takeawaySlotsTitle")}
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {t("settings.takeawaySlotsBody")}
-          </p>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-lg font-semibold">{t("settings.takeawaySlotsTitle")}</h2>
+        <p className="text-sm text-muted-foreground">{t("settings.takeawaySlotsBody")}</p>
+      </div>
+      <div className="flex flex-col gap-3 rounded-xl border p-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="flex flex-col gap-1.5 text-sm font-medium">
               {t("settings.slotLength")}
@@ -101,7 +85,7 @@ export function TakeawayManager({
                 </SelectTrigger>
                 <SelectContent>
                   {SLOT_CHOICES.map((m) => (
-                    <SelectItem key={m} value={String(m)}>
+                    <SelectItem key={m} value={String(m)} className="min-h-11">
                       {formatDuration(m)}
                     </SelectItem>
                   ))}
@@ -131,217 +115,189 @@ export function TakeawayManager({
               />
             </label>
           </div>
-          <div className="flex items-center gap-3">
-            <Button
-              className="h-11"
-              disabled={busy || windowInvalid || !configDirty}
-              onClick={() =>
-                void run(
-                  () => updateSlotConfig(draft),
-                  t("settings.takeawaySlotsSaved"),
-                )
-              }
-            >
-              {t("common.save")}
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              {windowInvalid
-                ? t("settings.serviceWindowInvalid")
-                : t("settings.slotPreview", {
-                    start: draft.serviceStart,
-                    end: draft.serviceEnd,
-                    length: formatDuration(draft.slotMinutes),
-                  })}
-            </span>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Gauge className="h-5 w-5" /> {t("settings.takeawayLimitsTitle")}
-          </CardTitle>
+        {!windowInvalid && (
           <p className="text-sm text-muted-foreground">
-            {t("settings.takeawayLimitsBody")}
+            {t("settings.slotPreview", {
+              start: draft.serviceStart,
+              end: draft.serviceEnd,
+              length: formatDuration(draft.slotMinutes),
+            })}
           </p>
-        </CardHeader>
-        <CardContent className="flex flex-col p-0">
-          {categories.length === 0 && (
-            <p className="px-6 pb-6 text-sm text-muted-foreground">
-              {t("settings.noCategoriesYet")}
-            </p>
-          )}
-          {categories.map((c, i) => (
-            <div key={c.id}>
-              {i > 0 && <Separator />}
-              <LimitRow
-                category={c}
-                limit={byCategory.get(c.id) ?? null}
-                slotMinutes={config.slotMinutes}
-                busy={busy}
-                onSave={(next) =>
-                  run(
-                    () => saveCategoryLimit(next),
-                    t("settings.limitSaved", { name: c.name }),
-                  )
-                }
-                onClear={() =>
-                  run(
-                    () => deleteCategoryLimit(c.id),
-                    t("settings.limitCleared", { name: c.name }),
-                  )
-                }
-              />
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-    </div>
+        )}
+      </div>
+      <SaveBar
+        dirty={dirty}
+        busy={busy}
+        problem={windowInvalid ? t("settings.serviceWindowInvalid") : null}
+        onDiscard={() => setDraft(config)}
+        onSave={() => void run(() => updateSlotConfig(draft), t("settings.takeawaySlotsSaved"))}
+      />
+      {dialog}
+    </section>
   );
 }
 
-/**
- * One category's rule.
- *
- * The row is its own little form so a manager can tune pizze without the other
- * forty categories going dirty behind a single Save — the numbers are set once
- * and rarely, but they are set one at a time.
- */
-function LimitRow({
-  category,
-  limit,
+export function LimitsList({
+  categories,
+  limits,
   slotMinutes,
-  busy,
-  onSave,
-  onClear,
+  onChanged,
 }: {
-  category: Category;
-  limit: TakeawayCategoryLimit | null;
+  categories: Category[];
+  limits: TakeawayCategoryLimit[];
   slotMinutes: number;
-  busy: boolean;
-  onSave: (limit: Omit<TakeawayCategoryLimit, "updated_at">) => Promise<void>;
-  onClear: () => Promise<void>;
+  onChanged: () => Promise<void>;
 }) {
   const t = useT();
-  const [max, setMax] = useState(limit === null ? "" : String(limit.max_items));
-  const [window, setWindow] = useState(
-    limit?.window_minutes ?? slotMinutes,
-  );
-  const [active, setActive] = useState(limit?.is_active ?? true);
+  const { busy, run } = useRun(onChanged);
+  const [query, setQuery] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
 
-  // Re-seed when the saved rule changes underneath (another device, a reload).
-  useEffect(() => {
-    setMax(limit === null ? "" : String(limit.max_items));
-    setWindow(limit?.window_minutes ?? slotMinutes);
-    setActive(limit?.is_active ?? true);
-  }, [limit, slotMinutes]);
+  const byCategory = new Map(limits.map((l) => [l.category_id, l]));
+  // in the menu's order
+  const rows = categories.flatMap((category) => {
+    const limit = byCategory.get(category.id);
+    return limit ? [{ category, limit }] : [];
+  });
+  const searchable = rows.length > SEARCH_FROM;
+  const shown = searchable ? filterByText(rows, query, (r) => r.category.name) : rows;
+  const active = activeCount(rows.map((r) => r.limit));
+  const current = rows.find((r) => r.category.id === editing) ?? null;
 
-  const parsed = Number(max);
-  const valid = max.trim() !== "" && Number.isFinite(parsed) && parsed > 0;
-  const dirty =
-    limit === null
-      ? valid
-      : !(
-          String(limit.max_items) === max.trim() &&
-          limit.window_minutes === window &&
-          limit.is_active === active
-        );
-
-  const windowChoices = WINDOW_MULTIPLES.map((n) => slotMinutes * n).filter(
-    (m) => m <= 240,
-  );
-  // Keep a saved window that no longer lines up with the slot length visible,
-  // rather than silently snapping the rule to a different one.
-  if (!windowChoices.includes(window)) windowChoices.unshift(window);
-
-  const perHour = valid && window > 0 ? Math.round((parsed * 60) / window) : 0;
+  async function add(ids: string[], pieces: number, window: number) {
+    const ok = await run(
+      () =>
+        createCategoryLimits(
+          ids.map((category_id) => ({
+            category_id,
+            max_items: pieces,
+            window_minutes: window,
+            is_active: true,
+          })),
+        ),
+      t(ids.length === 1 ? "settingsLists.limitsAddedOne" : "settingsLists.limitsAdded", {
+        count: ids.length,
+      }),
+    );
+    if (ok) setAdding(false);
+  }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 px-6 py-4">
-      <div className="min-w-32 flex-1">
-        <div className="font-medium">{category.name}</div>
-        {limit !== null && valid && (
-          <div
-            className={cn(
-              "text-xs",
-              active ? "text-muted-foreground" : "text-muted-foreground/60",
-            )}
-          >
-            {active
-              ? t("settings.limitPreview", {
-                  count: parsed,
-                  name: category.name.toLowerCase(),
-                  window: formatDuration(window),
-                  perHour,
-                })
-              : t("settings.limitOff")}
-          </div>
-        )}
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-48 flex-1">
+          <h2 className="text-lg font-semibold">{t("settings.takeawayLimitsTitle")}</h2>
+          <p className="text-sm text-muted-foreground">
+            {t(active === 1 ? "settingsLists.limitsStatusOne" : "settingsLists.limitsStatus", {
+              active,
+              total: categories.length,
+            })}
+          </p>
+        </div>
+        <Button className="h-11" onClick={() => setAdding(true)}>
+          <Plus className="mr-1 h-4 w-4" /> {t("settingsLists.addLimit")}
+        </Button>
       </div>
 
-      <Input
-        value={max}
-        inputMode="numeric"
-        onChange={(e) => setMax(e.target.value.replace(/[^0-9]/g, ""))}
-        placeholder={t("settings.noLimit")}
-        aria-label={t("settings.limitForAria", { name: category.name })}
-        className="h-11 w-24 tabular-nums"
-      />
-
-      <Select
-        value={String(window)}
-        onValueChange={(v) => setWindow(Number(v))}
-      >
-        <SelectTrigger className="h-11 w-32" aria-label={t("settings.window")}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {windowChoices.map((m) => (
-            <SelectItem key={m} value={String(m)}>
-              {formatDuration(m)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      <button
-        type="button"
-        onClick={() => setActive((a) => !a)}
-        disabled={!valid}
-        aria-pressed={active}
-        className={cn(
-          "h-11 rounded-lg border px-3 text-sm font-medium disabled:opacity-40",
-          active ? "border-primary bg-primary text-primary-foreground" : "",
-        )}
-      >
-        {active ? t("settings.limitActive") : t("settings.limitInactive")}
-      </button>
-
-      <Button
-        className="h-11"
-        disabled={busy || !valid || !dirty}
-        onClick={() =>
-          void onSave({
-            category_id: category.id,
-            max_items: parsed,
-            window_minutes: window,
-            is_active: active,
-          })
-        }
-      >
-        {t("common.save")}
-      </Button>
-      {limit !== null && (
-        <Button
-          variant="ghost"
-          className="h-11"
-          disabled={busy}
-          onClick={() => void onClear()}
-        >
-          {t("settings.removeLimit")}
-        </Button>
+      {searchable && (
+        <ListSearch
+          value={query}
+          onChange={setQuery}
+          placeholder={t("settingsLists.searchLimits")}
+          shown={shown.length}
+          total={rows.length}
+        />
       )}
-    </div>
+
+      {shown.length === 0 ? (
+        <p className="rounded-xl border px-4 py-8 text-center text-sm text-muted-foreground">
+          {rows.length === 0 ? t("settingsLists.noLimits") : t("settingsLists.noResults")}
+        </p>
+      ) : (
+        <ul className="divide-y rounded-xl border">
+          {shown.map(({ category, limit }) => (
+            <li key={category.id} className="flex items-center gap-2 pr-3">
+              <button
+                type="button"
+                onClick={() => setEditing(category.id)}
+                aria-label={t("settingsLists.editRow", { name: category.name })}
+                className="flex min-h-14 min-w-0 flex-1 flex-col justify-center px-4 py-1 text-left hover:bg-accent"
+              >
+                <span className="max-w-full break-words text-sm font-medium">{category.name}</span>
+                <span className="text-sm text-muted-foreground">
+                  {t("settingsLists.limitLine", {
+                    count: limit.max_items,
+                    window: formatDuration(limit.window_minutes),
+                  })}
+                </span>
+              </button>
+              <ActiveSwitch
+                checked={limit.is_active}
+                disabled={busy}
+                label={t("settingsLists.limitSwitch", { name: category.name })}
+                text={
+                  limit.is_active
+                    ? t("settingsLists.limitActive")
+                    : t("settingsLists.limitPaused")
+                }
+                onChange={() =>
+                  void run(
+                    () => updateCategoryLimit(category.id, { is_active: !limit.is_active }),
+                    t("settings.limitSaved", { name: category.name }),
+                  )
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {adding && (
+        <NewLimitPanel
+          categories={categories}
+          limited={new Set(byCategory.keys())}
+          slotMinutes={slotMinutes}
+          busy={busy}
+          onClose={() => setAdding(false)}
+          onSave={(ids, pieces, window) => void add(ids, pieces, window)}
+        />
+      )}
+      {current && (
+        <LimitPanel
+          key={current.category.id}
+          name={current.category.name}
+          limit={current.limit}
+          slotMinutes={slotMinutes}
+          busy={busy}
+          onClose={() => setEditing(null)}
+          onSave={(max_items, window_minutes) =>
+            void run(
+              () => updateCategoryLimit(current.category.id, { max_items, window_minutes }),
+              t("settings.limitSaved", { name: current.category.name }),
+            ).then((ok) => ok && setEditing(null))
+          }
+          onRemove={() =>
+            setRemoving({ id: current.category.id, name: current.category.name })
+          }
+        />
+      )}
+      <ConfirmDeleteDialog
+        open={removing !== null}
+        title={t("settingsLists.removeLimitTitle", { name: removing?.name ?? "" })}
+        confirmLabel={t("settingsLists.removeLimit")}
+        busy={busy}
+        onClose={() => setRemoving(null)}
+        onConfirm={async () => {
+          if (!removing) return;
+          const { id, name } = removing;
+          if (await run(() => deleteCategoryLimit(id), t("settings.limitCleared", { name })))
+            setEditing(null);
+        }}
+      >
+        <p className="text-sm">{t("settingsLists.removeLimitEffect")}</p>
+      </ConfirmDeleteDialog>
+    </section>
   );
 }

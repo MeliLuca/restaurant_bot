@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Armchair, Clock, Phone, Sparkles, Tag, UtensilsCrossed } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { errorText } from "@/lib/settings/error-text";
+import { SaveBar } from "@/components/settings/shared/save-bar";
+import { useUnsavedGuard } from "@/components/settings/shared/use-unsaved-guard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type {
@@ -20,8 +22,10 @@ import {
   updateSmartFloorSettings,
   type SmartFloorNumberKey,
 } from "@/lib/smart-floor/settings";
+import { rebaseDraft } from "@/lib/settings/draft";
 import { formatDuration } from "@/lib/takeaway/slots";
 import { cn } from "@/lib/utils";
+import { usePermission } from "@/stores/auth-store";
 
 /** The part of the settings edited as one draft ("Salva" / "Annulla") */
 type Draft = Pick<
@@ -76,17 +80,23 @@ export function SmartFloorModule({
 }: SmartFloorModuleProps) {
   const t = useT();
   const [busy, setBusy] = useState(false);
+  const canOpenMaps = usePermission("manage_floor");
   const saved = toDraft(settings);
   const [text, setText] = useState<DraftText>(() => toText(saved));
   const [phoneRequired, setPhoneRequired] = useState(settings.phone_required);
   const [finishing, setFinishing] = useState(settings.finishing_category_ids);
 
-  // another device (or this one) saved: start over from what is stored
+  // The settings were read again (another device, the switch above, coming back
+  // to this window): take the values that changed, keep what is being edited.
+  const stored = useRef(saved);
   useEffect(() => {
-    const d = toDraft(settings);
-    setText(toText(d));
-    setPhoneRequired(d.phone_required);
-    setFinishing(d.finishing_category_ids);
+    const before = stored.current;
+    const after = toDraft(settings);
+    stored.current = after;
+    setText((prev) => rebaseDraft(prev, toText(before), toText(after)));
+    if (before.phone_required !== after.phone_required) setPhoneRequired(after.phone_required);
+    if (!sameIds(before.finishing_category_ids, after.finishing_category_ids))
+      setFinishing(after.finishing_category_ids);
   }, [settings]);
 
   const parsed = Object.fromEntries(
@@ -97,6 +107,7 @@ export function SmartFloorModule({
     NUMBER_KEYS.some((k) => parsed[k] !== saved[k]) ||
     phoneRequired !== saved.phone_required ||
     !sameIds(finishing, saved.finishing_category_ids);
+  const { dialog: leaveDialog } = useUnsavedGuard(dirty);
 
   async function run(action: () => Promise<void>, success: string) {
     setBusy(true);
@@ -105,7 +116,7 @@ export function SmartFloorModule({
       await onChanged();
       toast.success(success);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
     } finally {
       setBusy(false);
     }
@@ -223,12 +234,14 @@ export function SmartFloorModule({
               joined: 6 + 10 + bonus,
             })}
           </div>
-          <p className="text-sm text-muted-foreground">
-            {t("smartFloor.pairsHint")}{" "}
-            <Link href="/settings/floor-maps" className="font-medium text-foreground underline underline-offset-2">
-              {t("smartFloor.pairsLink")}
-            </Link>
-          </p>
+          {canOpenMaps && (
+            <p className="text-sm text-muted-foreground">
+              {t("smartFloor.pairsHint")}{" "}
+              <Link href="/settings/floor-maps" className="-my-3 inline-block py-3 font-medium text-foreground underline underline-offset-2">
+                {t("smartFloor.pairsLink")}
+              </Link>
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -335,28 +348,14 @@ export function SmartFloorModule({
       </Card>
 
       {/* One save for the draft; the switch and the tags above save at once */}
-      <div
-        className={cn(
-          "sticky bottom-16 z-10 flex items-center gap-3 rounded-xl border bg-background p-3 shadow-lg sm:bottom-4",
-          !dirty && "invisible",
-        )}
-      >
-        <span className="flex-1 text-sm">
-          {invalid.length > 0
-            ? t("smartFloor.fixFields")
-            : t("smartFloor.unsaved")}
-        </span>
-        <Button variant="outline" className="h-11" disabled={busy} onClick={discard}>
-          {t("common.cancel")}
-        </Button>
-        <Button
-          className="h-11"
-          disabled={busy || invalid.length > 0}
-          onClick={save}
-        >
-          {t("common.save")}
-        </Button>
-      </div>
+      <SaveBar
+        dirty={dirty}
+        busy={busy}
+        problem={invalid.length > 0 ? t("smartFloor.fixFields") : null}
+        onDiscard={discard}
+        onSave={save}
+      />
+      {leaveDialog}
     </div>
   );
 }

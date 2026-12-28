@@ -55,6 +55,7 @@ import {
   Type,
   Undo2,
 } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { useKeepCenterOnZoom } from "@/components/floor-map/floor-map-view";
 import {
   BulkDetails,
@@ -1013,7 +1014,7 @@ export function FloorMapEditor({ map, tables, tags, onChanged }: FloorMapEditorP
       setElSel([]);
       toast.success(t("floorMapEditor.imported"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
     } finally {
       setImporting(false);
     }
@@ -1038,7 +1039,7 @@ export function FloorMapEditor({ map, tables, tags, onChanged }: FloorMapEditorP
       const svg = mapToSvg({ name: map.name, width: W, height: H }, elements, exportTables());
       downloadBlob(await svgToPng(svg, W, H, 2), `${fileBase}.png`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
     }
   }
 
@@ -1094,7 +1095,7 @@ export function FloorMapEditor({ map, tables, tags, onChanged }: FloorMapEditorP
       toast.success(t("floorMapEditor.saved"));
       await onChanged();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.saveFailed"));
+      toast.error(errorText(e, t, t("common.saveFailed")));
     } finally {
       setSaving(false);
     }
@@ -1109,7 +1110,7 @@ export function FloorMapEditor({ map, tables, tags, onChanged }: FloorMapEditorP
   }
 
   const run = (action: () => Promise<void>, success: string) =>
-    runAction(setBusy, action, success, onChanged, t("common.somethingWrong"));
+    runAction(setBusy, action, success, onChanged, t);
 
   // ---------------------------------------------------------------------------
   // Render
@@ -1695,7 +1696,7 @@ export function FloorMapEditor({ map, tables, tags, onChanged }: FloorMapEditorP
                   if (singleDrawn) updateDrawn(singleTable.id, { tagIds: next });
                   else
                     void run(
-                      () => setTableTags(singleTable.id, next),
+                      () => setTableTags(singleTable.id, cur, next),
                       t("tablesMgr.tagsUpdated", { name: singleTable.name }),
                     );
                 }}

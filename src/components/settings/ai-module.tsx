@@ -3,18 +3,22 @@
 // Settings → Moduli: the Assistente AI prototype's switch, knobs and model
 // status. Rendered only in a build with NEXT_PUBLIC_AI_PROTOTYPE=1.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Bot, Gauge, RefreshCw } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SaveBar } from "@/components/settings/shared/save-bar";
+import { useUnsavedGuard } from "@/components/settings/shared/use-unsaved-guard";
 import { ModuleSwitch, NumberField } from "@/components/settings/smart-floor-module";
 import { aiFetch } from "@/lib/ai/client";
 import type { AiHealthResponse } from "@/lib/ai/contracts/health";
 import { AI_LIMITS, updateAiSettings } from "@/lib/ai/settings";
 import type { AiSettings } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
+import { rebaseDraft } from "@/lib/settings/draft";
 import { useAiStore } from "@/stores/ai-store";
 
 type Draft = { kitchen: string; bar: string; overlap: string };
@@ -40,7 +44,15 @@ export function AiModule({ settings }: { settings: AiSettings }) {
   const [healthError, setHealthError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
 
-  useEffect(() => setDraft(toDraft(settings)), [settings]);
+  // The settings were read again (the switch above, another device, coming back
+  // to this window): take the values that changed, keep what is being typed.
+  const stored = useRef(toDraft(settings));
+  useEffect(() => {
+    const before = stored.current;
+    const after = toDraft(settings);
+    stored.current = after;
+    setDraft((prev) => rebaseDraft(prev, before, after));
+  }, [settings]);
 
   const check = useCallback(async (bench: boolean) => {
     setChecking(true);
@@ -66,6 +78,7 @@ export function AiModule({ settings }: { settings: AiSettings }) {
     kitchen !== settings.kitchen_late_minutes ||
     bar !== settings.bar_late_minutes ||
     overlapPct !== Math.round(settings.custom_dish_min_overlap * 100);
+  const { dialog: leaveDialog } = useUnsavedGuard(dirty);
 
   async function run(action: () => Promise<void>, success: string) {
     setBusy(true);
@@ -74,7 +87,7 @@ export function AiModule({ settings }: { settings: AiSettings }) {
       await refresh();
       toast.success(success);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
     } finally {
       setBusy(false);
     }
@@ -92,7 +105,7 @@ export function AiModule({ settings }: { settings: AiSettings }) {
           <div className="min-w-0 flex-1">
             <CardTitle className="flex items-center gap-2 text-lg">
               {t("ai.module.title")}
-              <Badge variant="outline" className="border-amber-500 text-amber-600">
+              <Badge variant="outline" className="border-amber-500 text-amber-700">
                 {t("ai.prototype")}
               </Badge>
             </CardTitle>
@@ -143,43 +156,20 @@ export function AiModule({ settings }: { settings: AiSettings }) {
             />
           </div>
           <p className="text-xs text-muted-foreground">{t("ai.module.overlapHelp")}</p>
-          {dirty && (
-            <div className="flex gap-2">
-              <Button
-                disabled={!valid || busy}
-                onClick={() =>
-                  void run(
-                    () =>
-                      updateAiSettings({
-                        kitchen_late_minutes: kitchen!,
-                        bar_late_minutes: bar!,
-                        custom_dish_min_overlap: overlapPct! / 100,
-                      }),
-                    t("ai.module.saved"),
-                  )
-                }
-              >
-                {t("common.save")}
-              </Button>
-              <Button variant="outline" onClick={() => setDraft(toDraft(settings))}>
-                {t("common.cancel")}
-              </Button>
-            </div>
-          )}
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0 pb-3">
           <CardTitle className="flex items-center gap-2 text-lg">
             <Gauge className="h-5 w-5" /> {t("ai.module.status")}
           </CardTitle>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={checking} onClick={() => void check(false)}>
+            <Button variant="outline" className="h-11" disabled={checking} onClick={() => void check(false)}>
               <RefreshCw className="mr-1 h-4 w-4" />
               {t("common.retry")}
             </Button>
-            <Button size="sm" disabled={checking || !o?.installed} onClick={() => void check(true)}>
+            <Button className="h-11" disabled={checking || !o?.installed} onClick={() => void check(true)}>
               {t("ai.module.speedTest")}
             </Button>
           </div>
@@ -193,7 +183,7 @@ export function AiModule({ settings }: { settings: AiSettings }) {
             <>
               <Row label={t("ai.module.host")}>
                 {o.host} —{" "}
-                <span className={o.reachable ? "text-emerald-600" : "text-destructive"}>
+                <span className={o.reachable ? "text-emerald-700" : "text-destructive"}>
                   {t(o.reachable ? "ai.module.online" : "ai.module.offline")}
                 </span>
                 {o.version && ` (Ollama ${o.version})`}
@@ -220,6 +210,26 @@ export function AiModule({ settings }: { settings: AiSettings }) {
           ) : null}
         </CardContent>
       </Card>
+
+      {/* One save for the thresholds; the switch above saves at once */}
+      <SaveBar
+        dirty={dirty}
+        busy={busy}
+        problem={valid ? null : t("smartFloor.fixFields")}
+        onDiscard={() => setDraft(toDraft(settings))}
+        onSave={() =>
+          void run(
+            () =>
+              updateAiSettings({
+                kitchen_late_minutes: kitchen!,
+                bar_late_minutes: bar!,
+                custom_dish_min_overlap: overlapPct! / 100,
+              }),
+            t("ai.module.saved"),
+          )
+        }
+      />
+      {leaveDialog}
     </div>
   );
 }

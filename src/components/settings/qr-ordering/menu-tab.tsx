@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, EyeOff, Search, TriangleAlert } from "lucide-react";
+import { useUnsavedGuard } from "@/components/settings/shared/use-unsaved-guard";
+import { errorText } from "@/lib/settings/error-text";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -42,6 +44,24 @@ export function QrMenuTab() {
   const [result, setResult] = useState<OnlineItemsPage | null>(null);
   const [loadingItems, setLoadingItems] = useState(false);
 
+  // typed and not saved yet, by dish: kept while moving between pages,
+  // categories and searches
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, { text: string; saved: string }>>(
+    new Map(),
+  );
+  const unsaved = Array.from(drafts.values()).filter((d) => d.text.trim() !== d.saved).length;
+  const { dialog } = useUnsavedGuard(unsaved > 0);
+
+  function setDraft(item: OnlineMenuItem, text: string) {
+    setDrafts((cur) => {
+      const saved = item.description ?? "";
+      const next = new Map(cur);
+      if (text === saved) next.delete(item.id);
+      else next.set(item.id, { text, saved });
+      return next;
+    });
+  }
+
   const loadCategories = useCallback(async () => {
     try {
       const [cats, counts] = await Promise.all([fetchCategories(), fetchHiddenCounts()]);
@@ -49,7 +69,7 @@ export function QrMenuTab() {
       setHidden(counts);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("common.somethingWrong"));
+      setError(errorText(e, t));
     }
   }, [t]);
   useEffect(() => {
@@ -70,7 +90,7 @@ export function QrMenuTab() {
     setLoadingItems(true);
     fetchOnlineItemsPage({ categoryId, search: query, page })
       .then((r) => alive && setResult(r))
-      .catch((e) => alive && toast.error(e instanceof Error ? e.message : t("common.somethingWrong")))
+      .catch((e) => alive && toast.error(errorText(e, t)))
       .finally(() => alive && setLoadingItems(false));
     return () => {
       alive = false;
@@ -88,7 +108,7 @@ export function QrMenuTab() {
       await setCategoryVisibleOnline(cat.id, visible);
     } catch (e) {
       setCategories((cur) => cur?.map((c) => (c.id === cat.id ? cat : c)) ?? cur);
-      toast.error(e instanceof Error ? e.message : t("qr.settings.saveFailed"));
+      toast.error(errorText(e, t, t("qr.settings.saveFailed")));
     }
   }
 
@@ -110,7 +130,7 @@ export function QrMenuTab() {
     } catch (e) {
       patchItem(item.id, { visible_online: item.visible_online });
       void loadCategories();
-      toast.error(e instanceof Error ? e.message : t("qr.settings.saveFailed"));
+      toast.error(errorText(e, t, t("qr.settings.saveFailed")));
     }
   }
 
@@ -120,7 +140,7 @@ export function QrMenuTab() {
         <CardContent className="flex items-center gap-3 py-5 text-sm">
           <TriangleAlert className="h-5 w-5 text-destructive" />
           <span className="flex-1">{error}</span>
-          <Button variant="outline" size="sm" onClick={() => void loadCategories()}>
+          <Button variant="outline" className="h-11" onClick={() => void loadCategories()}>
             {t("common.retry")}
           </Button>
         </CardContent>
@@ -216,6 +236,12 @@ export function QrMenuTab() {
             />
           </div>
 
+          {unsaved > 0 && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("settingsUi.unsavedDescriptions", { count: unsaved })}
+            </p>
+          )}
+
           <div className={cn("flex flex-col gap-2", loadingItems && "opacity-60")}>
             {result && result.items.length === 0 && !loadingItems && (
               <p className="py-8 text-center text-sm text-muted-foreground">{t("qr.menu.noItems")}</p>
@@ -227,7 +253,12 @@ export function QrMenuTab() {
                 categoryName={categoryId ? null : catById.get(item.category_id)?.name ?? null}
                 categoryHidden={catById.get(item.category_id)?.visible_online === false}
                 onToggle={(v) => void toggleItem(item, v)}
-                onDescription={(d) => patchItem(item.id, { description: d })}
+                draft={drafts.get(item.id)?.text ?? null}
+                onDraft={(text) => setDraft(item, text)}
+                onDescription={(d) => {
+                  patchItem(item.id, { description: d });
+                  setDraft({ ...item, description: d }, d ?? "");
+                }}
               />
             ))}
           </div>
@@ -257,6 +288,7 @@ export function QrMenuTab() {
           )}
         </div>
       </div>
+      {dialog}
     </div>
   );
 }
@@ -265,19 +297,23 @@ function ItemRow({
   item,
   categoryName,
   categoryHidden,
+  draft: typed,
   onToggle,
+  onDraft,
   onDescription,
 }: {
   item: OnlineMenuItem;
   categoryName: string | null;
   categoryHidden: boolean;
+  /** null: nothing typed that is not saved */
+  draft: string | null;
   onToggle: (visible: boolean) => void;
+  onDraft: (text: string) => void;
   onDescription: (d: string | null) => void;
 }) {
   const t = useT();
-  const [draft, setDraft] = useState(item.description ?? "");
   const [saving, setSaving] = useState(false);
-  useEffect(() => setDraft(item.description ?? ""), [item.description]);
+  const draft = typed ?? item.description ?? "";
   const dirty = draft.trim() !== (item.description ?? "");
 
   async function saveDescription() {
@@ -286,7 +322,7 @@ function ItemRow({
       onDescription(await setItemDescription(item.id, draft));
       toast.success(t("qr.menu.descriptionSaved"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("qr.settings.saveFailed"));
+      toast.error(errorText(e, t, t("qr.settings.saveFailed")));
     } finally {
       setSaving(false);
     }
@@ -336,7 +372,8 @@ function ItemRow({
           >
             <textarea
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => onDraft(e.target.value)}
+              readOnly={saving}
               rows={2}
               maxLength={500}
               placeholder={t("qr.menu.descriptionPlaceholder")}

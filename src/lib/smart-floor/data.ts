@@ -1,3 +1,4 @@
+import { DbError } from "@/lib/db-error";
 import { fetchReservationsBetween } from "@/lib/api";
 import { fetchFloorMaps } from "@/lib/floor/maps";
 import { fetchTablesWithTags, fetchTableTags } from "@/lib/settings-api";
@@ -14,7 +15,7 @@ import type { OpenBill } from "./walk-in";
 
 export async function fetchJoinRules(): Promise<TableJoinRule[]> {
   const { data, error } = await getSupabase().from("table_join_rules").select("*");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -51,7 +52,7 @@ export async function setJoinRule(
     joinable === null
       ? await sb.from("table_join_rules").delete().match({ table_a, table_b })
       : await sb.from("table_join_rules").upsert({ table_a, table_b, joinable });
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** Drop every exception between tables of these (one map's) tables */
@@ -62,7 +63,7 @@ export async function clearJoinRules(tableIds: string[]): Promise<void> {
     .delete()
     .in("table_a", tableIds)
     .in("table_b", tableIds);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 // ZONES (tables of different zones are never pushed together) ---------------------
@@ -73,7 +74,7 @@ export async function fetchZones(): Promise<FloorZone[]> {
     .select("*")
     .order("sort_order")
     .order("name");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -83,7 +84,7 @@ export async function createZone(mapId: string, name: string, sortOrder: number)
     .insert({ map_id: mapId, name: name.trim(), sort_order: sortOrder })
     .select("*")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -92,13 +93,13 @@ export async function renameZone(id: string, name: string): Promise<void> {
     .from("floor_zones")
     .update({ name: name.trim() })
     .eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** Its tables are left with no zone */
 export async function deleteZone(id: string): Promise<void> {
   const { error } = await getSupabase().from("floor_zones").delete().eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** Put tables in a zone of their room (null = no zone) */
@@ -108,7 +109,7 @@ export async function setTablesZone(tableIds: string[], zoneId: string | null): 
     .from("tables")
     .update({ zone_id: zoneId })
     .in("id", tableIds);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /**
@@ -127,7 +128,7 @@ export async function setDividerOff(
     .from("floor_maps")
     .update({ elements })
     .eq("id", map.id);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return elements;
 }
 
@@ -141,7 +142,7 @@ export async function fetchOpenBills(finishingCategoryIds: string[]): Promise<Op
     .select("table_id, preconto_at, order_items(created_at, menu_items(category_id))")
     .eq("status", "open")
     .eq("order_type", "dine_in");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   const finishing = new Set(finishingCategoryIds);
   const rows = data as unknown as {
     table_id: string | null;

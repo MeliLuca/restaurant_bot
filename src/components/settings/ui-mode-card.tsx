@@ -2,8 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { useT } from "@/lib/i18n/use-translation";
 import { MOBILE_ROOT } from "@/lib/mobile-route";
 import { useUiModeStore, type UiMode } from "@/stores/ui-mode-store";
@@ -38,22 +45,28 @@ export function UiModeCard() {
     <Card>
       <CardHeader>
         <CardTitle className="text-lg">{t("m.uiMode")}</CardTitle>
+        <CardDescription>{t("m.uiModeHelp")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-center gap-3">
-        {OPTIONS.map(({ mode: m, labelKey }) => (
-          <Button
-            key={m}
-            variant={hydrated && mode === m ? "default" : "outline"}
-            className="h-11"
-            onClick={() => {
-              setMode(m);
-              if (m === "mobile") router.push(`${MOBILE_ROOT}/tables`);
-            }}
-          >
-            {t(labelKey)}
-          </Button>
-        ))}
-        <span className="text-sm text-muted-foreground">{t("m.uiModeHelp")}</span>
+        {OPTIONS.map(({ mode: m, labelKey }) => {
+          const on = hydrated && mode === m;
+          return (
+            <Button
+              key={m}
+              variant={on ? "default" : "outline"}
+              className="h-11"
+              aria-pressed={on}
+              onClick={() => {
+                setMode(m);
+                if (m === "mobile") router.push(`${MOBILE_ROOT}/tables`);
+              }}
+            >
+              {/* not colour alone */}
+              {on && <Check className="mr-1.5 h-4 w-4" aria-hidden />}
+              {t(labelKey)}
+            </Button>
+          );
+        })}
       </CardContent>
     </Card>
   );

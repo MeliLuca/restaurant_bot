@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       ctx.meta,
       preconto ? "PRECONTO" : "CONTO",
     );
-    // No active CASSA printer (switched off in Impostazioni → Stampanti, e.g.
+    // No active CASSA printer (switched off in Impostazioni → Stampa, e.g.
     // while it is unplugged): nothing to print, and that is not an error —
     // checkout must stay quiet. The pre-conto is still stamped below.
     if (!payload) {

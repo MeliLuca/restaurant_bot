@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { FloorMapEditor } from "@/components/settings/floor-map-editor";
@@ -48,7 +49,7 @@ export default function FloorMapEditorPage() {
       setMap(found);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("floorMapsMgr.failedLoad"));
+      setError(errorText(e, t, t("floorMapsMgr.failedLoad")));
     } finally {
       setLoading(false);
     }

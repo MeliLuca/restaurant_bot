@@ -1,92 +1,97 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { TriangleAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { SettingsNav } from "@/components/settings/settings-nav";
-import { SmartFloorModule } from "@/components/settings/smart-floor-module";
-import { AiModule } from "@/components/settings/ai-module";
-import { fetchCategories } from "@/lib/api";
-import { fetchTableTags } from "@/lib/settings-api";
-import type { Category, TableTag } from "@/lib/database.types";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Bot, Sparkles } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
+import { ModuleRow } from "@/components/settings/modules/module-row";
+import { SettingsPage } from "@/components/settings/shared/settings-page";
+import { Badge } from "@/components/ui/badge";
+import { updateAiSettings } from "@/lib/ai/settings";
 import { useT } from "@/lib/i18n/use-translation";
-import { usePermission } from "@/stores/auth-store";
+import { updateSmartFloorSettings } from "@/lib/smart-floor/settings";
+import { useAiModule, useAiStore } from "@/stores/ai-store";
 import { useSmartFloor, useSmartFloorStore } from "@/stores/smart-floor-store";
-import { useAiModule } from "@/stores/ai-store";
 
+/**
+ * The modules, one row each. Every row reads its own settings, so one that
+ * fails does not take the others with it. A new module is one more row.
+ */
 export default function ModulesSettingsPage() {
   const t = useT();
-  const canManage = usePermission("manage_floor");
-  const { settings, error: settingsError } = useSmartFloor();
-  const refreshSettings = useSmartFloorStore((s) => s.refresh);
+  const smartFloor = useSmartFloor();
+  const refreshSmartFloor = useSmartFloorStore((s) => s.refresh);
   // Assistente AI prototype: only in a build that carries it
   const ai = useAiModule();
-  const [tags, setTags] = useState<TableTag[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const refreshAi = useAiStore((s) => s.refresh);
+  const [busy, setBusy] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    if (!canManage) {
-      setLoading(false);
-      return;
-    }
+  async function toggle(id: string, action: () => Promise<void>, success: string) {
+    setBusy(id);
     try {
-      const [tg, cats] = await Promise.all([
-        fetchTableTags(),
-        fetchCategories(),
-        refreshSettings(),
-      ]);
-      setTags(tg);
-      setCategories(cats);
-      setError(null);
+      await action();
+      toast.success(success);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("smartFloor.loadFailed"));
+      toast.error(errorText(e, t));
     } finally {
-      setLoading(false);
+      setBusy(null);
     }
-  }, [canManage, refreshSettings, t]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  const shownError = error ?? (settings ? null : settingsError);
+  }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 p-4 sm:p-6">
-      <h1 className="text-2xl font-bold">{t("settings.title")}</h1>
-      <SettingsNav />
+    <SettingsPage>
+      <p className="text-sm text-muted-foreground">{t("settingsAdmin.modulesIntro")}</p>
 
-      {!canManage ? (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            {t("smartFloor.needsPermission")}
-          </CardContent>
-        </Card>
-      ) : shownError ? (
-        <Card>
-          <CardContent className="flex items-center gap-3 py-5 text-sm">
-            <TriangleAlert className="h-5 w-5 text-destructive" />
-            <span className="flex-1">{shownError}</span>
-            <Button variant="outline" size="sm" onClick={() => void refresh()}>
-              {t("common.retry")}
-            </Button>
-          </CardContent>
-        </Card>
-      ) : loading || !settings ? (
-        <div className="h-64 animate-pulse rounded-xl bg-muted" />
-      ) : (
-        <SmartFloorModule
-          settings={settings}
-          tags={tags}
-          categories={categories}
-          onChanged={refresh}
+      <ModuleRow
+        icon={<Sparkles className="h-5 w-5" />}
+        iconClass="bg-primary text-primary-foreground"
+        name={t("smartFloor.moduleName")}
+        description={t("smartFloor.moduleDescription")}
+        href="/settings/modules/smart-floor"
+        enabled={smartFloor.settings?.enabled ?? null}
+        busy={busy === "smart-floor"}
+        error={smartFloor.error}
+        onRetry={() => void refreshSmartFloor()}
+        onToggle={(on) =>
+          void toggle(
+            "smart-floor",
+            async () => {
+              await updateSmartFloorSettings({ enabled: on });
+              await refreshSmartFloor();
+            },
+            t(on ? "smartFloor.turnedOn" : "smartFloor.turnedOff"),
+          )
+        }
+      />
+
+      {ai.available && (
+        <ModuleRow
+          icon={<Bot className="h-5 w-5" />}
+          iconClass="bg-violet-600 text-white"
+          name={t("ai.module.title")}
+          badge={
+            <Badge variant="outline" className="border-amber-500 text-amber-700">
+              {t("ai.prototype")}
+            </Badge>
+          }
+          description={t("ai.module.description")}
+          href="/settings/modules/ai"
+          enabled={ai.settings?.enabled ?? null}
+          busy={busy === "ai"}
+          error={ai.error}
+          onRetry={() => void refreshAi()}
+          onToggle={(on) =>
+            void toggle(
+              "ai",
+              async () => {
+                await updateAiSettings({ enabled: on });
+                await refreshAi();
+              },
+              t(on ? "ai.module.enabled" : "ai.module.disabled"),
+            )
+          }
         />
       )}
-
-      {canManage && ai.available && ai.settings && <AiModule settings={ai.settings} />}
-    </div>
+    </SettingsPage>
   );
 }

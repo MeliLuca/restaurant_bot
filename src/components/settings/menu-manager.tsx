@@ -1,20 +1,17 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   Ban,
-  Carrot,
   Check,
-  LayoutGrid,
-  MessageSquareText,
   Pencil,
   Plus,
   Search,
   Trash2,
   UtensilsCrossed,
-  X,
 } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -26,48 +23,41 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { formatMoney } from "@/lib/constants";
 import {
-  createCategory,
-  createIngredient,
-  createLineNote,
   createMenuItem,
-  deleteCategory,
-  deleteIngredient,
-  deleteLineNote,
   deleteMenuItem,
-  fetchLineNotes,
-  setLineNoteCategories,
-  type LineNoteWithCategories,
   setMenuItemIngredients,
-  updateIngredient,
   updateMenuItem,
   updateMenuItems,
   type MenuItemWithIngredients,
-  setCategoryPrinter,
 } from "@/lib/settings-api";
 import type {
   Category,
   Ingredient,
-  LineNote,
   Printer,
 } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
+import { toggleAllShown, toggleOne } from "@/lib/settings/list";
 import { buildHaystack, normalize, tokenize } from "@/lib/menu-search";
-import { dishesUsingIngredient } from "@/lib/ingredient-dishes";
 import { CategoryPicker } from "./category-picker";
+import { CategoriesTab } from "./menu/categories-tab";
+import { IngredientsTab } from "./menu/ingredients-tab";
+import { LineNotesTab } from "./menu/line-notes-tab";
+import { parseCost } from "./menu/parse-cost";
+import { CheckBox } from "./shared/check-box";
+import { ConfirmDeleteDialog } from "./shared/confirm-delete-dialog";
+import { ListSearch } from "./shared/list-search";
+import { SelectionBar } from "./shared/selection-bar";
 import { cn } from "@/lib/utils";
 
+export const MENU_TABS = ["items", "categories", "ingredients", "notes"] as const;
+export type MenuTab = (typeof MENU_TABS)[number];
+
 interface MenuManagerProps {
+  /** Which tab of the page is open; this stays mounted so Voci keeps its search */
+  tab: MenuTab;
   categories: Category[];
   items: MenuItemWithIngredients[];
   ingredients: Ingredient[];
@@ -78,15 +68,8 @@ interface MenuManagerProps {
 /** How many result rows to render before asking for a "show more" click. */
 const PAGE_SIZE = 50;
 
-/** Optional cost input: "" = unknown (null), else a number ≥ 0; undefined = invalid */
-function parseCost(raw: string): number | null | undefined {
-  const s = raw.trim().replace(",", ".");
-  if (s === "") return null;
-  const n = Number(s);
-  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : undefined;
-}
-
 export function MenuManager({
+  tab,
   categories,
   items,
   ingredients,
@@ -95,7 +78,6 @@ export function MenuManager({
 }: MenuManagerProps) {
   const t = useT();
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"items" | "library">("items");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingItem, setEditingItem] =
     useState<MenuItemWithIngredients | null>(null);
@@ -105,32 +87,30 @@ export function MenuManager({
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const deferredQuery = useDeferredValue(query);
 
-  async function run(action: () => Promise<void>, success: string) {
+  async function run(action: () => Promise<void>, success: string): Promise<boolean> {
     setBusy(true);
     try {
       await action();
       await onChanged();
       toast.success(success);
+      return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
-  // Multi-select for bulk edits. Cleared whenever the visible set changes (see
-  // the effect below), so an action can only ever reach rows the user just saw
-  // — selecting every pizza, switching to Bruschette and hitting a toggle must
-  // not silently rewrite the pizzas too.
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-
-  function toggleSelected(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }
+  // Multi-select for bulk edits. Like in every other list, changing the search
+  // or the category keeps it; the bar says how many of the picked rows are out
+  // of view, so an action never reaches forgotten ones silently.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  // deleted meanwhile: out of the selection
+  const selected = useMemo(
+    () => new Set(items.filter((i) => picked.has(i.id)).map((i) => i.id)),
+    [items, picked],
+  );
 
   /** Same field applied to every selected row, in one request per chunk.
    * Deliberately not routed through `run`: the selection has to survive a
@@ -145,10 +125,10 @@ export function MenuManager({
     try {
       await updateMenuItems(ids, fields);
       await onChanged();
-      setSelected(new Set());
+      setPicked(new Set());
       toast.success(success);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
     } finally {
       setBusy(false);
     }
@@ -225,31 +205,17 @@ export function MenuManager({
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-    setSelected(new Set());
   }, [deferredQuery, categoryFilter]);
 
   const browsing = words.length > 0 || categoryFilter !== "all";
   const visible = results.slice(0, visibleCount);
-  const allResultsSelected =
-    results.length > 0 && results.every((r) => selected.has(r.id));
+  const resultIds = results.map((r) => r.id);
+  const selectedShown = browsing ? resultIds.filter((id) => selected.has(id)).length : 0;
   const categoryName = (id: string) =>
     categories.find((c) => c.id === id)?.name ?? "";
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        <TabPill
-          active={tab === "items"}
-          label={t("menu.tabItems")}
-          onClick={() => setTab("items")}
-        />
-        <TabPill
-          active={tab === "library"}
-          label={t("menu.tabLibrary")}
-          onClick={() => setTab("library")}
-        />
-      </div>
-
       {tab === "items" && (
       <Card>
         <CardHeader>
@@ -258,7 +224,7 @@ export function MenuManager({
               <UtensilsCrossed className="h-5 w-5" /> {t("menu.menuTitle")}
             </CardTitle>
             <Button
-              className="h-10"
+              className="h-11"
               disabled={busy || categories.length === 0}
               onClick={() =>
                 openCreate(
@@ -273,27 +239,14 @@ export function MenuManager({
           </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("menu.searchPlaceholder")}
-              className="h-12 pl-9 pr-10"
-              autoFocus
-              aria-label={t("menu.searchPlaceholder")}
-            />
-            {query && (
-              <button
-                type="button"
-                aria-label={t("menu.clearSearchAria")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                onClick={() => setQuery("")}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+          <ListSearch
+            value={query}
+            onChange={setQuery}
+            placeholder={t("menu.searchPlaceholder")}
+            shown={browsing ? results.length : null}
+            total={items.length}
+            autoFocus
+          />
 
           <div className="flex gap-2 overflow-x-auto pb-1">
             <CategoryChip
@@ -317,100 +270,17 @@ export function MenuManager({
 
           {browsing ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-muted-foreground">
-                  {results.length === 1
-                    ? t("menu.resultsOne")
-                    : t("menu.resultsMany", { count: results.length })}
-                </p>
-                {results.length > 0 && (
-                  <button
-                    type="button"
-                    className="text-sm font-medium text-primary hover:underline"
-                    onClick={() =>
-                      setSelected(
-                        allResultsSelected
-                          ? new Set()
-                          : new Set(results.map((r) => r.id)),
-                      )
-                    }
-                  >
-                    {allResultsSelected
-                      ? t("menu.clearSelection")
-                      : t("menu.selectAllResults", { count: results.length })}
-                  </button>
-                )}
-              </div>
-
-              {selected.size > 0 && (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 p-2">
-                  <span className="px-1 text-sm font-medium">
-                    {t("menu.selectedCount", { count: selected.size })}
+              {results.length > 0 && (
+                <div className="flex items-center gap-1 border-b text-sm font-medium">
+                  <CheckBox
+                    label={t("menu.selectAllResults", { count: results.length })}
+                    checked={selectedShown === results.length}
+                    mixed={selectedShown > 0}
+                    onChange={() => setPicked(toggleAllShown(selected, resultIds))}
+                  />
+                  <span aria-hidden>
+                    {t("menu.selectAllResults", { count: results.length })}
                   </span>
-                  <div className="ml-auto flex flex-wrap gap-2">
-                    <Button
-                      variant="outline"
-                      className="h-10"
-                      disabled={busy}
-                      onClick={() =>
-                        bulkUpdate(
-                          { allows_variations: true },
-                          t("menu.bulkVariationsOn", { count: selected.size }),
-                        )
-                      }
-                    >
-                      <Check className="mr-1 h-4 w-4" />
-                      {t("menu.bulkAllowVariations")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="h-10"
-                      disabled={busy}
-                      onClick={() =>
-                        bulkUpdate(
-                          { allows_variations: false },
-                          t("menu.bulkVariationsOff", { count: selected.size }),
-                        )
-                      }
-                    >
-                      <Ban className="mr-1 h-4 w-4" />
-                      {t("menu.bulkBlockVariations")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="h-10"
-                      disabled={busy}
-                      onClick={() =>
-                        bulkUpdate(
-                          { is_available: true },
-                          t("menu.bulkOnMenu", { count: selected.size }),
-                        )
-                      }
-                    >
-                      {t("menu.onMenu")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="h-10"
-                      disabled={busy}
-                      onClick={() =>
-                        bulkUpdate(
-                          { is_available: false },
-                          t("menu.bulkOffMenu", { count: selected.size }),
-                        )
-                      }
-                    >
-                      {t("menu.offMenu")}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      className="h-10"
-                      disabled={busy}
-                      onClick={() => setSelected(new Set())}
-                    >
-                      {t("menu.clearSelection")}
-                    </Button>
-                  </div>
                 </div>
               )}
               {results.length === 0 && (
@@ -443,7 +313,7 @@ export function MenuManager({
                         run={run}
                         onEdit={openEdit}
                         selected={selected.has(item.id)}
-                        onToggleSelect={toggleSelected}
+                        onToggleSelect={(id) => setPicked(toggleOne(selected, id))}
                       />
                     </div>
                   );
@@ -469,31 +339,81 @@ export function MenuManager({
               </p>
             </div>
           )}
+
+          <SelectionBar
+            count={selected.size}
+            hidden={selected.size - selectedShown}
+            onClear={() => setPicked(new Set())}
+          >
+            <Button
+              variant="outline"
+              className="h-11"
+              disabled={busy}
+              onClick={() =>
+                bulkUpdate({ allows_variations: true }, t("menu.bulkVariationsOn", { count: selected.size }))
+              }
+            >
+              <Check className="mr-1 h-4 w-4" />
+              {t("menu.bulkAllowVariations")}
+            </Button>
+            <Button
+              variant="outline"
+              className="h-11"
+              disabled={busy}
+              onClick={() =>
+                bulkUpdate({ allows_variations: false }, t("menu.bulkVariationsOff", { count: selected.size }))
+              }
+            >
+              <Ban className="mr-1 h-4 w-4" />
+              {t("menu.bulkBlockVariations")}
+            </Button>
+            <Button
+              variant="outline"
+              className="h-11"
+              disabled={busy}
+              onClick={() =>
+                bulkUpdate({ is_available: true }, t("menu.bulkOnMenu", { count: selected.size }))
+              }
+            >
+              {t("menu.onMenu")}
+            </Button>
+            <Button
+              variant="outline"
+              className="h-11"
+              disabled={busy}
+              onClick={() =>
+                bulkUpdate({ is_available: false }, t("menu.bulkOffMenu", { count: selected.size }))
+              }
+            >
+              {t("menu.offMenu")}
+            </Button>
+          </SelectionBar>
         </CardContent>
       </Card>
       )}
 
-      {tab === "library" && (
-        <>
-          <CategoriesCard
-            categories={categories}
-            printers={printers}
-            stats={categoryStats}
-            busy={busy}
-            run={run}
-          />
-
-          <IngredientsCard
-            ingredients={ingredients}
-            items={items}
-            categories={categories}
-            busy={busy}
-            run={run}
-          />
-
-          <LineNotesCard categories={categories} />
-        </>
+      {tab === "categories" && (
+        <CategoriesTab
+          categories={categories}
+          printers={printers}
+          stats={categoryStats}
+          busy={busy}
+          run={run}
+          onChanged={onChanged}
+        />
       )}
+
+      {tab === "ingredients" && (
+        <IngredientsTab
+          ingredients={ingredients}
+          items={items}
+          categories={categories}
+          busy={busy}
+          run={run}
+        />
+      )}
+
+      {tab === "notes" && <LineNotesTab categories={categories} />}
 
       <MenuItemDialog
         open={dialogOpen}
@@ -507,159 +427,6 @@ export function MenuManager({
         onSaved={onChanged}
       />
     </>
-  );
-}
-
-function TabPill({
-  active,
-  label,
-  onClick,
-}: {
-  active: boolean;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={cn(
-        "flex h-11 items-center rounded-full border px-4 text-sm font-medium transition-colors",
-        active
-          ? "border-primary bg-primary text-primary-foreground"
-          : "text-muted-foreground hover:bg-accent",
-      )}
-    >
-      {label}
-    </button>
-  );
-}
-
-function CategoriesCard({
-  categories,
-  printers,
-  stats,
-  busy,
-  run,
-}: {
-  categories: Category[];
-  printers: Printer[];
-  stats: Map<string, { total: number; off: number }>;
-  busy: boolean;
-  run: (action: () => Promise<void>, success: string) => Promise<void>;
-}) {
-  const t = useT();
-  const [newCategory, setNewCategory] = useState("");
-
-  async function handleAdd(e: React.FormEvent) {
-    e.preventDefault();
-    const name = newCategory.trim();
-    if (!name) return;
-    await run(
-      () => createCategory(name, categories.length + 1),
-      t("menu.categoryCreated", { name }),
-    );
-    setNewCategory("");
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <LayoutGrid className="h-5 w-5" /> {t("menu.categoriesTitle")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div>
-          {categories.map((c, idx) => {
-            const s = stats.get(c.id) ?? { total: 0, off: 0 };
-            return (
-              <div key={c.id}>
-                {idx > 0 && <Separator className="my-1" />}
-                <div className="flex items-center gap-3 py-1.5">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium">{c.name}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {s.total === 1
-                        ? t("menu.categoryItemsOne")
-                        : t("menu.categoryItemsMany", { count: s.total })}
-                      {s.off > 0 &&
-                        ` · ${t("menu.offMenuCount", { count: s.off })}`}
-                    </div>
-                  </div>
-                  <Select
-                    value={c.target_printer_id ?? NO_PRINTER}
-                    disabled={busy}
-                    onValueChange={(v) => {
-                      const printerId = v === NO_PRINTER ? null : v;
-                      const printer = printers.find((p) => p.id === printerId);
-                      run(
-                        () => setCategoryPrinter(c.id, printerId),
-                        t("menu.categoryPrinterSaved", {
-                          name: c.name,
-                          printer: printer?.name ?? t("menu.noPrinterShort"),
-                        }),
-                      );
-                    }}
-                  >
-                    <SelectTrigger
-                      className="h-10 w-44 shrink-0 sm:w-56"
-                      aria-label={t("menu.categoryPrinterAria", { name: c.name })}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NO_PRINTER}>
-                        {t("menu.noPrinterShort")}
-                      </SelectItem>
-                      {printers.map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-10 w-10 shrink-0 text-muted-foreground"
-                    aria-label={t("menu.deleteCategoryAria", { name: c.name })}
-                    disabled={busy}
-                    onClick={() =>
-                      run(
-                        () => deleteCategory(c.id),
-                        t("menu.categoryDeleted", { name: c.name }),
-                      )
-                    }
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <form onSubmit={handleAdd} className="flex gap-2">
-          <Input
-            value={newCategory}
-            onChange={(e) => setNewCategory(e.target.value)}
-            placeholder={t("menu.newCategoryPlaceholder")}
-            className="h-12"
-            aria-label={t("menu.newCategoryAria")}
-          />
-          <Button
-            type="submit"
-            className="h-12"
-            disabled={busy || !newCategory.trim()}
-          >
-            <Plus className="mr-1 h-4 w-4" /> {t("menu.addCategory")}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
   );
 }
 
@@ -677,9 +444,10 @@ function CategoryChip({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "shrink-0 rounded-full border px-3 py-1.5 text-sm transition-colors",
+        "min-h-11 shrink-0 rounded-full border px-4 text-sm transition-colors",
         active
           ? "border-primary bg-primary text-primary-foreground"
           : "text-muted-foreground hover:bg-accent",
@@ -708,7 +476,7 @@ function ItemRow({
 }: {
   item: MenuItemWithIngredients;
   busy: boolean;
-  run: (action: () => Promise<void>, success: string) => Promise<void>;
+  run: (action: () => Promise<void>, success: string) => Promise<boolean>;
   onEdit: (item: MenuItemWithIngredients) => void;
   selected: boolean;
   onToggleSelect: (id: string) => void;
@@ -718,26 +486,17 @@ function ItemRow({
   return (
     <div
       className={cn(
-        "flex items-center gap-3 rounded-md py-1.5",
+        "flex flex-wrap items-center justify-end gap-x-2 rounded-md py-1.5 sm:flex-nowrap",
         selected && "bg-primary/5",
       )}
     >
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={selected}
-        aria-label={t("menu.selectItemAria", { name: item.name })}
-        onClick={() => onToggleSelect(item.id)}
-        className={cn(
-          "flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors",
-          selected
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-input hover:border-foreground/40",
-        )}
-      >
-        {selected && <Check className="h-3.5 w-3.5" />}
-      </button>
-      <div className="min-w-0 flex-1">
+      <CheckBox
+        checked={selected}
+        label={t("menu.selectItemAria", { name: item.name })}
+        onChange={() => onToggleSelect(item.id)}
+      />
+      {/* on a phone the name takes the first line, price and buttons the second */}
+      <div className="min-w-0 flex-1 basis-[calc(100%-3.25rem)] sm:basis-0">
         <div className="flex items-center gap-2">
           {item.codice && (
             <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground tabular-nums">
@@ -779,7 +538,7 @@ function ItemRow({
           )
         }
         className={cn(
-          "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50",
+          "min-h-11 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-colors disabled:opacity-50",
           item.is_available
             ? "border-emerald-600/30 bg-emerald-500/10 text-emerald-700"
             : "border-foreground/20 bg-muted text-muted-foreground",
@@ -790,7 +549,7 @@ function ItemRow({
       <Button
         variant="ghost"
         size="icon"
-        className="h-10 w-10 shrink-0"
+        className="h-11 w-11 shrink-0"
         aria-label={t("menu.editItemAria", { name: item.name })}
         disabled={busy}
         onClick={() => onEdit(item)}
@@ -800,7 +559,7 @@ function ItemRow({
       <Button
         variant="ghost"
         size="icon"
-        className="h-10 w-10 shrink-0 text-muted-foreground"
+        className="h-11 w-11 shrink-0 text-muted-foreground"
         aria-label={t("menu.deleteItemAria", { name: item.name })}
         disabled={busy}
         onClick={() => setConfirmOpen(true)}
@@ -808,642 +567,21 @@ function ItemRow({
         <Trash2 className="h-4 w-4" />
       </Button>
       <ConfirmDeleteDialog
-        name={confirmOpen ? item.name : null}
+        open={confirmOpen}
+        title={t("menu.confirmDeleteTitle", { name: item.name })}
+        confirmLabel={t("menu.deleteItemAria", { name: item.name })}
         busy={busy}
         onClose={() => setConfirmOpen(false)}
-        onConfirm={() =>
-          run(
+        onConfirm={async () => {
+          await run(
             () => deleteMenuItem(item.id),
             t("menu.nameDeleted", { name: item.name }),
-          )
-        }
+          );
+        }}
       />
     </div>
   );
 }
-
-function IngredientsCard({
-  ingredients,
-  items,
-  categories,
-  busy,
-  run,
-}: {
-  ingredients: Ingredient[];
-  items: MenuItemWithIngredients[];
-  categories: Category[];
-  busy: boolean;
-  run: (action: () => Promise<void>, success: string) => Promise<void>;
-}) {
-  const t = useT();
-  const [newIngredient, setNewIngredient] = useState("");
-  const [newPrice, setNewPrice] = useState("");
-  const [filter, setFilter] = useState("");
-  const [editing, setEditing] = useState<Ingredient | null>(null);
-  const [deleting, setDeleting] = useState<Ingredient | null>(null);
-  // the ingredient whose dishes are listed in the side panel
-  const [viewing, setViewing] = useState<Ingredient | null>(null);
-  const viewingGroups = useMemo(
-    () => (viewing ? dishesUsingIngredient(items, categories, viewing.id) : []),
-    [viewing, items, categories],
-  );
-
-  const usage = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const item of items)
-      for (const g of item.ingredients) m.set(g.id, (m.get(g.id) ?? 0) + 1);
-    return m;
-  }, [items]);
-
-  const filtered = useMemo(() => {
-    const f = normalize(filter.trim());
-    return f
-      ? ingredients.filter((g) => normalize(g.name).includes(f))
-      : ingredients;
-  }, [ingredients, filter]);
-
-  const MAX_CHIPS = 80;
-  const shown = filtered.slice(0, MAX_CHIPS);
-
-  async function handleAdd(e: React.FormEvent) {
-    e.preventDefault();
-    const name = newIngredient.trim();
-    if (!name) return;
-    const price = newPrice.trim() === "" ? 0 : Number(newPrice);
-    if (!Number.isFinite(price) || price < 0) {
-      toast.error(t("menu.validIngredientPrice"));
-      return;
-    }
-    await run(
-      () => createIngredient(name, price),
-      t("menu.ingredientAdded", { name }),
-    );
-    setNewIngredient("");
-    setNewPrice("");
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Carrot className="h-5 w-5" /> {t("menu.ingredientsTitle")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {ingredients.length > MAX_CHIPS && (
-          <Input
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder={t("menu.filterIngredientsPlaceholder")}
-            className="h-12"
-            aria-label={t("menu.filterIngredientsPlaceholder")}
-          />
-        )}
-        <div className="flex flex-wrap gap-2">
-          {ingredients.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              {t("menu.noIngredientsYet")}
-            </p>
-          )}
-          {shown.map((g) => (
-            <span
-              key={g.id}
-              className={cn(
-                "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm",
-                viewing?.id === g.id && "border-primary bg-primary/10",
-              )}
-            >
-              <button
-                type="button"
-                className="flex items-center gap-1.5"
-                aria-label={t("menu.ingredientDishesAria", { name: g.name })}
-                onClick={() => setViewing(g)}
-              >
-                {g.name}
-                {g.price > 0 && (
-                  <span className="text-xs tabular-nums text-muted-foreground">
-                    +{formatMoney(g.price)}
-                  </span>
-                )}
-                <span className="text-xs text-muted-foreground">
-                  {usage.get(g.id) ?? 0}
-                </span>
-              </button>
-              <button
-                type="button"
-                aria-label={t("menu.editIngredientAria", { name: g.name })}
-                disabled={busy}
-                className="text-muted-foreground hover:text-foreground disabled:opacity-50"
-                onClick={() => setEditing(g)}
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                aria-label={t("menu.deleteIngredientAria", { name: g.name })}
-                disabled={busy}
-                className="text-muted-foreground hover:text-foreground disabled:opacity-50"
-                onClick={() => setDeleting(g)}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </span>
-          ))}
-          {filtered.length > MAX_CHIPS && (
-            <span className="self-center text-xs text-muted-foreground">
-              {t("menu.moreIngredients", {
-                count: filtered.length - MAX_CHIPS,
-              })}
-            </span>
-          )}
-        </div>
-        <form onSubmit={handleAdd} className="flex gap-2">
-          <Input
-            value={newIngredient}
-            onChange={(e) => setNewIngredient(e.target.value)}
-            placeholder={t("menu.newIngredientPlaceholder")}
-            className="h-12"
-            aria-label={t("menu.newIngredientAria")}
-          />
-          <Input
-            value={newPrice}
-            onChange={(e) => setNewPrice(e.target.value)}
-            type="number"
-            step="0.01"
-            min="0"
-            placeholder="0.00"
-            className="h-12 w-28"
-            aria-label={t("menu.ingredientPrice")}
-          />
-          <Button
-            type="submit"
-            className="h-12"
-            disabled={busy || !newIngredient.trim()}
-          >
-            <Plus className="mr-1 h-4 w-4" /> {t("common.add")}
-          </Button>
-        </form>
-        <p className="text-xs text-muted-foreground">
-          {t("menu.ingredientPriceHelp")}
-        </p>
-      </CardContent>
-      <Sheet open={viewing !== null} onOpenChange={(o) => !o && setViewing(null)}>
-        <SheetContent side="right">
-          {viewing && (
-            <div className="flex h-full flex-col gap-3 px-5 pb-5">
-              <SheetTitle className="text-lg font-semibold">
-                {t("menu.ingredientDishesTitle", { name: viewing.name })}
-              </SheetTitle>
-              <p className="text-sm text-muted-foreground">
-                {t("menu.ingredientDishesCount", {
-                  count: usage.get(viewing.id) ?? 0,
-                })}
-              </p>
-              <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-                {viewingGroups.length === 0 && (
-                  <p className="text-sm text-muted-foreground">
-                    {t("menu.ingredientDishesEmpty")}
-                  </p>
-                )}
-                {viewingGroups.map((grp) => (
-                  <section key={grp.category} className="flex flex-col gap-1">
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      {grp.category}
-                    </h3>
-                    <ul className="flex flex-col">
-                      {grp.dishes.map((d) => (
-                        <li key={d.id} className="border-b py-2 text-sm last:border-b-0">
-                          <span className="font-medium">{d.title}</span>
-                          {d.caption && (
-                            <span className="block text-xs text-muted-foreground">
-                              {d.caption}
-                            </span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-              </div>
-            </div>
-          )}
-        </SheetContent>
-      </Sheet>
-      <ConfirmDeleteDialog
-        name={deleting?.name ?? null}
-        busy={busy}
-        onClose={() => setDeleting(null)}
-        onConfirm={() => {
-          if (!deleting) return;
-          const g = deleting;
-          return run(
-            () => deleteIngredient(g.id),
-            t("menu.nameDeleted", { name: g.name }),
-          );
-        }}
-      >
-        {deleting && (
-          <p className="text-sm">
-            {(usage.get(deleting.id) ?? 0) === 1
-              ? t("menu.confirmDeleteIngredientUsageOne")
-              : t("menu.confirmDeleteIngredientUsage", {
-                  count: usage.get(deleting.id) ?? 0,
-                })}
-          </p>
-        )}
-      </ConfirmDeleteDialog>
-      <IngredientDialog
-        ingredient={editing}
-        busy={busy}
-        run={run}
-        onClose={() => setEditing(null)}
-      />
-    </Card>
-  );
-}
-
-/**
- * Note rapide: the free kitchen instructions ("Ben cotta", "Prima") offered as
- * one-tap buttons in the POS line editor. Owns its own list rather than riding
- * the page's refresh — nothing else on this page reads it.
- */
-function LineNotesCard({ categories }: { categories: Category[] }) {
-  const t = useT();
-  const [notes, setNotes] = useState<LineNoteWithCategories[]>([]);
-  // the note whose categories are open in the side panel
-  const [openId, setOpenId] = useState<string | null>(null);
-  const openNote = notes.find((n) => n.id === openId) ?? null;
-  // the side panel lists categories A→Z, not in menu order
-  const sortedCategories = useMemo(
-    () =>
-      [...categories].sort((a, b) =>
-        a.name.localeCompare(b.name, "it", { sensitivity: "base" }),
-      ),
-    [categories],
-  );
-  const categoryName = useMemo(
-    () => new Map(categories.map((c) => [c.id, c.name])),
-    [categories],
-  );
-
-  function categoriesLabel(n: LineNoteWithCategories): string {
-    const names = n.category_ids
-      .map((id) => categoryName.get(id))
-      .filter((x): x is string => !!x)
-      .sort((a, b) => a.localeCompare(b, "it", { sensitivity: "base" }));
-    return names.length === 0 ? t("menu.lineNoteAllCategories") : names.join(", ");
-  }
-
-  async function toggleCategory(n: LineNoteWithCategories, categoryId: string) {
-    const next = n.category_ids.includes(categoryId)
-      ? n.category_ids.filter((id) => id !== categoryId)
-      : [...n.category_ids, categoryId];
-    setBusy(true);
-    try {
-      await setLineNoteCategories(n.id, next);
-      setNotes((ns) =>
-        ns.map((x) => (x.id === n.id ? { ...x, category_ids: next } : x)),
-      );
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
-    } finally {
-      setBusy(false);
-    }
-  }
-  const [newNote, setNewNote] = useState("");
-  const [deleting, setDeleting] = useState<LineNote | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    fetchLineNotes()
-      .then(setNotes)
-      .catch((e) =>
-        toast.error(e instanceof Error ? e.message : t("common.somethingWrong")),
-      );
-  }, [t]);
-
-  async function run(action: () => Promise<void>, success: string) {
-    setBusy(true);
-    try {
-      await action();
-      setNotes(await fetchLineNotes());
-      toast.success(success);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleAdd(e: React.FormEvent) {
-    e.preventDefault();
-    const name = newNote.trim();
-    if (!name) return;
-    // picked notes are stored comma-joined on the line, so a comma would
-    // split one note into two on the comanda
-    if (name.includes(",")) {
-      toast.error(t("menu.lineNoteNoComma"));
-      return;
-    }
-    await run(() => createLineNote(name), t("menu.lineNoteAdded", { name }));
-    setNewNote("");
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <MessageSquareText className="h-5 w-5" /> {t("menu.lineNotesTitle")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div className="flex flex-wrap gap-2">
-          {notes.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              {t("menu.noLineNotesYet")}
-            </p>
-          )}
-          {notes.map((n) => (
-            <span
-              key={n.id}
-              className={cn(
-                "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm",
-                openId === n.id && "border-primary bg-primary/10",
-              )}
-            >
-              <button
-                type="button"
-                className="flex items-center gap-1.5"
-                title={categoriesLabel(n)}
-                aria-label={t("menu.lineNoteCategoriesAria", { name: n.name })}
-                onClick={() => setOpenId(n.id)}
-              >
-                {n.name}
-                {n.category_ids.length > 0 && (
-                  // limited to some categories: a count, never the list
-                  <span className="rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground">
-                    {n.category_ids.length}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                aria-label={t("menu.deleteLineNoteAria", { name: n.name })}
-                disabled={busy}
-                className="text-muted-foreground hover:text-foreground disabled:opacity-50"
-                onClick={() => setDeleting(n)}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </span>
-          ))}
-        </div>
-        <form onSubmit={handleAdd} className="flex gap-2">
-          <Input
-            value={newNote}
-            onChange={(e) => setNewNote(e.target.value)}
-            placeholder={t("menu.newLineNotePlaceholder")}
-            className="h-12"
-            aria-label={t("menu.newLineNoteAria")}
-          />
-          <Button type="submit" className="h-12" disabled={busy || !newNote.trim()}>
-            <Plus className="mr-1 h-4 w-4" /> {t("common.add")}
-          </Button>
-        </form>
-        <p className="text-xs text-muted-foreground">
-          {t("menu.lineNotesHelp")}
-        </p>
-      </CardContent>
-      <Sheet open={openNote !== null} onOpenChange={(o) => !o && setOpenId(null)}>
-        <SheetContent side="right">
-          {openNote && (
-            <div className="flex h-full flex-col gap-3 px-5 pb-5">
-              <SheetTitle className="text-lg font-semibold">
-                {t("menu.lineNoteCategoriesTitle", { name: openNote.name })}
-              </SheetTitle>
-              <p className="text-sm text-muted-foreground">
-                {t("menu.lineNoteCategoriesHint")}
-              </p>
-              <p className="text-sm">
-                <span className="font-medium">{categoriesLabel(openNote)}</span>
-              </p>
-              <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
-                {sortedCategories.map((c) => {
-                  const on = openNote.category_ids.includes(c.id);
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      disabled={busy}
-                      aria-pressed={on}
-                      onClick={() => toggleCategory(openNote, c.id)}
-                      className={cn(
-                        "flex min-h-11 items-center justify-between rounded-md border px-3 text-left text-sm disabled:opacity-50",
-                        on && "border-primary bg-primary/10 font-medium",
-                      )}
-                    >
-                      {c.name}
-                      {on && <Check className="h-4 w-4 text-primary" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </SheetContent>
-      </Sheet>
-      <ConfirmDeleteDialog
-        name={deleting?.name ?? null}
-        busy={busy}
-        onClose={() => setDeleting(null)}
-        onConfirm={() => {
-          if (!deleting) return;
-          const n = deleting;
-          return run(
-            () => deleteLineNote(n.id),
-            t("menu.nameDeleted", { name: n.name }),
-          );
-        }}
-      />
-    </Card>
-  );
-}
-
-/** Asks before a delete: one stray tap on a chip's X used to wipe an
- *  ingredient and every dish link with it (cascade), no way back. Open while
- *  `name` is non-null; closes itself once the confirmed action settles. */
-function ConfirmDeleteDialog({
-  name,
-  busy,
-  onClose,
-  onConfirm,
-  children,
-}: {
-  name: string | null;
-  busy: boolean;
-  onClose: () => void;
-  onConfirm: () => Promise<void> | void;
-  children?: React.ReactNode;
-}) {
-  const t = useT();
-  // keep the last name through the close animation, else the title flashes “”
-  const lastName = useRef(name);
-  if (name !== null) lastName.current = name;
-  return (
-    <Dialog open={name !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>
-            {t("menu.confirmDeleteTitle", { name: lastName.current ?? "" })}
-          </DialogTitle>
-        </DialogHeader>
-        {children}
-        <p className="text-sm text-muted-foreground">
-          {t("menu.confirmDeleteIrreversible")}
-        </p>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={busy}
-            onClick={async () => {
-              await onConfirm();
-              onClose();
-            }}
-          >
-            {t("common.confirm")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** Rename an ingredient or reprice it as an add-on. Kept inline rather than
- *  as a chip-side field: the pantry runs to a couple of hundred rows and a
- *  grid of live number inputs is a lot of accidental edits waiting to happen. */
-function IngredientDialog({
-  ingredient,
-  busy,
-  run,
-  onClose,
-}: {
-  ingredient: Ingredient | null;
-  busy: boolean;
-  run: (action: () => Promise<void>, success: string) => Promise<void>;
-  onClose: () => void;
-}) {
-  const t = useT();
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const [cost, setCost] = useState("");
-
-  useEffect(() => {
-    if (!ingredient) return;
-    setName(ingredient.name);
-    setPrice(ingredient.price.toFixed(2));
-    setCost(ingredient.cost == null ? "" : Number(ingredient.cost).toFixed(2));
-  }, [ingredient]);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!ingredient) return;
-    const trimmed = name.trim();
-    if (!trimmed) {
-      toast.error(t("menu.ingredientNameRequired"));
-      return;
-    }
-    const parsed = Number(price);
-    if (!Number.isFinite(parsed) || parsed < 0) {
-      toast.error(t("menu.validIngredientPrice"));
-      return;
-    }
-    const parsedCost = parseCost(cost);
-    if (parsedCost === undefined) {
-      toast.error(t("ai.analytics.validCost"));
-      return;
-    }
-    await run(
-      () =>
-        updateIngredient(ingredient.id, {
-          name: trimmed,
-          price: parsed,
-          cost: parsedCost,
-        }),
-      t("menu.ingredientSaved", { name: trimmed }),
-    );
-    onClose();
-  }
-
-  return (
-    <Dialog open={ingredient !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>
-            {t("menu.editIngredientTitle", { name: ingredient?.name ?? "" })}
-          </DialogTitle>
-        </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="ing-name">{t("menu.name")}</Label>
-            <Input
-              id="ing-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="h-12"
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="ing-price">{t("menu.ingredientPrice")}</Label>
-            <Input
-              id="ing-price"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              type="number"
-              step="0.01"
-              min="0"
-              className="h-12"
-            />
-            <p className="text-xs text-muted-foreground">
-              {t("menu.ingredientPriceHelp")}
-            </p>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="ing-cost">{t("ai.analytics.costLabel")}</Label>
-            <Input
-              id="ing-cost"
-              value={cost}
-              onChange={(e) => setCost(e.target.value)}
-              type="number"
-              step="0.01"
-              min="0"
-              inputMode="decimal"
-              placeholder="—"
-              className="h-12"
-            />
-            <p className="text-xs text-muted-foreground">
-              {t("ai.analytics.ingredientCostHelp")}
-            </p>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {t("common.save")}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// Radix Select can't carry an empty-string value; sentinel for "no printer"
-const NO_PRINTER = "none";
 
 function MenuItemDialog({
   open,
@@ -1591,7 +729,7 @@ function MenuItemDialog({
       toast.success(t("menu.nameSaved", { name: trimmed }));
       onClose();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("floor.couldNotSave"));
+      toast.error(errorText(err, t, t("floor.couldNotSave")));
     } finally {
       setBusy(false);
     }

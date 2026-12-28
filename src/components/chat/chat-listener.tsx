@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { conversationOf } from "@/lib/chat-api";
 import { MOBILE_ROOT, chatRouteFor, isMobileRoute } from "@/lib/mobile-route";
 import { nativeNotify } from "@/lib/native-bridge";
+import { leaveSafely } from "@/lib/settings/leave";
 import { useAuthStore } from "@/stores/auth-store";
 import { useChatStore } from "@/stores/chat-store";
 
@@ -68,7 +69,7 @@ export function ChatListener() {
         description: preview,
         action: {
           label: "Open",
-          onClick: () => router.push(chatRouteFor(pathRef.current)),
+          onClick: () => leaveSafely(() => router.push(chatRouteFor(pathRef.current))),
         },
       });
     });

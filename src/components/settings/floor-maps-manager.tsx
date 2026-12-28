@@ -21,10 +21,21 @@ import {
   RectangleHorizontal,
   Trash2,
 } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { FloorMapView } from "@/components/floor-map/floor-map-view";
-import { TableRow, runAction } from "@/components/settings/tables-manager";
+import { ConfirmDeleteDialog } from "@/components/settings/shared/confirm-delete-dialog";
+import { useRun } from "@/components/settings/shared/use-run";
+import { TableRow } from "@/components/settings/tables-manager";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { fetchReservationsBetween } from "@/lib/api";
 import type { FloorMap, Reservation, TableTag } from "@/lib/database.types";
@@ -45,6 +56,7 @@ import {
   createTable,
   deleteTable,
   setTableTags,
+  tableHasOrders,
   updateTable,
   type TableWithTags,
 } from "@/lib/settings-api";
@@ -78,11 +90,14 @@ export function FloorMapsManager({
   onChanged,
 }: FloorMapsManagerProps) {
   const t = useT();
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useRun(onChanged);
+  /** Bookings that already sit in the room about to be closed to bookings */
+  const [closing, setClosing] = useState<{ map: FloorMap; there: Reservation[] } | null>(null);
+  const [deletingMap, setDeletingMap] = useState<FloorMap | null>(null);
+  const [deletingTable, setDeletingTable] = useState<TableWithTags | null>(null);
   const [selectedMapId, setSelectedMapId] = useState<string | null>(null);
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const smartFloor = useSmartFloor().enabled;
-  const lang = useLangStore((s) => s.lang);
 
   const map = maps.find((m) => m.id === selectedMapId) ?? maps[0] ?? null;
   const onMap = map ? tables.filter((tb) => tb.map_id === map.id) : [];
@@ -90,9 +105,6 @@ export function FloorMapsManager({
     (tb) => tb.map_id === null || !maps.some((m) => m.id === tb.map_id),
   );
   const selected = onMap.find((tb) => tb.id === selectedTableId) ?? null;
-
-  const run = (action: () => Promise<void>, success: string) =>
-    runAction(setBusy, action, success, onChanged, t("common.somethingWrong"));
 
   function selectMap(id: string) {
     setSelectedMapId(id);
@@ -106,6 +118,12 @@ export function FloorMapsManager({
     void run(() => reorderFloorMaps(ids), t("floorMapsMgr.reordered"));
   }
 
+  const saveBookable = (m: FloorMap, bookable: boolean) =>
+    run(
+      () => updateFloorMap(m.id, { bookable }),
+      t(bookable ? "floorMapsMgr.bookableOn" : "floorMapsMgr.bookableOff", { name: m.name }),
+    );
+
   // closing a room to bookings: say which bookings already sit there (they stay)
   async function setBookable(m: FloorMap, bookable: boolean) {
     if (!bookable) {
@@ -114,44 +132,31 @@ export function FloorMapsManager({
       from.setHours(0, 0, 0, 0);
       const until = new Date(from);
       until.setFullYear(until.getFullYear() + 2);
-      let there: Reservation[];
       try {
-        there = (await fetchReservationsBetween(from, until)).filter(
+        const there = (await fetchReservationsBetween(from, until)).filter(
           (r) => r.status === "booked" && r.table_ids.some((id) => ids.has(id)),
         );
-      } catch (e) {
-        toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
-        return;
-      }
-      if (there.length > 0) {
-        const when = new Intl.DateTimeFormat(lang === "it" ? "it-IT" : "en-GB", {
-          day: "2-digit",
-          month: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-        const list = there
-          .slice(0, CLOSE_LIST_MAX)
-          .map((r) => `• ${when.format(new Date(r.reserved_at))} ${r.customer_name} (${r.party_size})`)
-          .concat(
-            there.length > CLOSE_LIST_MAX
-              ? [t("floorMapsMgr.andMore", { count: there.length - CLOSE_LIST_MAX })]
-              : [],
-          )
-          .join("\n");
-        if (
-          !window.confirm(
-            t("floorMapsMgr.closeConfirm", { name: m.name, count: there.length, list }),
-          )
-        ) {
+        if (there.length > 0) {
+          setClosing({ map: m, there });
           return;
         }
+      } catch (e) {
+        toast.error(errorText(e, t));
+        return;
       }
     }
-    void run(
-      () => updateFloorMap(m.id, { bookable }),
-      t(bookable ? "floorMapsMgr.bookableOn" : "floorMapsMgr.bookableOff", { name: m.name }),
-    );
+    void saveBookable(m, bookable);
+  }
+
+  async function askDeleteTable(table: TableWithTags) {
+    // the database refuses it anyway: say so before asking
+    try {
+      if (await tableHasOrders(table.id))
+        toast.error(t("settingsUi.tableHasOrders", { name: table.name }));
+      else setDeletingTable(table);
+    } catch (e) {
+      toast.error(errorText(e, t));
+    }
   }
 
   return (
@@ -184,7 +189,7 @@ export function FloorMapsManager({
                     type="button"
                     aria-pressed={active}
                     onClick={() => selectMap(m.id)}
-                    className="flex min-h-10 min-w-0 flex-1 flex-col items-start text-left"
+                    className="flex min-h-11 min-w-0 flex-1 flex-col items-start text-left"
                   >
                     <span className="truncate font-medium">{m.name}</span>
                     <span className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -201,7 +206,7 @@ export function FloorMapsManager({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-10 w-10 shrink-0"
+                    className="h-11 w-11 shrink-0"
                     aria-label={t("floorMapsMgr.moveUp", { name: m.name })}
                     disabled={busy || i === 0}
                     onClick={() => move(i, -1)}
@@ -211,7 +216,7 @@ export function FloorMapsManager({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-10 w-10 shrink-0"
+                    className="h-11 w-11 shrink-0"
                     aria-label={t("floorMapsMgr.moveDown", { name: m.name })}
                     disabled={busy || i === maps.length - 1}
                     onClick={() => move(i, 1)}
@@ -247,22 +252,7 @@ export function FloorMapsManager({
                 t("floorMapsMgr.mapUpdated", { name: fields.name ?? map.name }),
               )
             }
-            onDelete={() => {
-              if (
-                !window.confirm(
-                  t("floorMapsMgr.confirmDelete", {
-                    name: map.name,
-                    count: onMap.length,
-                  }),
-                )
-              )
-                return;
-              setSelectedMapId(null);
-              void run(
-                () => deleteFloorMap(map.id),
-                t("floorMapsMgr.mapDeleted", { name: map.name }),
-              );
-            }}
+            onDelete={() => setDeletingMap(map)}
           />
         )}
       </div>
@@ -335,24 +325,11 @@ export function FloorMapsManager({
                         ? current.filter((x) => x !== tagId)
                         : [...current, tagId];
                       void run(
-                        () => setTableTags(selected.id, next),
+                        () => setTableTags(selected.id, current, next),
                         t("tablesMgr.tagsUpdated", { name: selected.name }),
                       );
                     }}
-                    onDelete={async () => {
-                      if (
-                        !window.confirm(
-                          t("floorMapsMgr.confirmDeleteTable", {
-                            name: selected.name,
-                          }),
-                        )
-                      )
-                        return;
-                      await run(
-                        () => deleteTable(selected.id),
-                        t("tablesMgr.tableDeleted", { name: selected.name }),
-                      );
-                    }}
+                    onDelete={() => askDeleteTable(selected)}
                   />
                   <div className="flex flex-wrap items-center gap-2">
                     <ShapePicker
@@ -402,7 +379,7 @@ export function FloorMapsManager({
                       key={tb.id}
                       type="button"
                       onClick={() => setSelectedTableId(tb.id)}
-                      className="flex h-9 items-center gap-1 rounded-full border px-3 text-sm hover:bg-accent"
+                      className="flex h-11 items-center gap-1 rounded-full border px-4 text-sm hover:bg-accent"
                     >
                       <span className="font-semibold">{tb.name}</span>
                       <span className="text-xs text-muted-foreground">
@@ -467,7 +444,7 @@ export function FloorMapsManager({
                           }),
                         )
                       }
-                      className="flex h-9 items-center gap-1 rounded-full border border-dashed px-3 text-sm hover:bg-accent disabled:opacity-50"
+                      className="flex h-11 items-center gap-1 rounded-full border border-dashed px-4 text-sm hover:bg-accent disabled:opacity-50"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span className="font-semibold">{tb.name}</span>
@@ -482,7 +459,125 @@ export function FloorMapsManager({
           )}
         </div>
       )}
+
+      <ConfirmDeleteDialog
+        open={deletingMap !== null}
+        title={t("settingsUi.deleteMapTitle", { name: deletingMap?.name ?? "" })}
+        confirmLabel={t("floorMapsMgr.deleteMap")}
+        busy={busy}
+        onClose={() => setDeletingMap(null)}
+        onConfirm={async () => {
+          if (!deletingMap) return;
+          const { id, name } = deletingMap;
+          if (await run(() => deleteFloorMap(id), t("floorMapsMgr.mapDeleted", { name })))
+            setSelectedMapId(null);
+        }}
+      >
+        <p className="text-sm">{t("settingsUi.deleteMapEffect", { count: onMap.length })}</p>
+      </ConfirmDeleteDialog>
+      <ConfirmDeleteDialog
+        open={deletingTable !== null}
+        title={t("settingsUi.deleteTableTitle", { name: deletingTable?.name ?? "" })}
+        confirmLabel={t("tablesMgr.deleteTableAria", { name: deletingTable?.name ?? "" })}
+        busy={busy}
+        onClose={() => setDeletingTable(null)}
+        onConfirm={async () => {
+          if (!deletingTable) return;
+          const { id, name } = deletingTable;
+          await run(() => deleteTable(id), t("tablesMgr.tableDeleted", { name }));
+        }}
+      >
+        <p className="text-sm">{t("settingsUi.deleteTableEffect")}</p>
+        <p className="text-sm">{t("settingsUi.deleteTableInstead")}</p>
+      </ConfirmDeleteDialog>
+      <CloseRoomDialog
+        closing={closing}
+        busy={busy}
+        onClose={() => setClosing(null)}
+        onConfirm={async (m) => {
+          if (await saveBookable(m, false)) setClosing(null);
+        }}
+      />
     </div>
+  );
+}
+
+/** Nothing is lost here, so no red button: only what stays to be done by hand */
+function CloseRoomDialog({
+  closing,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  closing: { map: FloorMap; there: Reservation[] } | null;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (map: FloorMap) => Promise<void>;
+}) {
+  const t = useT();
+  const lang = useLangStore((s) => s.lang);
+  const when = new Intl.DateTimeFormat(lang === "it" ? "it-IT" : "en-GB", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  return (
+    <Dialog open={closing !== null} onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
+        {closing && (
+          <>
+            <DialogHeader>
+              <DialogTitle className="break-words pr-6 leading-snug">
+                {t("settingsUi.closeRoomTitle", { name: closing.map.name })}
+              </DialogTitle>
+              <DialogDescription>{t("settingsUi.closeRoomEffect")}</DialogDescription>
+            </DialogHeader>
+            <p className="text-sm font-medium">
+              {t("settingsUi.closeRoomBookings", { count: closing.there.length })}
+            </p>
+            <ul className="flex flex-col gap-1 text-sm">
+              {closing.there.slice(0, CLOSE_LIST_MAX).map((r) => (
+                <li key={r.id} className="flex gap-3">
+                  <span className="shrink-0 tabular-nums text-muted-foreground">
+                    {when.format(new Date(r.reserved_at))}
+                  </span>
+                  <span className="min-w-0 break-words">
+                    {r.customer_name} ({r.party_size})
+                  </span>
+                </li>
+              ))}
+              {closing.there.length > CLOSE_LIST_MAX && (
+                <li className="text-muted-foreground">
+                  {t("floorMapsMgr.andMore", { count: closing.there.length - CLOSE_LIST_MAX })}
+                </li>
+              )}
+            </ul>
+            <p className="text-sm text-muted-foreground">{t("settingsUi.closeRoomMove")}</p>
+            <DialogFooter className="gap-2 sm:space-x-0">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11"
+                disabled={busy}
+                onClick={onClose}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button
+                type="button"
+                className="h-11"
+                disabled={busy}
+                onClick={() => void onConfirm(closing.map)}
+              >
+                {t("settingsUi.closeRoomConfirm")}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -536,7 +631,7 @@ function MapSettingsCard({
     name?: string;
     width?: number;
     height?: number;
-  }) => Promise<void>;
+  }) => Promise<unknown>;
   onDelete: () => void;
 }) {
   const t = useT();
@@ -663,7 +758,7 @@ function ShapePicker({
     <div
       role="group"
       aria-label={t("floorMapsMgr.shape")}
-      className="flex h-11 items-center rounded-lg border p-1"
+      className="flex items-center overflow-hidden rounded-lg border"
     >
       {options.map(([shape, Icon, labelKey]) => (
         <button
@@ -673,7 +768,7 @@ function ShapePicker({
           aria-pressed={value === shape}
           onClick={() => onChange(shape)}
           className={cn(
-            "flex h-full items-center gap-1.5 rounded-md px-3 text-sm transition-colors",
+            "flex h-11 items-center gap-1.5 px-3 text-sm transition-colors",
             value === shape
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:bg-accent disabled:opacity-50",
@@ -699,7 +794,7 @@ function NewTableCard({
     capacity: number,
     tagIds: string[],
     shape: "rect" | "circle",
-  ) => Promise<void>;
+  ) => Promise<unknown>;
 }) {
   const t = useT();
   const [name, setName] = useState("");
@@ -764,7 +859,7 @@ function NewTableCard({
                       )
                     }
                     className={cn(
-                      "rounded-full border px-2.5 py-1 text-xs transition-colors",
+                      "min-h-11 rounded-full border px-3.5 text-sm transition-colors",
                       active
                         ? "border-primary bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:bg-accent",

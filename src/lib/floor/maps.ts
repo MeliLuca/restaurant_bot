@@ -1,3 +1,4 @@
+import { DbError } from "@/lib/db-error";
 import type {
   FloorMap,
   FloorMapElement,
@@ -18,7 +19,7 @@ export async function fetchFloorMaps(): Promise<FloorMap[]> {
     .select("*")
     .order("sort_order")
     .order("name");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -51,7 +52,7 @@ export async function createFloorMap(
     .insert({ name: name.trim(), width, height, sort_order: sortOrder })
     .select("*")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -63,7 +64,7 @@ export async function updateFloorMap(
     .from("floor_maps")
     .update(fields)
     .eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /**
@@ -77,7 +78,7 @@ export function bookableMaps(maps: FloorMap[], keep: string | null = null): Floo
 /** Tables on the map are not deleted: the FK un-places them (map_id → null). */
 export async function deleteFloorMap(id: string): Promise<void> {
   const { error } = await getSupabase().from("floor_maps").delete().eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** Persist a new display order (index = sort_order). */
@@ -89,7 +90,7 @@ export async function reorderFloorMaps(ids: string[]): Promise<void> {
     ),
   );
   const failed = results.find((r) => r.error);
-  if (failed?.error) throw new Error(failed.error.message);
+  if (failed?.error) throw new DbError(failed.error);
 }
 
 /**
@@ -122,7 +123,7 @@ export async function placeTable(
     .from("tables")
     .update({ map_id: mapId, ...geometry })
     .eq("id", tableId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** Take a table off its map; it stays usable from the grid / "Fuori mappa". */
@@ -131,7 +132,7 @@ export async function unplaceTable(tableId: string): Promise<void> {
     .from("tables")
     .update({ map_id: null })
     .eq("id", tableId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** Switch rect ⇄ circle, keeping the table's centre. Circles are square. */
@@ -144,7 +145,7 @@ export async function setTableShape(
     .from("tables")
     .update({ shape: g.shape, x: g.x, y: g.y, w: g.w, h: g.h, path: g.path })
     .eq("id", table.id);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** A placed table's geometry as plain numbers (PostgREST numerics). */
@@ -203,7 +204,7 @@ export async function saveFloorMapLayout(
     p_width: size?.width ?? null,
     p_height: size?.height ?? null,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data ?? {};
 }
 

@@ -1,3 +1,4 @@
+import { DbError } from "@/lib/db-error";
 import { TAX_RATE } from "@/lib/constants";
 import {
   remainingBalanceCents,
@@ -50,7 +51,7 @@ export async function fetchTables(): Promise<RestaurantTable[]> {
   const { data, error } = await getSupabase()
     .from("tables")
     .select("*");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data.sort((a, b) => compareTableNames(a.name, b.name));
 }
 
@@ -103,7 +104,7 @@ export async function fetchReservationsBetween(
     .gte("reserved_at", start.toISOString())
     .lt("reserved_at", end.toISOString())
     .order("reserved_at");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return (data as unknown as ReservationJoinRow[]).map(toReservation);
 }
 
@@ -259,7 +260,7 @@ export async function fetchCategories(): Promise<Category[]> {
     .from("categories")
     .select("*")
     .order("sort_order");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 

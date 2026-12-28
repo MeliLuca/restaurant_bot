@@ -3,9 +3,16 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { KeyRound, UserPlus, UserRound } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -22,18 +29,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ListSearch } from "@/components/settings/shared/list-search";
 import {
   createUser,
   setUserPin,
-  staffManagersRemain,
   updateUser,
   type StaffMember,
 } from "@/lib/staff-api";
 import type { Role } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
+import { filterByText } from "@/lib/settings/list";
+import { keepsStaffManager } from "@/lib/settings/staff";
 import { useAuthStore } from "@/stores/auth-store";
 
 const PIN_RE = /^\d{4}$/;
+/** A list this short is read at a glance: no search box */
+const SEARCH_ABOVE = 10;
 
 interface UsersManagerProps {
   roles: Role[];
@@ -51,6 +62,12 @@ export function UsersManager({ roles, staff, onChanged }: UsersManagerProps) {
   const [newName, setNewName] = useState("");
   const [newRoleId, setNewRoleId] = useState("");
   const [newPin, setNewPin] = useState("");
+  const [query, setQuery] = useState("");
+
+  const searchable = staff.length > SEARCH_ABOVE;
+  const shown = searchable
+    ? filterByText(staff, query, (u) => `${u.name} ${u.roles?.name ?? ""}`)
+    : staff;
 
   async function run(action: () => Promise<void>, success: string) {
     setBusy(true);
@@ -60,7 +77,7 @@ export function UsersManager({ roles, staff, onChanged }: UsersManagerProps) {
       toast.success(success);
       return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
       return false;
     } finally {
       setBusy(false);
@@ -68,12 +85,6 @@ export function UsersManager({ roles, staff, onChanged }: UsersManagerProps) {
   }
 
   function changeRole(user: StaffMember, roleId: string) {
-    if (
-      !staffManagersRemain(staff, roles, { kind: "user", userId: user.id, roleId })
-    ) {
-      toast.error(t("users.leaveNoStaffManagerShort"));
-      return;
-    }
     void run(
       () => updateUser(user.id, { role_id: roleId }),
       t("users.roleUpdatedUser", { name: user.name }),
@@ -82,17 +93,6 @@ export function UsersManager({ roles, staff, onChanged }: UsersManagerProps) {
 
   function toggleActive(user: StaffMember) {
     const isActive = !user.is_active;
-    if (
-      !isActive &&
-      !staffManagersRemain(staff, roles, {
-        kind: "user",
-        userId: user.id,
-        isActive,
-      })
-    ) {
-      toast.error(t("users.leaveNoStaffManagerShort"));
-      return;
-    }
     void run(
       () => updateUser(user.id, { is_active: isActive }),
       isActive
@@ -138,64 +138,105 @@ export function UsersManager({ roles, staff, onChanged }: UsersManagerProps) {
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between space-y-0">
-        <CardTitle>{t("users.staff")}</CardTitle>
-        <Button className="h-12" onClick={() => setAddOpen(true)}>
+      <CardHeader className="flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+        <div className="flex min-w-48 flex-1 flex-col gap-1.5">
+          <CardTitle className="text-lg">{t("users.staff")}</CardTitle>
+          <CardDescription>
+            {t("settingsAdmin.staffIntro")}{" "}
+            {t("settingsAdmin.staffActive", {
+              active: staff.filter((u) => u.is_active).length,
+              total: staff.length,
+            })}
+          </CardDescription>
+        </div>
+        <Button className="h-11" onClick={() => setAddOpen(true)}>
           <UserPlus className="mr-2 h-4 w-4" /> {t("users.addUser")}
         </Button>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        {staff.map((u) => (
-          <div
-            key={u.id}
-            className="flex flex-wrap items-center gap-3 rounded-lg border p-3"
-          >
-            <UserRound className="h-5 w-5 shrink-0 text-muted-foreground" />
-            <div className="min-w-24 flex-1">
-              <div className="font-medium">
-                {u.name}
-                {u.id === currentUserId && (
-                  <span className="ml-2 text-xs text-muted-foreground">
-                    ({t("users.you")})
-                  </span>
-                )}
+        {searchable && (
+          <ListSearch
+            value={query}
+            onChange={setQuery}
+            placeholder={t("settingsAdmin.searchStaff")}
+            shown={shown.length}
+            total={staff.length}
+          />
+        )}
+        {shown.length === 0 && (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            {t(staff.length === 0 ? "settingsAdmin.noStaff" : "settingsAdmin.noStaffMatch")}
+          </p>
+        )}
+        {shown.map((u) => {
+          const allowed = keepsStaffManager(staff, roles, u.id);
+          const locked =
+            u.is_active && (!allowed.deactivate || allowed.roleIds.length < roles.length);
+          return (
+            <div
+              key={u.id}
+              className="flex flex-wrap items-center gap-3 rounded-lg border p-3"
+            >
+              <UserRound className="h-5 w-5 shrink-0 text-muted-foreground" />
+              <div className="min-w-24 flex-1">
+                <div className="break-words font-medium">
+                  {u.name}
+                  {u.id === currentUserId && (
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      ({t("users.you")})
+                    </span>
+                  )}
+                </div>
+                {!u.is_active && <Badge variant="outline">{t("users.inactive")}</Badge>}
               </div>
-              {!u.is_active && <Badge variant="outline">{t("users.inactive")}</Badge>}
+              <Select
+                value={u.role_id}
+                onValueChange={(roleId) => changeRole(u, roleId)}
+                disabled={busy}
+              >
+                <SelectTrigger
+                  className="h-11 w-36"
+                  aria-label={t("settingsAdmin.roleOf", { name: u.name })}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {roles.map((r) => (
+                    <SelectItem
+                      key={r.id}
+                      value={r.id}
+                      className="min-h-11"
+                      disabled={u.is_active && !allowed.roleIds.includes(r.id)}
+                    >
+                      {r.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                variant="outline"
+                className="h-11"
+                disabled={busy}
+                onClick={() => setPinTarget(u)}
+              >
+                <KeyRound className="mr-1.5 h-4 w-4" /> {t("users.pin")}
+              </Button>
+              <Button
+                variant={u.is_active ? "ghost" : "secondary"}
+                className="h-11"
+                disabled={busy || (u.is_active && !allowed.deactivate)}
+                onClick={() => toggleActive(u)}
+              >
+                {u.is_active ? t("users.deactivate") : t("users.activate")}
+              </Button>
+              {locked && (
+                <p className="w-full text-xs text-muted-foreground">
+                  {t("settingsAdmin.lastManager")}
+                </p>
+              )}
             </div>
-            <Select
-              value={u.role_id}
-              onValueChange={(roleId) => changeRole(u, roleId)}
-              disabled={busy}
-            >
-              <SelectTrigger className="h-11 w-36">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {roles.map((r) => (
-                  <SelectItem key={r.id} value={r.id}>
-                    {r.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button
-              variant="outline"
-              className="h-11"
-              disabled={busy}
-              onClick={() => setPinTarget(u)}
-            >
-              <KeyRound className="mr-1.5 h-4 w-4" /> {t("users.pin")}
-            </Button>
-            <Button
-              variant={u.is_active ? "ghost" : "secondary"}
-              className="h-11"
-              disabled={busy}
-              onClick={() => toggleActive(u)}
-            >
-              {u.is_active ? t("users.deactivate") : t("users.activate")}
-            </Button>
-          </div>
-        ))}
+          );
+        })}
 
         {/* reset PIN dialog */}
         <Dialog

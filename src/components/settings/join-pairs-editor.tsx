@@ -11,6 +11,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { ArrowLeft, Check, Pencil, Plus, RotateCcw, Trash2, Undo2, X } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { FloorMapView } from "@/components/floor-map/floor-map-view";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -189,7 +190,7 @@ export function JoinPairsEditor({
       await onChanged();
       if (success) toast.success(success);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
     } finally {
       setBusy(false);
     }
@@ -223,7 +224,7 @@ export function JoinPairsEditor({
       await setTablesZone([tableId], next);
       await onChanged();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
     } finally {
       setZoneEdits((m) => {
         const copy = new Map(m);

@@ -56,7 +56,7 @@ export function KitchenTab({ settings }: { settings: AiSettings }) {
           <p className="mt-1 text-sm">
             {t("ai.kitchen.thresholds", { kitchen, bar })}{" "}
             <Link
-              href="/settings/modules"
+              href="/settings/modules/ai"
               className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
             >
               {t("ai.kitchen.changeThresholds")}

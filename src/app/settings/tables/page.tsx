@@ -1,80 +1,61 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { TriangleAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { SettingsNav } from "@/components/settings/settings-nav";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import { SettingsPage } from "@/components/settings/shared/settings-page";
 import {
   TablesManager,
   TagsManager,
 } from "@/components/settings/tables-manager";
-import {
-  fetchTablesWithTags,
-  fetchTableTags,
-  type TableWithTags,
-} from "@/lib/settings-api";
-import type { TableTag } from "@/lib/database.types";
+import { LinkTabs } from "@/components/settings/shared/link-tabs";
+import { useSettingsData } from "@/components/settings/tables/use-settings-data";
+import { fetchTablesWithTags, fetchTableTags } from "@/lib/settings-api";
 import { useT } from "@/lib/i18n/use-translation";
 import { usePermission } from "@/stores/auth-store";
 
+const load = () => Promise.all([fetchTablesWithTags(), fetchTableTags()]);
+
 export default function TablesSettingsPage() {
+  return (
+    <Suspense>
+      <TablesSettings />
+    </Suspense>
+  );
+}
+
+function TablesSettings() {
   const t = useT();
   const canManage = usePermission("manage_floor");
-  const [tables, setTables] = useState<TableWithTags[]>([]);
-  const [tags, setTags] = useState<TableTag[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const refresh = useCallback(async () => {
-    if (!canManage) {
-      setLoading(false);
-      return;
-    }
-    try {
-      const [t, g] = await Promise.all([
-        fetchTablesWithTags(),
-        fetchTableTags(),
-      ]);
-      setTables(t);
-      setTags(g);
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("settings.failedLoadTables"));
-    } finally {
-      setLoading(false);
-    }
-  }, [canManage, t]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+  const tab = useSearchParams().get("tab") === "tags" ? "tags" : "tables";
+  const { data, error, loading, refresh, retry } = useSettingsData(
+    load,
+    canManage,
+    t("settings.failedLoadTables"),
+  );
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6 p-6">
-      <h1 className="text-2xl font-semibold">{t("settings.title")}</h1>
-      <SettingsNav />
-
-      {!canManage ? (
-        <Card>
-          <CardContent className="py-6 text-sm text-muted-foreground">
-            {t("settings.floorRequiresPerm")}
-          </CardContent>
-        </Card>
-      ) : error ? (
-        <div className="flex flex-col items-center gap-3 py-8 text-center">
-          <TriangleAlert className="h-8 w-8 text-amber-500" />
-          <p className="text-sm text-muted-foreground">{error}</p>
-          <Button onClick={() => refresh()}>{t("common.retry")}</Button>
-        </div>
-      ) : loading ? (
-        <div className="h-64 animate-pulse rounded-xl bg-muted" />
-      ) : (
-        <>
-          <TablesManager tables={tables} tags={tags} onChanged={refresh} />
-          <TagsManager tags={tags} tables={tables} onChanged={refresh} />
-        </>
-      )}
-    </div>
+    <SettingsPage
+      loading={loading}
+      error={error}
+      onRetry={retry}
+      tabs={
+        <LinkTabs
+          label={t("settingsLists.tabsLabel")}
+          base="/settings/tables"
+          current={tab}
+          tabs={[
+            { id: "tables", label: t("settingsLists.tabTables") },
+            { id: "tags", label: t("settingsLists.tabTags") },
+          ]}
+        />
+      }
+    >
+      {data &&
+        (tab === "tags" ? (
+          <TagsManager tables={data[0]} tags={data[1]} onChanged={refresh} />
+        ) : (
+          <TablesManager tables={data[0]} tags={data[1]} onChanged={refresh} />
+        ))}
+    </SettingsPage>
   );
 }
