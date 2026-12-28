@@ -30,7 +30,7 @@ export default function SmartFloorSettingsPage() {
   return (
     <SettingsPage
       loading={!data || !settings}
-      error={error ?? (settings ? null : settingsError)}
+      error={error ?? (settings || !settingsError ? null : t("settingsAdmin.moduleLoadFailed"))}
       onRetry={() => void refreshAll()}
       tabs={<ModulesBackLink />}
     >

@@ -22,7 +22,8 @@ export function ListSearch({
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
-  shown: number;
+  /** null: nothing is listed yet, so no count either */
+  shown: number | null;
   total: number;
   autoFocus?: boolean;
   children?: React.ReactNode;
@@ -61,6 +62,10 @@ export function ListSearch({
           ref={input}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            // the list is already filtered: inside a panel Enter would save it
+            if (e.key === "Enter") e.preventDefault();
+          }}
           placeholder={placeholder}
           aria-label={placeholder}
           autoComplete="off"
@@ -88,7 +93,7 @@ export function ListSearch({
         aria-live="polite"
         className="whitespace-nowrap text-sm tabular-nums text-muted-foreground"
       >
-        {t("settingsUi.shownOfTotal", { shown, total })}
+        {shown !== null && t("settingsUi.shownOfTotal", { shown, total })}
       </span>
     </div>
   );

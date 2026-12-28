@@ -11,8 +11,8 @@ export class DbError extends Error {
 
   constructor(
     error: { code?: string; message: string },
-    /** What a foreign key refusal means here, when the caller knows it */
-    readonly inUse?: TranslationKey,
+    /** What a code means here, when the caller knows better than the default */
+    readonly known: Record<string, TranslationKey> = {},
   ) {
     super(error.message);
     this.name = "DbError";

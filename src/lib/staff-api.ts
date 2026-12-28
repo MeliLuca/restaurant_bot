@@ -55,7 +55,7 @@ export async function updateRolePermissions(
 
 export async function deleteRole(roleId: string): Promise<void> {
   const { error } = await getSupabase().from("roles").delete().eq("id", roleId);
-  if (error) throw new DbError(error, "settingsUi.errRoleInUse");
+  if (error) throw new DbError(error, { "23503": "settingsUi.errRoleInUse" });
 }
 
 export async function createUser(

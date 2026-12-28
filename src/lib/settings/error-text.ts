@@ -4,7 +4,7 @@ import type { TranslationKey } from "@/lib/i18n/dictionaries";
 const BY_CODE: Record<string, TranslationKey> = {
   "": "settingsUi.errOffline",
   "23505": "settingsUi.errDuplicate",
-  "23503": "settingsUi.errInUse",
+  "23503": "settingsUi.errLinked",
   "23502": "settingsUi.errInvalid",
   "23514": "settingsUi.errInvalid",
   "22001": "settingsUi.errInvalid",
@@ -30,9 +30,8 @@ export function errorText(
 ): string {
   console.error(e);
   if (e instanceof DbError) {
-    if (e.code === "23503" && e.inUse) return t(e.inUse);
     if (e.code === RAISED) return e.message;
-    const key = e.code === undefined ? undefined : BY_CODE[e.code];
+    const key = e.code === undefined ? undefined : (e.known[e.code] ?? BY_CODE[e.code]);
     return key ? t(key) : fallback;
   }
   // `fetch` that never got an answer; any other TypeError is a bug of ours

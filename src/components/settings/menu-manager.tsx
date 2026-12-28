@@ -243,7 +243,7 @@ export function MenuManager({
             value={query}
             onChange={setQuery}
             placeholder={t("menu.searchPlaceholder")}
-            shown={browsing ? results.length : 0}
+            shown={browsing ? results.length : null}
             total={items.length}
             autoFocus
           />

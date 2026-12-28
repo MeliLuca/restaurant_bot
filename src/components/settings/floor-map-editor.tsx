@@ -1696,7 +1696,7 @@ export function FloorMapEditor({ map, tables, tags, onChanged }: FloorMapEditorP
                   if (singleDrawn) updateDrawn(singleTable.id, { tagIds: next });
                   else
                     void run(
-                      () => setTableTags(singleTable.id, next),
+                      () => setTableTags(singleTable.id, cur, next),
                       t("tablesMgr.tagsUpdated", { name: singleTable.name }),
                     );
                 }}

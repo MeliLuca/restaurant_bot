@@ -10,7 +10,13 @@ import { toggleOne } from "@/lib/settings/list";
 import type { TableWithTags } from "@/lib/settings-api";
 import { useT } from "@/lib/i18n/use-translation";
 
-export type TableDraft = { name: string; capacity: number; tagIds: string[] };
+export type TableDraft = {
+  name: string;
+  capacity: number;
+  /** As they were when the panel opened */
+  tagsBefore: string[];
+  tagIds: string[];
+};
 
 /** One table's name, seats, tags and delete; `table` null adds a new one */
 export function TablePanel({
@@ -59,7 +65,14 @@ export function TablePanel({
       }
       onClose={onClose}
       onSave={() => {
-        if (seats !== null) onSave({ name: name.trim(), capacity: seats, tagIds: Array.from(tagIds) });
+        if (seats === null) return;
+        onSave({
+          name: name.trim(),
+          capacity: seats,
+          tagsBefore: Array.from(initial.tagIds),
+          // a tag deleted meanwhile on another device cannot be given any more
+          tagIds: Array.from(tagIds).filter((id) => tags.some((g) => g.id === id)),
+        });
       }}
       footer={
         onDelete && (

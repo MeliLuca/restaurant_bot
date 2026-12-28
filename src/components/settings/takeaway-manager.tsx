@@ -20,8 +20,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  createCategoryLimits,
   deleteCategoryLimit,
-  saveCategoryLimit,
+  updateCategoryLimit,
   updateSlotConfig,
 } from "@/lib/takeaway/api";
 import { formatDuration, parseHHmm, type SlotConfig } from "@/lib/takeaway/slots";
@@ -167,16 +168,18 @@ export function LimitsList({
 
   async function add(ids: string[], pieces: number, window: number) {
     const ok = await run(
-      async () => {
-        for (const category_id of ids)
-          await saveCategoryLimit({
+      () =>
+        createCategoryLimits(
+          ids.map((category_id) => ({
             category_id,
             max_items: pieces,
             window_minutes: window,
             is_active: true,
-          });
-      },
-      t("settingsLists.limitsAdded", { count: ids.length }),
+          })),
+        ),
+      t(ids.length === 1 ? "settingsLists.limitsAddedOne" : "settingsLists.limitsAdded", {
+        count: ids.length,
+      }),
     );
     if (ok) setAdding(false);
   }
@@ -241,13 +244,7 @@ export function LimitsList({
                 }
                 onChange={() =>
                   void run(
-                    () =>
-                      saveCategoryLimit({
-                        category_id: category.id,
-                        max_items: limit.max_items,
-                        window_minutes: limit.window_minutes,
-                        is_active: !limit.is_active,
-                      }),
+                    () => updateCategoryLimit(category.id, { is_active: !limit.is_active }),
                     t("settings.limitSaved", { name: category.name }),
                   )
                 }
@@ -277,13 +274,7 @@ export function LimitsList({
           onClose={() => setEditing(null)}
           onSave={(max_items, window_minutes) =>
             void run(
-              () =>
-                saveCategoryLimit({
-                  category_id: current.category.id,
-                  max_items,
-                  window_minutes,
-                  is_active: current.limit.is_active,
-                }),
+              () => updateCategoryLimit(current.category.id, { max_items, window_minutes }),
               t("settings.limitSaved", { name: current.category.name }),
             ).then((ok) => ok && setEditing(null))
           }

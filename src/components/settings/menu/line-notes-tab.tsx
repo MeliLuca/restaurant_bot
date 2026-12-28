@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { errorText } from "@/lib/settings/error-text";
 import { ConfirmDeleteDialog } from "@/components/settings/shared/confirm-delete-dialog";
+import { useRun } from "@/components/settings/shared/use-run";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -40,7 +41,8 @@ export function LineNotesTab({ categories }: { categories: Category[] }) {
   const openNote = notes?.find((n) => n.id === openId) ?? null;
   const [newNote, setNewNote] = useState("");
   const [deleting, setDeleting] = useState<LineNote | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [toggling, setToggling] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   // the side panel lists categories A→Z, not in menu order
   const sortedCategories = useMemo(
     () =>
@@ -66,7 +68,7 @@ export function LineNotesTab({ categories }: { categories: Category[] }) {
     const next = n.category_ids.includes(categoryId)
       ? n.category_ids.filter((id) => id !== categoryId)
       : [...n.category_ids, categoryId];
-    setBusy(true);
+    setToggling(true);
     try {
       await setLineNoteCategories(n.id, next);
       setNotes(
@@ -76,32 +78,24 @@ export function LineNotesTab({ categories }: { categories: Category[] }) {
     } catch (e) {
       toast.error(errorText(e, t));
     } finally {
-      setBusy(false);
+      setToggling(false);
     }
   }
 
-  useEffect(() => {
-    fetchLineNotes()
-      .then(setNotes)
-      .catch((e) =>
-        toast.error(errorText(e, t)),
-      );
-  }, [t]);
-
-  async function run(action: () => Promise<void>, success: string): Promise<boolean> {
-    setBusy(true);
+  const load = useCallback(async () => {
+    setFailed(null);
     try {
-      await action();
       setNotes(await fetchLineNotes());
-      toast.success(success);
-      return true;
     } catch (e) {
-      toast.error(errorText(e, t));
-      return false;
-    } finally {
-      setBusy(false);
+      setFailed(errorText(e, t));
     }
-  }
+  }, [t]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const { busy: running, run } = useRun(async () => setNotes(await fetchLineNotes()));
+  const busy = running || toggling;
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -136,7 +130,14 @@ export function LineNotesTab({ categories }: { categories: Category[] }) {
             <Plus className="mr-1 h-4 w-4" /> {t("common.add")}
           </Button>
         </form>
-        {notes === null ? (
+        {notes === null && failed ? (
+          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+            <span className="text-destructive">{failed}</span>
+            <Button variant="outline" className="h-11" onClick={() => void load()}>
+              {t("common.retry")}
+            </Button>
+          </div>
+        ) : notes === null ? (
           <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
         ) : notes.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("menu.noLineNotesYet")}</p>

@@ -10,7 +10,7 @@ import { SelectionBar } from "@/components/settings/shared/selection-bar";
 import { TableBulkActions } from "@/components/settings/tables/bulk-actions";
 import { CheckBox } from "@/components/settings/shared/check-box";
 import { TablePanel, type TableDraft } from "@/components/settings/tables/table-panel";
-import { useRun } from "@/components/settings/shared/use-run";
+import { reread, useRun } from "@/components/settings/shared/use-run";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -60,8 +60,8 @@ export async function runAction(
   setBusy(true);
   try {
     await action();
-    await onChanged();
     toast.success(success);
+    await reread(onChanged, t);
   } catch (e) {
     toast.error(errorText(e, t));
   } finally {
@@ -99,7 +99,7 @@ export function TablesManager({ tables, tags, onChanged }: TablesManagerProps) {
     const ok = current
       ? await run(async () => {
           await updateTable(current.id, { name: draft.name, capacity: draft.capacity });
-          await setTableTags(current.id, draft.tagIds);
+          await setTableTags(current.id, draft.tagsBefore, draft.tagIds);
         }, t("tablesMgr.tableUpdated", { name: draft.name }))
       : await run(
           () => createTable(draft.name, draft.capacity, draft.tagIds),

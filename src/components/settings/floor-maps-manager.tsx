@@ -325,7 +325,7 @@ export function FloorMapsManager({
                         ? current.filter((x) => x !== tagId)
                         : [...current, tagId];
                       void run(
-                        () => setTableTags(selected.id, next),
+                        () => setTableTags(selected.id, current, next),
                         t("tablesMgr.tagsUpdated", { name: selected.name }),
                       );
                     }}

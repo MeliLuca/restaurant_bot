@@ -15,7 +15,7 @@ export default function AiSettingsPage() {
     <SettingsPage
       loading={ai.available && !ai.settings}
       // a later re-read that fails keeps what is on screen, and the draft
-      error={ai.settings ? null : ai.error}
+      error={ai.settings || !ai.error ? null : t("settingsAdmin.moduleLoadFailed")}
       onRetry={() => void refresh()}
       tabs={<ModulesBackLink />}
     >

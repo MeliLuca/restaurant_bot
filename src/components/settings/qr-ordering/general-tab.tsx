@@ -65,7 +65,7 @@ export function QrGeneralTab({
   const urlValid = urlTrimmed === "" || normalizePublicUrl(urlTrimmed) !== null;
   const urlDirty = (normalizePublicUrl(urlTrimmed) ?? "") !== (settings.public_url ?? "");
 
-  const { dialog } = useUnsavedGuard(urlTrimmed !== (settings.public_url ?? ""));
+  const { dialog } = useUnsavedGuard(urlDirty || !urlValid);
 
   async function saveUrl() {
     if (!urlValid) return;

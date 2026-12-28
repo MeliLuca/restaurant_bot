@@ -1,5 +1,6 @@
 import { DbError } from "@/lib/db-error";
 import { getSupabase } from "@/lib/supabase/client";
+import { tagChanges } from "@/lib/settings/tag-changes";
 import { TemplateSaveError, writeTemplate } from "@/lib/settings/template-save";
 import { compareTableNames, type MapTableGeometry } from "@/lib/floor/maps";
 import type {
@@ -71,7 +72,13 @@ export async function createTable(
     .select("id")
     .single();
   if (error) throw new DbError(error);
-  if (tagIds.length > 0) await setTableTags(data.id, tagIds);
+  try {
+    await setTableTags(data.id, [], tagIds);
+  } catch (e) {
+    // all or nothing, or a second try would find the name already taken
+    await getSupabase().from("tables").delete().eq("id", data.id);
+    throw e;
+  }
   return data.id;
 }
 
@@ -103,24 +110,34 @@ export async function deleteTable(tableId: string): Promise<void> {
     .delete()
     .eq("id", tableId);
   if (error)
-    throw new DbError(error, "settingsUi.errTableInUse");
+    throw new DbError(error, { "23503": "settingsUi.errTableInUse" });
 }
 
+/** Writes only what changed from `before` to `after`, new tags first: a write
+ *  that stops halfway never leaves a table without the tags it had. */
 export async function setTableTags(
   tableId: string,
-  tagIds: string[],
+  before: string[],
+  after: string[],
 ): Promise<void> {
-  const sb = getSupabase();
-  const { error: delError } = await sb
-    .from("table_tag_links")
-    .delete()
-    .eq("table_id", tableId);
-  if (delError) throw new DbError(delError);
-  if (tagIds.length === 0) return;
-  const { error } = await sb
-    .from("table_tag_links")
-    .insert(tagIds.map((tag_id) => ({ table_id: tableId, tag_id })));
-  if (error) throw new DbError(error);
+  const { added, removed } = tagChanges(before, after);
+  if (added.length > 0) {
+    const { error } = await getSupabase()
+      .from("table_tag_links")
+      .upsert(
+        added.map((tag_id) => ({ table_id: tableId, tag_id })),
+        { onConflict: "table_id,tag_id", ignoreDuplicates: true },
+      );
+    if (error) throw new DbError(error);
+  }
+  if (removed.length > 0) {
+    const { error } = await getSupabase()
+      .from("table_tag_links")
+      .delete()
+      .eq("table_id", tableId)
+      .in("tag_id", removed);
+    if (error) throw new DbError(error);
+  }
 }
 
 // Bulk edits (several tables selected in the map editor). Ids go in the URL
@@ -374,7 +391,7 @@ export async function deleteCategory(categoryId: string): Promise<void> {
     .delete()
     .eq("id", categoryId);
   if (error)
-    throw new DbError(error, "settingsUi.errCategoryInUse");
+    throw new DbError(error, { "23503": "settingsUi.errCategoryInUse" });
 }
 
 export async function createMenuItem(item: {
@@ -462,7 +479,7 @@ export async function deleteMenuItem(itemId: string): Promise<void> {
     .delete()
     .eq("id", itemId);
   if (error)
-    throw new DbError(error, "settingsUi.errItemInUse");
+    throw new DbError(error, { "23503": "settingsUi.errItemInUse" });
 }
 
 // ---------------------------------------------------------------------------

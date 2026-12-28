@@ -27,12 +27,14 @@ export function NewLimitPanel({
 }) {
   const t = useT();
   const [query, setQuery] = useState("");
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [ticked, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [pieces, setPieces] = useState("");
   const [window, setWindow] = useState(slotMinutes);
 
   const shown = filterByText(categories, query, (c) => c.name);
   const max = parsePieces(pieces);
+  // limited meanwhile on another device: no longer to add
+  const chosen = new Set(Array.from(ticked).filter((id) => !limited.has(id)));
 
   return (
     <EditPanel

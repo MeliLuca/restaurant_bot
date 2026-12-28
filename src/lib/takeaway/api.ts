@@ -169,16 +169,26 @@ export async function fetchCategoryLimits(): Promise<TakeawayCategoryLimit[]> {
   return data;
 }
 
-/** Create or replace a category's rule — the category is the primary key */
-export async function saveCategoryLimit(
-  limit: Omit<TakeawayCategoryLimit, "updated_at">,
+/** New rules, all or none. Refused if a category got one meanwhile. */
+export async function createCategoryLimits(
+  limits: Omit<TakeawayCategoryLimit, "updated_at">[],
+): Promise<void> {
+  const { error } = await getSupabase().from("takeaway_category_limits").insert(limits);
+  if (error) throw new DbError(error, { "23505": "settingsLists.limitExists" });
+}
+
+/** Only the given fields: the others may have changed on another device. Fails
+ *  if the rule was removed there, instead of bringing it back. */
+export async function updateCategoryLimit(
+  categoryId: string,
+  fields: Partial<Pick<TakeawayCategoryLimit, "max_items" | "window_minutes" | "is_active">>,
 ): Promise<void> {
   const { error } = await getSupabase()
     .from("takeaway_category_limits")
-    .upsert(
-      { ...limit, updated_at: new Date().toISOString() },
-      { onConflict: "category_id" },
-    );
+    .update({ ...fields, updated_at: new Date().toISOString() })
+    .eq("category_id", categoryId)
+    .select("category_id")
+    .single();
   if (error) throw new DbError(error);
 }
 

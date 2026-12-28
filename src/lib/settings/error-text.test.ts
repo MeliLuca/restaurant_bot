@@ -23,15 +23,18 @@ describe("errorText", () => {
     );
   });
 
-  it("says what is in use when the caller knows it", () => {
+  it("uses the words of the caller when it knows better", () => {
     const error = { code: "23503", message: "x" };
-    expect(errorText(new DbError(error), t)).toBe("settingsUi.errInUse");
-    expect(errorText(new DbError(error, "settingsUi.errRoleInUse"), t)).toBe(
+    expect(errorText(new DbError(error), t)).toBe("settingsUi.errLinked");
+    expect(errorText(new DbError(error, { "23503": "settingsUi.errRoleInUse" }), t)).toBe(
       "settingsUi.errRoleInUse",
     );
     // another refusal is not about being in use
     expect(
-      errorText(new DbError({ code: "42501", message: "x" }, "settingsUi.errRoleInUse"), t),
+      errorText(
+        new DbError({ code: "42501", message: "x" }, { "23503": "settingsUi.errRoleInUse" }),
+        t,
+      ),
     ).toBe("settingsUi.errRefused");
   });
 
