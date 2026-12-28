@@ -1,4 +1,5 @@
 import { getSupabase } from "@/lib/supabase/client";
+import { TemplateSaveError, writeTemplate } from "@/lib/settings/template-save";
 import { compareTableNames, type MapTableGeometry } from "@/lib/floor/maps";
 import type {
   Database,
@@ -530,70 +531,55 @@ export async function fetchPrintTemplates(): Promise<PrintTemplateRow[]> {
   return data;
 }
 
-export async function fetchPrintTemplate(id: string): Promise<PrintTemplateRow | null> {
-  const { data, error } = await getSupabase()
-    .from("print_templates")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  return data;
-}
-
-/** Postgres unique violation on the name → a readable message */
-function templateError(error: { code?: string; message: string }, name: string): Error {
-  return new Error(
-    error.code === "23505" ? `A template named "${name}" already exists` : error.message,
-  );
-}
-
 export async function createPrintTemplate(tpl: PrintTemplateInput): Promise<string> {
   const { data, error } = await getSupabase()
     .from("print_templates")
     .insert(tpl)
     .select("id")
     .single();
-  if (error) throw templateError(error, tpl.name);
+  if (error?.code === "23505") throw new TemplateSaveError("name_taken");
+  if (error) throw new Error(error.message);
   return data.id;
 }
 
+/** Saves the whole template if it is still as read (`updatedAt`, untouched) and
+ *  returns its new `updated_at`, to use for the next save. */
 export async function updatePrintTemplate(
   id: string,
+  updatedAt: string,
   fields: Partial<PrintTemplateInput>,
-): Promise<void> {
-  const { error } = await getSupabase()
-    .from("print_templates")
-    .update({ ...fields, updated_at: new Date().toISOString() })
-    .eq("id", id);
-  if (error) throw templateError(error, fields.name ?? "");
+): Promise<string> {
+  const saved = await writeTemplate(getSupabase(), id, updatedAt, fields);
+  if (!saved.ok) throw new TemplateSaveError(saved.reason);
+  return saved.updatedAt;
 }
 
 /** Blocked by the FK while a printer still uses the template */
 export async function deletePrintTemplate(id: string): Promise<void> {
   const { error } = await getSupabase().from("print_templates").delete().eq("id", id);
-  if (error) {
-    throw friendly(error, "A printer still uses this template: assign another one first.");
-  }
+  if (error?.code === "23503") throw new TemplateSaveError("in_use");
+  if (error) throw new Error(error.message);
 }
 
 /**
- * "Testi di stampa": replace the text of some text blocks, and nothing else.
+ * For who may only edit the texts: replace some text blocks, and nothing else.
  * Goes through a server route that re-reads the template and refuses any
- * change outside its text blocks.
+ * change outside its text blocks. Same `updatedAt` rule as above.
  */
 export async function savePrintTexts(
   templateId: string,
+  updatedAt: string,
   texts: Record<string, string>,
-): Promise<void> {
+): Promise<string> {
   const res = await fetch("/api/print-templates/texts", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ templateId, texts }),
+    body: JSON.stringify({ templateId, updatedAt, texts }),
   });
-  if (!res.ok) {
-    const data = await res.json().catch(() => null);
-    throw new Error(data?.error ?? "Could not save the texts");
-  }
+  const data = await res.json().catch(() => null);
+  if (data?.reason) throw new TemplateSaveError(data.reason);
+  if (!res.ok || !data) throw new Error(data?.error ?? "Could not save the texts");
+  return data.updatedAt;
 }
 
 export async function fetchRestaurantSettings(): Promise<RestaurantSettings> {

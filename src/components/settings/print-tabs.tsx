@@ -10,8 +10,7 @@ import { useAuthStore } from "@/stores/auth-store";
 
 const LABELS: Record<string, TranslationKey> = {
   "/settings/printers": "settings.navPrinters",
-  "/settings/print-templates": "settings.navPrintTemplates",
-  "/settings/print-texts": "settings.navPrintTexts",
+  "/settings/print-templates": "settingsPrint.templatesTab",
 };
 
 const PAGES = SETTINGS_GROUPS.flatMap((g) => g.sections).find((s) => s.id === "print")!.pages;

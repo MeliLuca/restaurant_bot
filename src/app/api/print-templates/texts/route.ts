@@ -1,38 +1,41 @@
-// POST /api/print-templates/texts — the "Testi di stampa" save path. It can
-// only replace the `text` of existing static text blocks: the stored blocks
-// are re-read here and every other field (order, formatting, visibility,
-// labels, placeholders in rows) is kept exactly as stored, whatever the body
-// says. Anything that isn't a known text block of this template is refused,
-// so this route can never change a template's layout.
-// Body: { templateId: string, texts: { [blockId]: string } }
+// POST /api/print-templates/texts — the save path of who may only edit the
+// texts. It can only replace the `text` of existing static text blocks: the
+// stored blocks are re-read here and every other field (order, formatting,
+// visibility, labels, placeholders in rows) is kept exactly as stored, whatever
+// the body says. Anything that isn't a known text block of this template is
+// refused, so this route can never change a template's layout.
+// Body: { templateId: string, updatedAt: string, texts: { [blockId]: string } }
+// `updatedAt` is the template's `updated_at` as it was read: if the template
+// has changed since, nothing is written (409 `changed`, 404 `deleted`).
 
 import { NextResponse } from "next/server";
 import { getSupabase } from "@/lib/supabase/client";
 import { normalizeBlocks } from "@/lib/printing/template";
+import { MAX_TEXT_LENGTH, replaceTexts } from "@/lib/settings/print-templates";
+import { writeTemplate, type TemplateSaveProblem } from "@/lib/settings/template-save";
 
-// generous for a footer note, small enough that a paste accident isn't a roll
-const MAX_TEXT_LENGTH = 1000;
+function refused(reason: TemplateSaveProblem) {
+  return NextResponse.json(
+    { error: `Template ${reason}`, reason },
+    { status: reason === "deleted" ? 404 : 409 },
+  );
+}
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const templateId: unknown = body?.templateId;
+  const updatedAt: unknown = body?.updatedAt;
   const texts: unknown = body?.texts;
   if (
     typeof templateId !== "string" ||
+    typeof updatedAt !== "string" ||
     !texts ||
     typeof texts !== "object" ||
     Array.isArray(texts) ||
     !Object.values(texts).every((v) => typeof v === "string")
   ) {
     return NextResponse.json(
-      { error: "templateId and texts (block id → string) are required" },
-      { status: 400 },
-    );
-  }
-  const updates = texts as Record<string, string>;
-  if (Object.values(updates).some((v) => v.length > MAX_TEXT_LENGTH)) {
-    return NextResponse.json(
-      { error: `Texts are limited to ${MAX_TEXT_LENGTH} characters` },
+      { error: "templateId, updatedAt and texts (block id → string) are required" },
       { status: 400 },
     );
   }
@@ -45,29 +48,30 @@ export async function POST(request: Request) {
       .eq("id", templateId)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    if (!row) {
-      return NextResponse.json({ error: "Template not found" }, { status: 404 });
-    }
+    if (!row) return refused("deleted");
+    // before looking at the texts: a block removed meanwhile is a conflict, not
+    // a bad request
+    if (row.updated_at !== updatedAt) return refused("changed");
 
-    const blocks = normalizeBlocks(row.blocks, row.kind);
-    const textIds = new Set(blocks.filter((b) => b.type === "text").map((b) => b.id));
-    const foreign = Object.keys(updates).filter((id) => !textIds.has(id));
-    if (foreign.length > 0) {
+    const next = replaceTexts(
+      normalizeBlocks(row.blocks, row.kind),
+      texts as Record<string, string>,
+    );
+    if (!next.ok) {
       return NextResponse.json(
-        { error: "Only the template's text blocks can be edited here" },
+        {
+          error:
+            next.reason === "foreign"
+              ? "Only the template's text blocks can be edited here"
+              : `Texts are limited to ${MAX_TEXT_LENGTH} characters`,
+        },
         { status: 400 },
       );
     }
 
-    const next = blocks.map((b) =>
-      b.type === "text" && b.id in updates ? { ...b, text: updates[b.id] } : b,
-    );
-    const { error: updateError } = await sb
-      .from("print_templates")
-      .update({ blocks: next, updated_at: new Date().toISOString() })
-      .eq("id", templateId);
-    if (updateError) throw new Error(updateError.message);
-    return NextResponse.json({ ok: true });
+    const saved = await writeTemplate(sb, templateId, updatedAt, { blocks: next.blocks });
+    if (!saved.ok) return refused(saved.reason);
+    return NextResponse.json({ updatedAt: saved.updatedAt });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Could not save the texts";
     return NextResponse.json({ error: message }, { status: 500 });

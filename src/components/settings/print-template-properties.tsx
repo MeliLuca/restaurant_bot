@@ -1,11 +1,13 @@
 "use client";
 
 // Right-hand side of the template editor: the selected block's content,
-// formatting and visibility, or the template's own settings when nothing is
+// formatting and visibility (a text block's wording is written in the Testi
+// view, here is just the way there), or the template's own settings when nothing is
 // selected. Every change goes straight to the editor state (live preview).
 
 import { useRef } from "react";
-import { AlignCenter, AlignLeft, AlignRight, Minus, Plus } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Minus, Pencil, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { PrintTemplateKind } from "@/lib/database.types";
@@ -46,7 +48,7 @@ function Segmented<T extends string | number>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={cn("rounded-md border p-0.5", vertical ? "flex flex-col" : "inline-flex")}
+      className={cn("rounded-md border p-0.5", vertical ? "flex flex-col" : "inline-flex max-w-full flex-wrap")}
     >
       {options.map((o) => (
         <button
@@ -57,7 +59,7 @@ function Segmented<T extends string | number>({
           title={o.title}
           onClick={() => onChange(o.value)}
           className={cn(
-            "flex h-9 min-w-9 items-center rounded px-2.5 text-sm transition-colors",
+            "flex h-11 min-w-11 items-center rounded px-2.5 text-sm transition-colors",
             vertical ? "justify-start" : "justify-center",
             o.value === value
               ? "bg-primary text-primary-foreground"
@@ -88,7 +90,7 @@ function Toggle({
       aria-pressed={checked}
       onClick={() => onChange(!checked)}
       className={cn(
-        "h-9 rounded-md border px-3 text-sm transition-colors",
+        "h-11 rounded-md border px-3 text-sm transition-colors",
         checked
           ? "border-primary bg-primary text-primary-foreground"
           : "text-muted-foreground hover:bg-accent",
@@ -110,10 +112,10 @@ function Check({
   label: string;
 }) {
   return (
-    <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm">
+    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
       <input
         type="checkbox"
-        className="h-4 w-4 accent-primary"
+        className="h-5 w-5 accent-primary"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
       />
@@ -136,7 +138,7 @@ function Stepper({
   label: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
       <span className="text-sm">{label}</span>
       <div className="inline-flex items-center rounded-md border">
         <button
@@ -144,7 +146,7 @@ function Stepper({
           aria-label={`${label} −`}
           disabled={value <= min}
           onClick={() => onChange(value - 1)}
-          className="flex h-9 w-9 items-center justify-center text-muted-foreground hover:bg-accent disabled:opacity-40"
+          className="flex h-11 w-11 items-center justify-center text-muted-foreground hover:bg-accent disabled:opacity-40"
         >
           <Minus className="h-4 w-4" />
         </button>
@@ -154,7 +156,7 @@ function Stepper({
           aria-label={`${label} +`}
           disabled={value >= max}
           onClick={() => onChange(value + 1)}
-          className="flex h-9 w-9 items-center justify-center text-muted-foreground hover:bg-accent disabled:opacity-40"
+          className="flex h-11 w-11 items-center justify-center text-muted-foreground hover:bg-accent disabled:opacity-40"
         >
           <Plus className="h-4 w-4" />
         </button>
@@ -175,8 +177,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 const MAGNIFY: Magnify[] = [1, 2, 3, 4];
-const textareaClass =
-  "min-h-24 w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm";
 
 // ---------------------------------------------------------------------------
 // Placeholder insertion
@@ -201,7 +201,7 @@ function PlaceholderPicker({
             // keep focus (and the caret) in the text field being edited
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onInsert(`{${p.key}}`)}
-            className="rounded-full border bg-muted/50 px-2.5 py-1 text-xs hover:bg-accent"
+            className="min-h-11 rounded-full border bg-muted/50 px-3 text-xs hover:bg-accent"
             title={`{${p.key}}`}
           >
             {t(`printTemplates.ph.${p.key}` as TranslationKey)}
@@ -241,7 +241,7 @@ function CharControls({
   const t = useT();
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <span className="text-sm">{t("printTemplates.font")}</span>
         <Segmented
           ariaLabel={t("printTemplates.font")}
@@ -253,7 +253,7 @@ function CharControls({
           ]}
         />
       </div>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <span className="text-sm">{t("printTemplates.width")}</span>
         <Segmented
           ariaLabel={t("printTemplates.width")}
@@ -262,7 +262,7 @@ function CharControls({
           options={MAGNIFY.map((m) => ({ value: m, label: `${m}×` }))}
         />
       </div>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <span className="text-sm">{t("printTemplates.height")}</span>
         <Segmented
           ariaLabel={t("printTemplates.height")}
@@ -340,7 +340,7 @@ function FormattingSection({
   return (
     <Section title={t("printTemplates.formatting")}>
       {showAlign && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
           <span className="text-sm">{t("printTemplates.align")}</span>
           <Segmented<Align>
             ariaLabel={t("printTemplates.align")}
@@ -447,10 +447,13 @@ function ContentSection({
   block,
   kind,
   onChange,
+  onEditText,
 }: {
   block: TemplateBlock;
   kind: PrintTemplateKind;
   onChange: (patch: Partial<TemplateBlock>) => void;
+  /** Go to the field where this text block is written */
+  onEditText: () => void;
 }) {
   const t = useT();
   const leftRef = useRef<HTMLInputElement>(null);
@@ -465,21 +468,23 @@ function ContentSection({
             <Label htmlFor="blk-label">{t("printTemplates.label")}</Label>
             <Input
               id="blk-label"
-              className="h-10"
+              className="h-11"
               value={block.label}
               onChange={(e) => onChange({ label: e.target.value })}
             />
             <span className="text-xs text-muted-foreground">{t("printTemplates.labelHint")}</span>
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="blk-text">{t("printTemplates.text")}</Label>
-            <textarea
-              id="blk-text"
-              className={textareaClass}
-              value={block.text}
-              onChange={(e) => onChange({ text: e.target.value })}
-            />
-          </div>
+          {/* written in one place only, the Testi view */}
+          <p className="line-clamp-3 whitespace-pre-wrap break-words rounded-md bg-muted/50 px-3 py-2 text-sm">
+            {block.text.trim() ? (
+              block.text
+            ) : (
+              <span className="text-muted-foreground">{t("settingsPrint.emptyText")}</span>
+            )}
+          </p>
+          <Button type="button" variant="outline" className="h-11" onClick={onEditText}>
+            <Pencil /> {t("settingsPrint.editText")}
+          </Button>
         </Section>
       );
     case "row":
@@ -490,7 +495,7 @@ function ContentSection({
             <Input
               id="blk-left"
               ref={leftRef}
-              className="h-10 font-mono"
+              className="h-11 font-mono"
               value={block.left}
               onFocus={() => (lastFocused.current = "left")}
               onChange={(e) => onChange({ left: e.target.value })}
@@ -501,7 +506,7 @@ function ContentSection({
             <Input
               id="blk-right"
               ref={rightRef}
-              className="h-10 font-mono"
+              className="h-11 font-mono"
               value={block.right}
               onFocus={() => (lastFocused.current = "right")}
               onChange={(e) => onChange({ right: e.target.value })}
@@ -521,7 +526,7 @@ function ContentSection({
     case "separator":
       return (
         <Section title={t(`printTemplates.type.${block.type}`)}>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
             <span className="text-sm">{t("printTemplates.char")}</span>
             <Segmented
               ariaLabel={t("printTemplates.char")}
@@ -625,7 +630,7 @@ function ContentSection({
           {block.showTotal && (
             <>
               <span className="pt-1 text-xs text-muted-foreground">{t("printTemplates.totalSize")}</span>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                 <span className="text-sm">{t("printTemplates.width")}</span>
                 <Segmented
                   value={block.totalWidth}
@@ -633,7 +638,7 @@ function ContentSection({
                   options={MAGNIFY.map((m) => ({ value: m, label: `${m}×` }))}
                 />
               </div>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                 <span className="text-sm">{t("printTemplates.height")}</span>
                 <Segmented
                   value={block.totalHeight}
@@ -657,15 +662,24 @@ export function BlockProperties({
   block,
   kind,
   onChange,
+  onEditText,
 }: {
   block: TemplateBlock;
   kind: PrintTemplateKind;
   onChange: (patch: Partial<TemplateBlock>) => void;
+  /** Go to the field where this text block is written */
+  onEditText: () => void;
 }) {
   return (
     <div className="flex flex-col gap-4">
       {/* key: reset the caret refs when another block is selected */}
-      <ContentSection key={block.id} block={block} kind={kind} onChange={onChange} />
+      <ContentSection
+        key={block.id}
+        block={block}
+        kind={kind}
+        onChange={onChange}
+        onEditText={onEditText}
+      />
       <FormattingSection
         block={block}
         onStyle={(patch) => onChange({ style: { ...block.style, ...patch } })}

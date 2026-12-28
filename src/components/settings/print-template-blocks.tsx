@@ -1,8 +1,8 @@
 "use client";
 
 // Left column of the template editor: the ordered block list. Reorder by
-// dragging the handle (dnd-kit, works with mouse and touch) or with the ↑↓
-// buttons; each row can be hidden, duplicated or removed.
+// dragging the handle (dnd-kit, works with mouse, touch and keyboard) or from
+// the row's ⋯ menu, which also duplicates and removes; hiding is on the row.
 
 import { useState } from "react";
 import {
@@ -32,6 +32,7 @@ import {
   GripVertical,
   List,
   Minus,
+  MoreHorizontal,
   MoveVertical,
   Plus,
   Sigma,
@@ -39,6 +40,7 @@ import {
   Type,
   type LucideIcon,
 } from "lucide-react";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import type { PrintTemplateKind } from "@/lib/database.types";
 import type { TranslationKey } from "@/lib/i18n/dictionaries";
@@ -73,7 +75,8 @@ function blockSummary(block: TemplateBlock, t: TFn): string {
   }
 }
 
-function visibilityBadges(block: TemplateBlock, t: TFn): string[] {
+/** When a block prints only sometimes: on which receipts, for which service */
+export function visibilityBadges(block: TemplateBlock, t: TFn): string[] {
   const badges: string[] = [];
   const { variants, service } = block.visibility;
   if (variants) {
@@ -129,12 +132,11 @@ function BlockRow({
         "group flex items-center gap-1 rounded-lg border bg-card pr-1 transition-shadow",
         selected ? "border-primary ring-1 ring-primary" : "hover:border-foreground/30",
         isDragging && "relative z-10 shadow-lg",
-        block.hidden && "opacity-60",
       )}
     >
       <button
         type="button"
-        className="flex h-12 w-8 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground active:cursor-grabbing"
+        className="flex h-12 w-11 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground active:cursor-grabbing"
         aria-label={t("printTemplates.dragHandle")}
         {...attributes}
         {...listeners}
@@ -144,7 +146,11 @@ function BlockRow({
       <button
         type="button"
         onClick={onSelect}
-        className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left"
+        className={cn(
+          "flex min-h-11 min-w-0 flex-1 items-center gap-2 py-2 text-left",
+          // not on the whole row: it would trap the ⋯ menu under the next ones
+          block.hidden && "opacity-60",
+        )}
       >
         <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1">
@@ -172,55 +178,53 @@ function BlockRow({
         </span>
       </button>
       <div className="flex shrink-0 items-center">
-        <div className="flex flex-col">
-          <button
-            type="button"
-            aria-label={t("printTemplates.moveUp")}
-            disabled={index === 0}
-            onClick={() => onMove(index - 1)}
-            className="flex h-6 w-7 items-center justify-center rounded text-muted-foreground hover:bg-accent disabled:opacity-30"
-          >
-            <ChevronUp className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            aria-label={t("printTemplates.moveDown")}
-            disabled={index === count - 1}
-            onClick={() => onMove(index + 1)}
-            className="flex h-6 w-7 items-center justify-center rounded text-muted-foreground hover:bg-accent disabled:opacity-30"
-          >
-            <ChevronDown className="h-4 w-4" />
-          </button>
-        </div>
         <button
           type="button"
           aria-label={block.hidden ? t("printTemplates.show") : t("printTemplates.hide")}
           title={block.hidden ? t("printTemplates.show") : t("printTemplates.hide")}
           onClick={onToggleHidden}
-          className="flex h-10 w-9 items-center justify-center rounded text-muted-foreground hover:bg-accent"
+          className="flex h-11 w-11 items-center justify-center rounded text-muted-foreground hover:bg-accent"
         >
           {block.hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
-        {onDuplicate && (
-          <button
-            type="button"
-            aria-label={t("printTemplates.duplicateBlock")}
-            title={t("printTemplates.duplicateBlock")}
-            onClick={onDuplicate}
-            className="flex h-10 w-9 items-center justify-center rounded text-muted-foreground hover:bg-accent"
-          >
-            <Copy className="h-4 w-4" />
-          </button>
-        )}
-        <button
-          type="button"
-          aria-label={t("printTemplates.removeBlock")}
-          title={t("printTemplates.removeBlock")}
-          onClick={onRemove}
-          className="flex h-10 w-9 items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
+        <ActionMenu
+          label={t("settingsPrint.blockActions")}
+          trigger={<MoreHorizontal className="h-4 w-4" />}
+          triggerClassName="border-0 px-0 text-muted-foreground"
+          items={[
+            {
+              key: "up",
+              label: t("printTemplates.moveUp"),
+              icon: <ChevronUp className="h-4 w-4" />,
+              disabled: index === 0,
+              onSelect: () => onMove(index - 1),
+            },
+            {
+              key: "down",
+              label: t("printTemplates.moveDown"),
+              icon: <ChevronDown className="h-4 w-4" />,
+              disabled: index === count - 1,
+              onSelect: () => onMove(index + 1),
+            },
+            ...(onDuplicate
+              ? [
+                  {
+                    key: "duplicate",
+                    label: t("printTemplates.duplicateBlock"),
+                    icon: <Copy className="h-4 w-4" />,
+                    onSelect: onDuplicate,
+                  },
+                ]
+              : []),
+            {
+              key: "remove",
+              label: t("printTemplates.removeBlock"),
+              icon: <Trash2 className="h-4 w-4" />,
+              destructive: true,
+              onSelect: onRemove,
+            },
+          ]}
+        />
       </div>
     </li>
   );
@@ -328,7 +332,7 @@ export function BlockList({
           <Button
             variant="ghost"
             size="sm"
-            className="col-span-2"
+            className="col-span-2 h-11"
             onClick={() => setAdding(false)}
           >
             {t("common.cancel")}
