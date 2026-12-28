@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   Ban,
@@ -65,6 +65,7 @@ import { useT } from "@/lib/i18n/use-translation";
 import { buildHaystack, normalize, tokenize } from "@/lib/menu-search";
 import { dishesUsingIngredient } from "@/lib/ingredient-dishes";
 import { CategoryPicker } from "./category-picker";
+import { ConfirmDeleteDialog } from "./shared/confirm-delete-dialog";
 import { cn } from "@/lib/utils";
 
 interface MenuManagerProps {
@@ -552,6 +553,22 @@ function CategoriesCard({
 }) {
   const t = useT();
   const [newCategory, setNewCategory] = useState("");
+  const [deleting, setDeleting] = useState<Category | null>(null);
+
+  function handleDelete(c: Category) {
+    // the database refuses it anyway: say so before asking
+    const count = stats.get(c.id)?.total ?? 0;
+    if (count > 0) {
+      toast.error(
+        t(count === 1 ? "settingsUi.categoryHasItemsOne" : "settingsUi.categoryHasItems", {
+          name: c.name,
+          count,
+        }),
+      );
+      return;
+    }
+    setDeleting(c);
+  }
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -624,15 +641,10 @@ function CategoriesCard({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-10 w-10 shrink-0 text-muted-foreground"
+                    className="h-11 w-11 shrink-0 text-muted-foreground"
                     aria-label={t("menu.deleteCategoryAria", { name: c.name })}
                     disabled={busy}
-                    onClick={() =>
-                      run(
-                        () => deleteCategory(c.id),
-                        t("menu.categoryDeleted", { name: c.name }),
-                      )
-                    }
+                    onClick={() => handleDelete(c)}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -659,6 +671,20 @@ function CategoriesCard({
           </Button>
         </form>
       </CardContent>
+      <ConfirmDeleteDialog
+        open={deleting !== null}
+        title={t("settingsUi.deleteCategoryTitle", { name: deleting?.name ?? "" })}
+        confirmLabel={t("menu.deleteCategoryAria", { name: deleting?.name ?? "" })}
+        busy={busy}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => {
+          if (!deleting) return;
+          const { id, name } = deleting;
+          return run(() => deleteCategory(id), t("menu.categoryDeleted", { name }));
+        }}
+      >
+        <p className="text-sm">{t("settingsUi.deleteCategoryEffect")}</p>
+      </ConfirmDeleteDialog>
     </Card>
   );
 }
@@ -808,7 +834,9 @@ function ItemRow({
         <Trash2 className="h-4 w-4" />
       </Button>
       <ConfirmDeleteDialog
-        name={confirmOpen ? item.name : null}
+        open={confirmOpen}
+        title={t("menu.confirmDeleteTitle", { name: item.name })}
+        confirmLabel={t("menu.deleteItemAria", { name: item.name })}
         busy={busy}
         onClose={() => setConfirmOpen(false)}
         onConfirm={() =>
@@ -1030,7 +1058,9 @@ function IngredientsCard({
         </SheetContent>
       </Sheet>
       <ConfirmDeleteDialog
-        name={deleting?.name ?? null}
+        open={deleting !== null}
+        title={t("menu.confirmDeleteTitle", { name: deleting?.name ?? "" })}
+        confirmLabel={t("menu.deleteIngredientAria", { name: deleting?.name ?? "" })}
         busy={busy}
         onClose={() => setDeleting(null)}
         onConfirm={() => {
@@ -1253,7 +1283,9 @@ function LineNotesCard({ categories }: { categories: Category[] }) {
         </SheetContent>
       </Sheet>
       <ConfirmDeleteDialog
-        name={deleting?.name ?? null}
+        open={deleting !== null}
+        title={t("menu.confirmDeleteTitle", { name: deleting?.name ?? "" })}
+        confirmLabel={t("menu.deleteLineNoteAria", { name: deleting?.name ?? "" })}
         busy={busy}
         onClose={() => setDeleting(null)}
         onConfirm={() => {
@@ -1266,59 +1298,6 @@ function LineNotesCard({ categories }: { categories: Category[] }) {
         }}
       />
     </Card>
-  );
-}
-
-/** Asks before a delete: one stray tap on a chip's X used to wipe an
- *  ingredient and every dish link with it (cascade), no way back. Open while
- *  `name` is non-null; closes itself once the confirmed action settles. */
-function ConfirmDeleteDialog({
-  name,
-  busy,
-  onClose,
-  onConfirm,
-  children,
-}: {
-  name: string | null;
-  busy: boolean;
-  onClose: () => void;
-  onConfirm: () => Promise<void> | void;
-  children?: React.ReactNode;
-}) {
-  const t = useT();
-  // keep the last name through the close animation, else the title flashes “”
-  const lastName = useRef(name);
-  if (name !== null) lastName.current = name;
-  return (
-    <Dialog open={name !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>
-            {t("menu.confirmDeleteTitle", { name: lastName.current ?? "" })}
-          </DialogTitle>
-        </DialogHeader>
-        {children}
-        <p className="text-sm text-muted-foreground">
-          {t("menu.confirmDeleteIrreversible")}
-        </p>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={busy}
-            onClick={async () => {
-              await onConfirm();
-              onClose();
-            }}
-          >
-            {t("common.confirm")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

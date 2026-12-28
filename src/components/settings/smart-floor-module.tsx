@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Armchair, Clock, Phone, Sparkles, Tag, UtensilsCrossed } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { SaveBar } from "@/components/settings/shared/save-bar";
+import { useUnsavedGuard } from "@/components/settings/shared/use-unsaved-guard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type {
@@ -97,6 +98,7 @@ export function SmartFloorModule({
     NUMBER_KEYS.some((k) => parsed[k] !== saved[k]) ||
     phoneRequired !== saved.phone_required ||
     !sameIds(finishing, saved.finishing_category_ids);
+  const { dialog: leaveDialog } = useUnsavedGuard(dirty);
 
   async function run(action: () => Promise<void>, success: string) {
     setBusy(true);
@@ -335,28 +337,14 @@ export function SmartFloorModule({
       </Card>
 
       {/* One save for the draft; the switch and the tags above save at once */}
-      <div
-        className={cn(
-          "sticky bottom-16 z-10 flex items-center gap-3 rounded-xl border bg-background p-3 shadow-lg sm:bottom-4",
-          !dirty && "invisible",
-        )}
-      >
-        <span className="flex-1 text-sm">
-          {invalid.length > 0
-            ? t("smartFloor.fixFields")
-            : t("smartFloor.unsaved")}
-        </span>
-        <Button variant="outline" className="h-11" disabled={busy} onClick={discard}>
-          {t("common.cancel")}
-        </Button>
-        <Button
-          className="h-11"
-          disabled={busy || invalid.length > 0}
-          onClick={save}
-        >
-          {t("common.save")}
-        </Button>
-      </div>
+      <SaveBar
+        dirty={dirty}
+        busy={busy}
+        problem={invalid.length > 0 ? t("smartFloor.fixFields") : null}
+        onDiscard={discard}
+        onSave={save}
+      />
+      {leaveDialog}
     </div>
   );
 }

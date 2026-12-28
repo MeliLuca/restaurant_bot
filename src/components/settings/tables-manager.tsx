@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Armchair, Plus, Tags, Trash2, X } from "lucide-react";
+import { ConfirmDeleteDialog } from "@/components/settings/shared/confirm-delete-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,7 @@ export function TablesManager({ tables, tags, onChanged }: TablesManagerProps) {
   const [busy, setBusy] = useState(false);
   const [newName, setNewName] = useState("");
   const [newCapacity, setNewCapacity] = useState("4");
+  const [deleting, setDeleting] = useState<TableWithTags | null>(null);
 
   const run = (action: () => Promise<void>, success: string) =>
     runAction(setBusy, action, success, onChanged, t("common.somethingWrong"));
@@ -104,12 +106,7 @@ export function TablesManager({ tables, tags, onChanged }: TablesManagerProps) {
                   t("tablesMgr.tagsUpdated", { name: tbl.name }),
                 );
               }}
-              onDelete={() =>
-                run(
-                  () => deleteTable(tbl.id),
-                  t("tablesMgr.tableDeleted", { name: tbl.name }),
-                )
-              }
+              onDelete={async () => setDeleting(tbl)}
             />
           </div>
         ))}
@@ -140,6 +137,20 @@ export function TablesManager({ tables, tags, onChanged }: TablesManagerProps) {
           </Button>
         </form>
       </CardContent>
+      <ConfirmDeleteDialog
+        open={deleting !== null}
+        title={t("settingsUi.deleteTableTitle", { name: deleting?.name ?? "" })}
+        confirmLabel={t("tablesMgr.deleteTableAria", { name: deleting?.name ?? "" })}
+        busy={busy}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => {
+          if (!deleting) return;
+          const { id, name } = deleting;
+          return run(() => deleteTable(id), t("tablesMgr.tableDeleted", { name }));
+        }}
+      >
+        <p className="text-sm">{t("settingsUi.deleteTableEffect")}</p>
+      </ConfirmDeleteDialog>
     </Card>
   );
 }
@@ -249,12 +260,15 @@ export function TagsManager({ tags, tables, onChanged }: TagsManagerProps) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [newTag, setNewTag] = useState("");
+  const [deleting, setDeleting] = useState<TableTag | null>(null);
+  const deletingUses = deleting ? usageCount(deleting.id) : 0;
 
   const run = (action: () => Promise<void>, success: string) =>
     runAction(setBusy, action, success, onChanged, t("common.somethingWrong"));
 
-  const usageCount = (id: string) =>
-    tables.filter((tbl) => tbl.table_tags.some((g) => g.id === id)).length;
+  function usageCount(id: string) {
+    return tables.filter((tbl) => tbl.table_tags.some((g) => g.id === id)).length;
+  }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -285,7 +299,7 @@ export function TagsManager({ tags, tables, onChanged }: TagsManagerProps) {
           {tags.map((tag) => (
             <span
               key={tag.id}
-              className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm"
+              className="flex h-11 items-center gap-1.5 rounded-full border pl-4 text-sm"
             >
               {tag.name}
               <span className="text-xs text-muted-foreground">
@@ -295,15 +309,10 @@ export function TagsManager({ tags, tables, onChanged }: TagsManagerProps) {
                 type="button"
                 aria-label={t("tablesMgr.deleteTagAria", { name: tag.name })}
                 disabled={busy}
-                className="text-muted-foreground hover:text-foreground disabled:opacity-50"
-                onClick={() =>
-                  run(
-                    () => deleteTableTag(tag.id),
-                    t("tablesMgr.tagDeleted", { name: tag.name }),
-                  )
-                }
+                className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground disabled:opacity-50"
+                onClick={() => setDeleting(tag)}
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             </span>
           ))}
@@ -325,6 +334,26 @@ export function TagsManager({ tags, tables, onChanged }: TagsManagerProps) {
           </Button>
         </form>
       </CardContent>
+      <ConfirmDeleteDialog
+        open={deleting !== null}
+        title={t("settingsUi.deleteTagTitle", { name: deleting?.name ?? "" })}
+        confirmLabel={t("tablesMgr.deleteTagAria", { name: deleting?.name ?? "" })}
+        busy={busy}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => {
+          if (!deleting) return;
+          const { id, name } = deleting;
+          return run(() => deleteTableTag(id), t("tablesMgr.tagDeleted", { name }));
+        }}
+      >
+        <p className="text-sm">
+          {deletingUses === 0
+            ? t("settingsUi.deleteTagUnused")
+            : deletingUses === 1
+              ? t("settingsUi.deleteTagEffectOne")
+              : t("settingsUi.deleteTagEffect", { count: deletingUses })}
+        </p>
+      </ConfirmDeleteDialog>
     </Card>
   );
 }

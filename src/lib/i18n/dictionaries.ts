@@ -1302,7 +1302,6 @@ export const it = {
       "L'ingrediente eliminato è associato a {count} elementi del Menù",
     confirmDeleteIngredientUsageOne:
       "L'ingrediente eliminato è associato a 1 elemento del Menù",
-    confirmDeleteIrreversible: "L'operazione non si può annullare.",
     newIngredientPlaceholder: "Nuovo ingrediente (es. Mozzarella)",
     newIngredientAria: "Nome nuovo ingrediente",
     noPrinterOption: "Solo ricevuta — nessuna comanda di produzione",
@@ -1581,7 +1580,6 @@ export const it = {
     finishingTitle: "Tavoli che stanno per liberarsi",
     finishingBody:
       "Un tavolo che ha ordinato da queste categorie, ha chiesto il pre-conto o è seduto da più di {duration} viene proposto come \"sta per liberarsi\".",
-    unsaved: "Modifiche non salvate",
     fixFields: "Correggi i valori evidenziati",
     saved: "Impostazioni salvate",
     pairsHint:
@@ -3157,7 +3155,6 @@ export const en: typeof it = {
       "The deleted ingredient is linked to {count} menu items",
     confirmDeleteIngredientUsageOne:
       "The deleted ingredient is linked to 1 menu item",
-    confirmDeleteIrreversible: "This cannot be undone.",
     newIngredientPlaceholder: "New ingredient (e.g. Mozzarella)",
     newIngredientAria: "New ingredient name",
     noPrinterOption: "Receipt only — no production slip",
@@ -3433,7 +3430,6 @@ export const en: typeof it = {
     finishingTitle: "Tables about to leave",
     finishingBody:
       "A table that ordered from these categories, asked for the pre-bill, or has been seated for more than {duration} is offered as \"about to leave\".",
-    unsaved: "Unsaved changes",
     fixFields: "Fix the highlighted values",
     saved: "Settings saved",
     pairsHint:

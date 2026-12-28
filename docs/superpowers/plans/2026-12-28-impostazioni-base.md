@@ -233,12 +233,12 @@ export function useUnsavedGuard(dirty: boolean): {
 };
 ```
 
-- [ ] **Step 1: `ConfirmDeleteDialog`**, estratta da `menu-manager.tsx`. Titolo e pulsante specifici ("Elimina tavolo 12"), fuoco iniziale su Annulla, il titolo resta durante la chiusura. Sostituire la versione locale.
-- [ ] **Step 2: Conferma dove oggi manca:** tavolo ed etichetta, categoria, ruolo. L'etichetta dice da quanti tavoli sparisce. Per un ruolo assegnato resta l'errore di oggi, prima della finestra.
-- [ ] **Step 3: `SaveBar`**, estratta da `smart-floor-module.tsx`, che ora la usa. `problem` disabilita Salva e prende il posto di "Modifiche non salvate".
-- [ ] **Step 4: `useUnsavedGuard`.** Con `dirty`: `beforeunload`, più un ascoltatore di clic in fase di cattura su `document` per i link interni (`a[href^="/"]`, clic sinistro senza tasti speciali, senza `target`), che ferma il clic, apre la finestra e su conferma usa `router.push`. Pulsanti "Resta" e "Esci senza salvare". Usarlo in `smart-floor-module.tsx`. Limite noto, da scrivere nel commento: Next 14 non permette di fermare il tasto indietro del browser.
-- [ ] **Step 5: Browser.** Cambiare un tempo in Moduli: la barra appare; clic su una chip chiede conferma; "Resta" conserva il valore; "Esci" cambia pagina. Annullare l'eliminazione di un tavolo non lo tocca. Creare un tavolo `ZZ prova` ed eliminarlo: sparisce solo quello.
-- [ ] **Step 6:** Lint, tipi e test. Commit `feat(impostazioni): conferma eliminazioni, barra di salvataggio e avviso di uscita`.
+- [x] **Step 1: `ConfirmDeleteDialog`**, estratta da `menu-manager.tsx`. Titolo e pulsante specifici ("Elimina tavolo 12"), fuoco iniziale su Annulla, il titolo resta durante la chiusura. Sostituire la versione locale.
+- [x] **Step 2: Conferma dove oggi manca:** tavolo ed etichetta, categoria, ruolo. L'etichetta dice da quanti tavoli sparisce. Per un ruolo assegnato resta l'errore di oggi, prima della finestra.
+- [x] **Step 3: `SaveBar`**, estratta da `smart-floor-module.tsx`, che ora la usa. `problem` disabilita Salva e prende il posto di "Modifiche non salvate".
+- [x] **Step 4: `useUnsavedGuard`.** Con `dirty`: `beforeunload`, più un ascoltatore di clic in fase di cattura su `document` per i link interni (`a[href^="/"]`, clic sinistro senza tasti speciali, senza `target`), che ferma il clic, apre la finestra e su conferma usa `router.push`. Pulsanti "Resta" e "Esci senza salvare". Usarlo in `smart-floor-module.tsx`. Limite noto, da scrivere nel commento: Next 14 non permette di fermare il tasto indietro del browser.
+- [x] **Step 5: Browser.** Cambiare un tempo in Moduli: la barra appare; clic su una chip chiede conferma; "Resta" conserva il valore; "Esci" cambia pagina. Annullare l'eliminazione di un tavolo non lo tocca. Creare un tavolo `ZZ prova` ed eliminarlo: sparisce solo quello.
+- [x] **Step 6:** Lint, tipi e test. Commit `feat(impostazioni): conferma eliminazioni, barra di salvataggio e avviso di uscita`.
 
 ### Task 6: Verifica finale
 

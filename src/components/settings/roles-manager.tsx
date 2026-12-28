@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Check, Plus, Trash2 } from "lucide-react";
+import { ConfirmDeleteDialog } from "@/components/settings/shared/confirm-delete-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,7 @@ export function RolesManager({ roles, staff, onChanged }: RolesManagerProps) {
   const t = useT();
   const [newName, setNewName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState<Role | null>(null);
 
   async function run(action: () => Promise<void>, success: string) {
     setBusy(true);
@@ -71,10 +73,7 @@ export function RolesManager({ roles, staff, onChanged }: RolesManagerProps) {
       toast.error(t("roles.reassignUsersFirst", { name: role.name }));
       return;
     }
-    void run(
-      () => deleteRole(role.id),
-      t("roles.roleDeleted", { name: role.name }),
-    );
+    setDeleting(role);
   }
 
   async function handleCreate(e: React.FormEvent) {
@@ -107,7 +106,7 @@ export function RolesManager({ roles, staff, onChanged }: RolesManagerProps) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-10 w-10 text-muted-foreground"
+                  className="h-11 w-11 text-muted-foreground"
                   aria-label={t("roles.deleteRoleAria", { name: role.name })}
                   disabled={busy}
                   onClick={() => handleDelete(role)}
@@ -159,6 +158,20 @@ export function RolesManager({ roles, staff, onChanged }: RolesManagerProps) {
           </Button>
         </form>
       </CardContent>
+      <ConfirmDeleteDialog
+        open={deleting !== null}
+        title={t("settingsUi.deleteRoleTitle", { name: deleting?.name ?? "" })}
+        confirmLabel={t("roles.deleteRoleAria", { name: deleting?.name ?? "" })}
+        busy={busy}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => {
+          if (!deleting) return;
+          const { id, name } = deleting;
+          return run(() => deleteRole(id), t("roles.roleDeleted", { name }));
+        }}
+      >
+        <p className="text-sm">{t("settingsUi.deleteRoleEffect")}</p>
+      </ConfirmDeleteDialog>
     </Card>
   );
 }
