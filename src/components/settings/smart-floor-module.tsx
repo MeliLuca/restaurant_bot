@@ -236,7 +236,7 @@ export function SmartFloorModule({
           {canOpenMaps && (
             <p className="text-sm text-muted-foreground">
               {t("smartFloor.pairsHint")}{" "}
-              <Link href="/settings/floor-maps" className="font-medium text-foreground underline underline-offset-2">
+              <Link href="/settings/floor-maps" className="-my-3 inline-block py-3 font-medium text-foreground underline underline-offset-2">
                 {t("smartFloor.pairsLink")}
               </Link>
             </p>

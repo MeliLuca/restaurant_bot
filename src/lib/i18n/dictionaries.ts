@@ -19,6 +19,7 @@ import { reprintEn, reprintIt } from "./reprint";
 import { settingsListsEn, settingsListsIt } from "./settings-lists";
 // Impostazioni: shared page frame and components (2026-12-28)
 import { settingsUiEn, settingsUiIt } from "./settings-ui";
+import { settingsAdminEn, settingsAdminIt } from "./settings-admin";
 // Mobile A/B/C UI test (2026-12-11)
 import { uiabEn, uiabIt } from "./uiab";
 
@@ -1896,6 +1897,7 @@ export const it = {
   reprint: reprintIt,
   settingsUi: settingsUiIt,
   settingsLists: settingsListsIt,
+  settingsAdmin: settingsAdminIt,
 };
 
 type DeepStringRecord = { [key: string]: string | DeepStringRecord };
@@ -3746,6 +3748,7 @@ export const en: typeof it = {
   reprint: reprintEn,
   settingsUi: settingsUiEn,
   settingsLists: settingsListsEn,
+  settingsAdmin: settingsAdminEn,
 };
 
 // Dotted-path key union derived from the Italian shape, for autocomplete and
