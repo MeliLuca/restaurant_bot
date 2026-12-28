@@ -242,10 +242,10 @@ export function useUnsavedGuard(dirty: boolean): {
 
 ### Task 6: Verifica finale
 
-- [ ] **Step 1: Ruoli.** Creare in dev i ruoli di prova "solo testi stampa", "solo asporto", "nessuna gestione" con un utente ciascuno. Per ognuno e per Admin: chip visibili come da Task 1, e messaggio comune aprendo a mano gli indirizzi vietati. Eliminare poi utenti e ruoli di prova.
-- [ ] **Step 2:** Checklist `ux-review` su tutti i `.tsx` toccati; correggere le violazioni.
-- [ ] **Step 3:** `npm run test && npm run lint && npm run build` → PASS. Controllare che `tsconfig.json` non sia cambiato.
-- [ ] **Step 4:** Revisione indipendente di tutto il ramo e correzione dei problemi reali. Le sessioni di fase 2 partono solo dopo.
+- [x] **Step 1: Ruoli.** Creare in dev i ruoli di prova "solo testi stampa", "solo asporto", "nessuna gestione" con un utente ciascuno. Per ognuno e per Admin: chip visibili come da Task 1, e messaggio comune aprendo a mano gli indirizzi vietati. Eliminare poi utenti e ruoli di prova.
+- [x] **Step 2:** Checklist `ux-review` su tutti i `.tsx` toccati; correggere le violazioni.
+- [x] **Step 3:** `npm run test && npm run lint && npm run build` → PASS. Controllare che `tsconfig.json` non sia cambiato.
+- [x] **Step 4:** Revisione indipendente di tutto il ramo e correzione dei problemi reali. Le sessioni di fase 2 partono solo dopo.
 
 ## Esecuzione
 
