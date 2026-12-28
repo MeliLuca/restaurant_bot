@@ -251,6 +251,19 @@ export async function setIngredientAvailability(
   if (error) throw new Error(error.message);
 }
 
+export async function setIngredientsAvailability(
+  ingredientIds: string[],
+  isAvailable: boolean,
+): Promise<void> {
+  for (const ids of chunks(ingredientIds)) {
+    const { error } = await getSupabase()
+      .from("ingredients")
+      .update({ is_available: isAvailable })
+      .in("id", ids);
+    if (error) throw new Error(error.message);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Note rapide (line_notes)
 // ---------------------------------------------------------------------------
