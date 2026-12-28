@@ -54,7 +54,7 @@ export const it = {
     takeawaysLate: "Asporti aperti: {count}, in ritardo: {late}",
     reservationsLate: "Prenotazioni in ritardo: {count}",
     assistant: "Assistente",
-    brand: "Trattoria",
+    brand: "ePino",
   },
   m: {
     showMap: "Mostra la mappa",
@@ -121,6 +121,8 @@ export const it = {
     cancelBookingConfirm: "Annullare la prenotazione di {name}?",
   },
   auth: {
+    // brand acronym (P-I-N-O): same words in every language
+    tagline: "Prenotazioni · Incassi · Numeri · Ordini",
     whosWorking: "Chi è in servizio?",
     enterPin: "Inserisci il tuo PIN a 4 cifre",
     differentUser: "Utente diverso",
@@ -852,7 +854,7 @@ export const it = {
     },
   },
   report: {
-    title: "Trattoria — Statistiche serata",
+    title: "ePino — Statistiche serata",
     servicePrinted:
       "Servizio dalle 6:00 del {start} alle 6:00 del {end} · stampato {printed}",
     orders: "Ordini",
@@ -1931,7 +1933,7 @@ export const en: typeof it = {
     takeawaysLate: "Open take-aways: {count}, late: {late}",
     reservationsLate: "Late reservations: {count}",
     assistant: "Assistant",
-    brand: "Trattoria",
+    brand: "ePino",
   },
   m: {
     showMap: "Show the map",
@@ -1998,6 +2000,8 @@ export const en: typeof it = {
     cancelBookingConfirm: "Cancel {name}'s booking?",
   },
   auth: {
+    // brand acronym (P-I-N-O): same words in every language
+    tagline: "Prenotazioni · Incassi · Numeri · Ordini",
     whosWorking: "Who's working?",
     enterPin: "Enter your 4-digit PIN",
     differentUser: "Different user",
@@ -2707,7 +2711,7 @@ export const en: typeof it = {
     },
   },
   report: {
-    title: "Trattoria — Night stats",
+    title: "ePino — Night stats",
     servicePrinted:
       "Service from {start} 6:00 AM to {end} 6:00 AM · printed {printed}",
     orders: "Orders",

@@ -17,13 +17,19 @@ const geistSans = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Trattoria RMS",
+  title: "ePino",
   description: "Restaurant management — floor plan, reservations, and POS",
   // Home-screen install on Android terminals. Over plain LAN HTTP, Chrome's
   // "Add to Home screen" gives a named shortcut (standalone install needs
   // HTTPS — deliberately out of scope).
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" },
+  icons: {
+    icon: [
+      { url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {

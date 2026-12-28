@@ -53,9 +53,9 @@ Built for one real venue rather than a generic market: it carries that restauran
 
 ## Brand Commitments
 
-- Project name: **Restaurant Bot** (repo, README). On screen, staff should see the **venue's real name**, which is not decided yet; "Trattoria" (sidebar, start screen, browser tab "Trattoria RMS") is a placeholder until then.
+- Product name: **ePino** (chosen 2026-12-28; "e" as in e-mail, always red). Repo and README still say **Restaurant Bot**. Tagline "Prenotazioni · Incassi · Numeri · Ordini", login screen and full logo only. The venue's own name is a separate setting (Impostazioni, printers).
 - Italian terminology is the product's own vocabulary (Cassa, Sala, comanda, coperto, conto, Accoglienza, Prenotazioni, Asporto); keep it rather than translating it away in the Italian UI.
-- No logo or visual identity has been committed; current styling is the stock shadcn/zinc theme, not a chosen brand.
+- Logo: the Santo mascot; files, colours and rules in `brand/GUIDA.md`. UI styling is still the stock shadcn/zinc theme.
 
 ## Evidence on Hand
 

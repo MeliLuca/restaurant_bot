@@ -22,7 +22,7 @@ Regole per l'assistente:
 
 ## 1. Contesto
 
-- **Cosa si installa:** app Android `it.trattoria.rms` ("Trattoria"), una finestra a schermo intero (WebView) che apre il gestionale del ristorante, servito da un computer sulla stessa rete locale. Senza server raggiungibile l'app non serve a nulla.
+- **Cosa si installa:** app Android `it.trattoria.rms` ("ePino", fino alla 0.3.7 "Trattoria"), una finestra a schermo intero (WebView) che apre il gestionale del ristorante, servito da un computer sulla stessa rete locale. Senza server raggiungibile l'app non serve a nulla.
 - **Kiosk:** l'app diventa *Device Owner* (amministratore del dispositivo) e usa il *lock task* di Android. Il telefono mostra solo l'app; si esce con il PIN admin.
 - **Vincolo principale:** Device Owner si imposta via adb solo su un telefono **senza account**. Poi l'app non si disinstalla normalmente.
 
@@ -162,7 +162,7 @@ Consegna:
 ## 6. Manutenzione
 
 - **Cambiare server:** 3 secondi in alto a sinistra → PIN → "Impostazioni server". Non serve reinstallare.
-- **Usare il telefono fuori dal kiosk:** gesto → PIN → "Esci dal kiosk". Alla fine riaprire Trattoria e **riavviare il telefono** (vedi bug aperto sull'arresto anomalo).
+- **Usare il telefono fuori dal kiosk:** gesto → PIN → "Esci dal kiosk". Alla fine riaprire ePino e **riavviare il telefono** (vedi bug aperto sull'arresto anomalo).
 - **Aggiornare l'app:** aumentare `versionCode` e `versionName` in `android/app/build.gradle.kts`, riattivare Debug USB, poi dalla cartella `android-shell`:
 
 ```bash
@@ -196,6 +196,8 @@ Con l'app 0.3.7 o successiva non serve fare nulla, salvo dove indicato.
 **Arresto anomalo dell'app dopo una manutenzione.** Potrebbe comparire la Home Samsung, rimasta aperta sotto. Non verificato: `am crash` non ha avuto effetto. Precauzione: riavviare dopo ogni "Esci dal kiosk".
 
 **Suggerimenti e correttore della tastiera.** Due cause: i campi nota del gestionale li disattivavano con `autoComplete="off"` (corretto nel web, da riprovare); in chat mancano benché il campo li ammetta, quindi probabile impostazione della tastiera Samsung. Restano spenti di proposito in ricerca e nomi.
+
+**Nuovo nome e nuova icona (0.3.8).** L'app si chiama ePino (il pacchetto resta `it.trattoria.rms`, quindi si aggiorna senza reinstallare). Il Santo con la cloche sostituisce il vecchio logo, anche nella barra di stato. APK compilato il 28/12/2026, non ancora installato né provato su un telefono. Da controllare: nome e icona nella schermata Home, icona a tema, simbolo nella barra di stato.
 
 **Prima installazione con la 0.3.7.** Il telefono n. 1 è partito dalla 0.3.0 ed è stato aggiornato. Sul prossimo controllare con cura il primo avvio.
 

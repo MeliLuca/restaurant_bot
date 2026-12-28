@@ -9,7 +9,8 @@ Users: waiters standing, in a hurry, phone in one hand (`/m`); cashier at the co
 
 ## How to apply
 1. Before coding: pick the surface (Mobile / Desktop), design against Core + that section + Project patterns.
-2. Before finishing: report each rule as `ok` / `VIOLATION file:line → fix` / `n.a.`. Fix violations. If a fix changes behaviour already agreed with the user, ask first.
+2. Before finishing: check every rule, but report only violations (`file:line → fix`) plus one line with the count of rules that pass. Fix violations. If a fix changes behaviour already agreed with the user, ask first.
+3. Already loaded in this session? Do not invoke the skill again: reuse the checklist below.
 
 ## Core (both surfaces) — NN/g heuristics, Shneiderman, ISO 9241-110
 - **Status visible.** Every action answers in <0.1 s (feels direct), <1 s keeps flow; >1 s show spinner, >10 s progress + way out. Send/print: show pending / done / failed.

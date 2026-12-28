@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -15,7 +16,6 @@ import {
   Sparkles,
   TrendingUp,
   UserRound,
-  UtensilsCrossed,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Permission } from "@/lib/auth/permissions";
@@ -23,6 +23,7 @@ import type { TranslationKey } from "@/lib/i18n/dictionaries";
 import { useT } from "@/lib/i18n/use-translation";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAiModule } from "@/stores/ai-store";
+import { BrandName } from "./brand";
 import { NavBadge, useNavBadges } from "./nav-badges";
 
 const NAV_ITEMS: {
@@ -111,10 +112,8 @@ export function Sidebar() {
 
     <aside className="hidden h-full w-24 shrink-0 flex-col items-center border-r bg-card py-4 print:hidden sm:flex lg:w-56 lg:items-stretch lg:px-3">
       <div className="mb-6 flex items-center justify-center gap-2 px-2 lg:justify-start">
-        <UtensilsCrossed className="h-8 w-8 text-primary" />
-        <span className="hidden text-lg font-semibold lg:inline">
-          {t("nav.brand")}
-        </span>
+        <Image src="/icons/icon-192.png" alt="" width={48} height={48} priority unoptimized />
+        <BrandName className="hidden text-2xl lg:inline" />
       </div>
 
       <nav className="flex flex-1 flex-col gap-2">

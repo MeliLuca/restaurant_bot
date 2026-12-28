@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { toast } from "sonner";
-import { ArrowLeft, UserRound, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, UserRound } from "lucide-react";
+import { BrandName, BrandTagline } from "@/components/layout/brand";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/use-translation";
 import { fetchStaff, verifyPin, type StaffMember } from "@/lib/staff-api";
@@ -49,10 +52,29 @@ export function LockScreen() {
   }
 
   return (
-    <div className="flex h-dvh flex-col items-center justify-center gap-8 bg-background p-6">
-      <div className="flex items-center gap-3">
-        <UtensilsCrossed className="h-10 w-10 text-primary" />
-        <span className="text-3xl font-semibold">{t("nav.brand")}</span>
+    // "safe" centring: when the content is taller than the screen it scrolls
+    // instead of losing its top
+    <div className="flex h-dvh flex-col items-center gap-8 overflow-y-auto bg-background p-6 [justify-content:safe_center]">
+      {/* PIN step on phones: compact logo, the keypad needs the height */}
+      <div
+        className={cn(
+          "flex shrink-0 items-center gap-3 sm:gap-4",
+          !selected && "flex-col sm:flex-row",
+        )}
+      >
+        <Image
+          src="/icons/icon-512.png"
+          alt=""
+          width={104}
+          height={104}
+          className={cn(selected && "size-16 sm:size-[104px]")}
+          priority
+          unoptimized
+        />
+        <div className="flex flex-col items-center gap-2 sm:items-start">
+          <BrandName className={cn("sm:text-6xl", selected ? "text-4xl" : "text-5xl")} />
+          <BrandTagline className={cn(selected && "hidden sm:inline")} />
+        </div>
       </div>
 
       {error && (
