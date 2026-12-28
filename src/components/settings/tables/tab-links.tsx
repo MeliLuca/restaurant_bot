@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useT } from "@/lib/i18n/use-translation";
 import { cn } from "@/lib/utils";
 
 /**
@@ -17,8 +18,11 @@ export function TabLinks({
   active: string;
 }) {
   const pathname = usePathname();
+  const t = useT();
   return (
-    <nav className="flex w-full gap-1 rounded-lg bg-muted p-1 sm:w-fit">
+    <nav
+      aria-label={t("settingsLists.tabsLabel")}
+      className="flex w-full gap-1 rounded-lg bg-muted p-1 sm:w-fit">
       {tabs.map((tab, i) => (
         <Link
           key={tab.id}

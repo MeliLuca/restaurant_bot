@@ -60,7 +60,12 @@ export function TableBulkActions({
   return (
     <>
       {tagMenu(t("settingsLists.addTag"), tags, onAddTag)}
-      {tagMenu(t("settingsLists.removeTag"), tags.filter((g) => removable.has(g.id)), onRemoveTag)}
+      {tagMenu(
+        // disabled says why
+        removable.size === 0 ? t("settingsLists.noTagsToRemove") : t("settingsLists.removeTag"),
+        tags.filter((g) => removable.has(g.id)),
+        onRemoveTag,
+      )}
       <form
         className="flex gap-2"
         onSubmit={(e) => {

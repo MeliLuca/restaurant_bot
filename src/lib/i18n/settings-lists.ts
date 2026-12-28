@@ -2,6 +2,7 @@
 // "settingsLists.<key>"; add every key to both.
 
 export const settingsListsIt = {
+  tabsLabel: "Schede della pagina",
   tabTables: "Tavoli",
   tabTags: "Etichette",
   tabSlots: "Fasce orarie",
@@ -38,6 +39,8 @@ export const settingsListsIt = {
   noTagsYet: "Nessuna etichetta: creane una nella scheda Etichette.",
   tagsHelp:
     "Le etichette descrivono cosa offre un tavolo (schermo TV, accessibile…). La sala può filtrare per esse.",
+  createTag: "Crea etichetta",
+  noTagsToRemove: "Nessuna etichetta da togliere",
   tagTablesOne: "1 tavolo",
   tagTables: "{count} tavoli",
 
@@ -94,6 +97,7 @@ export const settingsListsIt = {
 };
 
 export const settingsListsEn: typeof settingsListsIt = {
+  tabsLabel: "Page tabs",
   tabTables: "Tables",
   tabTags: "Tags",
   tabSlots: "Time slots",
@@ -130,6 +134,8 @@ export const settingsListsEn: typeof settingsListsIt = {
   noTagsYet: "No tags: create one in the Tags tab.",
   tagsHelp:
     "Tags describe what a table offers (TV screen, wheelchair accessible…). The floor plan can filter by them.",
+  createTag: "Create tag",
+  noTagsToRemove: "No tag to remove",
   tagTablesOne: "1 table",
   tagTables: "{count} tables",
 

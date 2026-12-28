@@ -404,7 +404,7 @@ export function TagsManager({ tags, tables, onChanged }: TagsManagerProps) {
           aria-label={t("tablesMgr.newTagAria")}
         />
         <Button type="submit" className="h-11 shrink-0" disabled={busy || !newTag.trim()}>
-          <Plus className="mr-1 h-4 w-4" /> {t("tablesMgr.addTag")}
+          <Plus className="mr-1 h-4 w-4" /> {t("settingsLists.createTag")}
         </Button>
       </form>
       {tags.length === 0 ? (
