@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { ConfirmDeleteDialog } from "@/components/settings/shared/confirm-delete-dialog";
 import { ListSearch } from "@/components/settings/shared/list-search";
 import { SelectionBar } from "@/components/settings/shared/selection-bar";
 import { TableBulkActions } from "@/components/settings/tables/bulk-actions";
-import { CheckBox } from "@/components/settings/tables/check-box";
+import { CheckBox } from "@/components/settings/shared/check-box";
 import { TablePanel, type TableDraft } from "@/components/settings/tables/table-panel";
-import { useRun } from "@/components/settings/tables/use-run";
+import { useRun } from "@/components/settings/shared/use-run";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -40,7 +41,7 @@ import {
   tagsOnSelected,
   tagUsage,
 } from "@/lib/settings/tables-list";
-import { useT } from "@/lib/i18n/use-translation";
+import { useT, type TFn } from "@/lib/i18n/use-translation";
 import { cn } from "@/lib/utils";
 
 interface TablesManagerProps {
@@ -54,7 +55,7 @@ export async function runAction(
   action: () => Promise<void>,
   success: string,
   onChanged: () => Promise<void>,
-  errorMsg: string,
+  t: TFn,
 ) {
   setBusy(true);
   try {
@@ -62,7 +63,7 @@ export async function runAction(
     await onChanged();
     toast.success(success);
   } catch (e) {
-    toast.error(e instanceof Error ? e.message : errorMsg);
+    toast.error(errorText(e, t));
   } finally {
     setBusy(false);
   }
@@ -115,7 +116,7 @@ export function TablesManager({ tables, tags, onChanged }: TablesManagerProps) {
         toast.error(t("settingsUi.tableHasOrders", { name: table.name }));
       else setDeleting(table);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
     } finally {
       setChecking(false);
     }
@@ -172,32 +173,6 @@ export function TablesManager({ tables, tags, onChanged }: TablesManagerProps) {
         </Select>
       </ListSearch>
 
-      <SelectionBar count={selected.size} onClear={() => setPicked(new Set())}>
-        <TableBulkActions
-          tags={tags}
-          removable={tagsOnSelected(tables, selected)}
-          busy={busy}
-          onAddTag={(tag) =>
-            void run(
-              () => addTagToTables(tag.id, ids),
-              t("settingsLists.tagAdded", { name: tag.name, count: ids.length }),
-            )
-          }
-          onRemoveTag={(tag) =>
-            void run(
-              () => removeTagFromTables(tag.id, ids),
-              t("settingsLists.tagRemoved", { name: tag.name, count: ids.length }),
-            )
-          }
-          onSetSeats={(seats) =>
-            run(
-              () => setTablesCapacity(ids, seats),
-              t("settingsLists.seatsSet", { count: ids.length }),
-            )
-          }
-        />
-      </SelectionBar>
-
       {shown.length === 0 ? (
         <p className="rounded-xl border px-4 py-8 text-center text-sm text-muted-foreground">
           {tables.length === 0 ? t("settingsLists.noTables") : t("settingsLists.noResults")}
@@ -240,6 +215,36 @@ export function TablesManager({ tables, tags, onChanged }: TablesManagerProps) {
         </div>
       )}
 
+      <SelectionBar
+        hidden={selected.size - shownIds.filter((id) => selected.has(id)).length}
+        count={selected.size}
+        onClear={() => setPicked(new Set())}
+      >
+        <TableBulkActions
+          tags={tags}
+          removable={tagsOnSelected(tables, selected)}
+          busy={busy}
+          onAddTag={(tag) =>
+            void run(
+              () => addTagToTables(tag.id, ids),
+              t("settingsLists.tagAdded", { name: tag.name, count: ids.length }),
+            )
+          }
+          onRemoveTag={(tag) =>
+            void run(
+              () => removeTagFromTables(tag.id, ids),
+              t("settingsLists.tagRemoved", { name: tag.name, count: ids.length }),
+            )
+          }
+          onSetSeats={(seats) =>
+            run(
+              () => setTablesCapacity(ids, seats),
+              t("settingsLists.seatsSet", { count: ids.length }),
+            )
+          }
+        />
+      </SelectionBar>
+
       {(editing === "new" || current) && (
         <TablePanel
           key={editing}
@@ -281,7 +286,7 @@ export function TableRow({
   table: TableWithTags;
   tags: TableTag[];
   busy: boolean;
-  onSave: (fields: { name?: string; capacity?: number }) => Promise<void>;
+  onSave: (fields: { name?: string; capacity?: number }) => Promise<unknown>;
   onToggleTag: (tagId: string) => void;
   /** Omit to hide the delete button */
   onDelete?: () => Promise<void>;
@@ -335,10 +340,11 @@ export function TableRow({
             <button
               key={tag.id}
               type="button"
+              aria-pressed={active}
               disabled={busy}
               onClick={() => onToggleTag(tag.id)}
               className={cn(
-                "rounded-full border px-2.5 py-1 text-xs transition-colors disabled:opacity-50",
+                "min-h-11 rounded-full border px-3.5 text-sm transition-colors disabled:opacity-50",
                 active
                   ? "border-primary bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:bg-accent",
@@ -353,7 +359,7 @@ export function TableRow({
         <Button
           variant="ghost"
           size="icon"
-          className="h-10 w-10 shrink-0 text-muted-foreground"
+          className="h-11 w-11 shrink-0 text-muted-foreground"
           aria-label={t("tablesMgr.deleteTableAria", { name: table.name })}
           disabled={busy}
           onClick={() => void onDelete()}

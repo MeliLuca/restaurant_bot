@@ -16,6 +16,7 @@ export function ListSearch({
   placeholder,
   shown,
   total,
+  autoFocus,
   children,
 }: {
   value: string;
@@ -23,6 +24,7 @@ export function ListSearch({
   placeholder: string;
   shown: number;
   total: number;
+  autoFocus?: boolean;
   children?: React.ReactNode;
 }) {
   const t = useT();
@@ -62,6 +64,7 @@ export function ListSearch({
           placeholder={placeholder}
           aria-label={placeholder}
           autoComplete="off"
+          autoFocus={autoFocus}
           className="h-11 pl-9 pr-11"
         />
         {filled && (

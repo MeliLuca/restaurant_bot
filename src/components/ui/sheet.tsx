@@ -48,11 +48,11 @@ const SheetContent = React.forwardRef<
         )}
         {...props}
       >
-        <div className="flex h-9 shrink-0 items-center justify-center">
+        <div className="flex h-11 shrink-0 items-center justify-center">
           {side === "bottom" && (
             <div className="h-1.5 w-10 rounded-full bg-muted" aria-hidden />
           )}
-          <DialogPrimitive.Close className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus:outline-none focus:ring-2 focus:ring-ring">
+          <DialogPrimitive.Close className="absolute right-1 top-0 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus:outline-none focus:ring-2 focus:ring-ring">
             <X className="h-5 w-5" />
             <span className="sr-only">{t("common.close")}</span>
           </DialogPrimitive.Close>

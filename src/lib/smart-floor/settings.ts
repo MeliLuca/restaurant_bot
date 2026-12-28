@@ -1,3 +1,4 @@
+import { DbError } from "@/lib/db-error";
 import { getSupabase } from "@/lib/supabase/client";
 import type { SmartFloorSettings } from "@/lib/database.types";
 
@@ -25,7 +26,7 @@ export async function fetchSmartFloorSettings(): Promise<SmartFloorSettings> {
     .from("smart_floor_settings")
     .select("*")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -36,7 +37,7 @@ export async function updateSmartFloorSettings(
     .from("smart_floor_settings")
     .update({ ...fields, updated_at: new Date().toISOString() })
     .eq("id", true);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** A mandatory feature is never left out when a booking asks for it */
@@ -48,5 +49,5 @@ export async function setTagMandatory(
     .from("table_tags")
     .update({ is_mandatory: mandatory })
     .eq("id", tagId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }

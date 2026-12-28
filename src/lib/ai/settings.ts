@@ -1,3 +1,4 @@
+import { DbError } from "@/lib/db-error";
 import { getSupabase } from "@/lib/supabase/client";
 import type { AiSettings } from "@/lib/database.types";
 
@@ -17,7 +18,7 @@ export async function fetchAiSettings(): Promise<AiSettings> {
     .from("ai_settings")
     .select("*")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   // numeric comes back as a string from PostgREST
   return { ...data, custom_dish_min_overlap: Number(data.custom_dish_min_overlap) };
 }
@@ -27,5 +28,5 @@ export async function updateAiSettings(fields: AiSettingsPatch): Promise<void> {
     .from("ai_settings")
     .update({ ...fields, updated_at: new Date().toISOString() })
     .eq("id", true);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }

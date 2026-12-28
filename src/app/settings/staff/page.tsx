@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { LinkTabs } from "@/components/settings/menu/link-tabs";
+import { LinkTabs } from "@/components/settings/shared/link-tabs";
 import { RolesManager } from "@/components/settings/roles-manager";
 import { SettingsPage } from "@/components/settings/shared/settings-page";
 import { UsersManager } from "@/components/settings/users-manager";

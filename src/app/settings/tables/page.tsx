@@ -7,7 +7,7 @@ import {
   TablesManager,
   TagsManager,
 } from "@/components/settings/tables-manager";
-import { TabLinks } from "@/components/settings/tables/tab-links";
+import { LinkTabs } from "@/components/settings/shared/link-tabs";
 import { useSettingsData } from "@/components/settings/tables/use-settings-data";
 import { fetchTablesWithTags, fetchTableTags } from "@/lib/settings-api";
 import { useT } from "@/lib/i18n/use-translation";
@@ -39,8 +39,10 @@ function TablesSettings() {
       error={error}
       onRetry={retry}
       tabs={
-        <TabLinks
-          active={tab}
+        <LinkTabs
+          label={t("settingsLists.tabsLabel")}
+          base="/settings/tables"
+          current={tab}
           tabs={[
             { id: "tables", label: t("settingsLists.tabTables") },
             { id: "tags", label: t("settingsLists.tabTags") },

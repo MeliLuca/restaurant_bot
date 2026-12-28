@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Bot, Sparkles } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { ModuleRow } from "@/components/settings/modules/module-row";
 import { SettingsPage } from "@/components/settings/shared/settings-page";
 import { Badge } from "@/components/ui/badge";
@@ -31,7 +32,7 @@ export default function ModulesSettingsPage() {
       await action();
       toast.success(success);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
     } finally {
       setBusy(null);
     }

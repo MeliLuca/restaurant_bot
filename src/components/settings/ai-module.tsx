@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Bot, Gauge, RefreshCw } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -86,7 +87,7 @@ export function AiModule({ settings }: { settings: AiSettings }) {
       await refresh();
       toast.success(success);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
     } finally {
       setBusy(false);
     }

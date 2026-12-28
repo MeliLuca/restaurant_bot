@@ -1,3 +1,4 @@
+import { DbError } from "@/lib/db-error";
 import { getSupabase } from "@/lib/supabase/client";
 import { fetchOpenOrder, sendToKitchen, updateTableStatus } from "@/lib/api";
 import { TAX_RATE } from "@/lib/constants";
@@ -24,7 +25,7 @@ export async function fetchQrSettings(): Promise<QrOrderingSettings> {
     .select("*")
     .eq("id", true)
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -46,7 +47,7 @@ export async function updateQrSettings(patch: QrSettingsPatch): Promise<QrOrderi
     .eq("id", true)
     .select("*")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -56,7 +57,7 @@ export async function fetchBridgeStatus(): Promise<QrBridgeStatus | null> {
     .select("*")
     .eq("id", true)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -72,7 +73,7 @@ export async function regenerateQrToken(tableId: string): Promise<string> {
     .from("tables")
     .update({ qr_token: token })
     .eq("id", tableId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return token;
 }
 
@@ -85,7 +86,7 @@ export async function setCategoryVisibleOnline(id: string, visible: boolean): Pr
     .from("categories")
     .update({ visible_online: visible })
     .eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 export type OnlineMenuItem = Pick<
@@ -142,7 +143,7 @@ export async function fetchOnlineItemsPage(opts: {
     .order("sort_order")
     .order("name")
     .range(from, from + ONLINE_ITEMS_PAGE - 1);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return { items: data, total: count ?? data.length };
 }
 
@@ -157,7 +158,7 @@ export async function fetchHiddenCounts(): Promise<Map<string, number>> {
       .eq("visible_online", false)
       .order("id")
       .range(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
+    if (error) throw new DbError(error);
     for (const r of data) counts.set(r.category_id, (counts.get(r.category_id) ?? 0) + 1);
     if (data.length < PAGE) break;
   }
@@ -169,7 +170,7 @@ export async function setItemVisibleOnline(id: string, visible: boolean): Promis
     .from("menu_items")
     .update({ visible_online: visible })
     .eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** Blank text clears the description (the DB refuses an empty string) */
@@ -179,7 +180,7 @@ export async function setItemDescription(id: string, text: string): Promise<stri
     .from("menu_items")
     .update({ description: value })
     .eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return value;
 }
 
@@ -197,7 +198,7 @@ export async function fetchOnlinePaidOrderIds(orderIds: string[]): Promise<Set<s
     .select("order_id")
     .eq("method", "online")
     .in("order_id", orderIds);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return new Set(data.map((r) => r.order_id));
 }
 
@@ -229,7 +230,7 @@ export async function openTable(
     .select("id, price")
     .eq("is_coperto", true)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 
   if (coperto && covers > 0) {
     const round = await sendToKitchen(
@@ -253,7 +254,7 @@ export async function openTable(
     })
     .select("id")
     .single();
-  if (insError) throw new Error(insError.message);
+  if (insError) throw new DbError(insError);
   await updateTableStatus(tableId, "occupied");
   return data.id;
 }

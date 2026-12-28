@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ListSearch } from "@/components/settings/shared/list-search";
-import { EditPanel } from "@/components/settings/tables/edit-panel";
+import { EditPanel } from "@/components/settings/shared/edit-panel";
 import { LimitFields } from "@/components/settings/takeaway/limit-fields";
 import type { Category } from "@/lib/database.types";
 import { filterByText, toggleOne } from "@/lib/settings/list";

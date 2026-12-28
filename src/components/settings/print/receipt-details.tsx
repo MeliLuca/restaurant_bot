@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Pencil, Receipt } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { EditPanel } from "./edit-panel";
+import { EditPanel } from "@/components/settings/shared/edit-panel";
 import type { RestaurantSettings } from "@/lib/database.types";
 import type { TranslationKey } from "@/lib/i18n/dictionaries";
 import { useT } from "@/lib/i18n/use-translation";
@@ -85,7 +86,7 @@ export function ReceiptDetails({
       toast.success(t("printers.receiptDetailsSaved"));
       setOpen(false);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.saveFailed"));
+      toast.error(errorText(e, t, t("common.saveFailed")));
     } finally {
       setBusy(false);
     }

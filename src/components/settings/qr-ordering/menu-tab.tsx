@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, EyeOff, Search, TriangleAlert } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -49,7 +50,7 @@ export function QrMenuTab() {
       setHidden(counts);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("common.somethingWrong"));
+      setError(errorText(e, t));
     }
   }, [t]);
   useEffect(() => {
@@ -70,7 +71,7 @@ export function QrMenuTab() {
     setLoadingItems(true);
     fetchOnlineItemsPage({ categoryId, search: query, page })
       .then((r) => alive && setResult(r))
-      .catch((e) => alive && toast.error(e instanceof Error ? e.message : t("common.somethingWrong")))
+      .catch((e) => alive && toast.error(errorText(e, t)))
       .finally(() => alive && setLoadingItems(false));
     return () => {
       alive = false;
@@ -88,7 +89,7 @@ export function QrMenuTab() {
       await setCategoryVisibleOnline(cat.id, visible);
     } catch (e) {
       setCategories((cur) => cur?.map((c) => (c.id === cat.id ? cat : c)) ?? cur);
-      toast.error(e instanceof Error ? e.message : t("qr.settings.saveFailed"));
+      toast.error(errorText(e, t, t("qr.settings.saveFailed")));
     }
   }
 
@@ -110,7 +111,7 @@ export function QrMenuTab() {
     } catch (e) {
       patchItem(item.id, { visible_online: item.visible_online });
       void loadCategories();
-      toast.error(e instanceof Error ? e.message : t("qr.settings.saveFailed"));
+      toast.error(errorText(e, t, t("qr.settings.saveFailed")));
     }
   }
 
@@ -120,7 +121,7 @@ export function QrMenuTab() {
         <CardContent className="flex items-center gap-3 py-5 text-sm">
           <TriangleAlert className="h-5 w-5 text-destructive" />
           <span className="flex-1">{error}</span>
-          <Button variant="outline" size="sm" onClick={() => void loadCategories()}>
+          <Button variant="outline" className="h-11" onClick={() => void loadCategories()}>
             {t("common.retry")}
           </Button>
         </CardContent>
@@ -286,7 +287,7 @@ function ItemRow({
       onDescription(await setItemDescription(item.id, draft));
       toast.success(t("qr.menu.descriptionSaved"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("qr.settings.saveFailed"));
+      toast.error(errorText(e, t, t("qr.settings.saveFailed")));
     } finally {
       setSaving(false);
     }

@@ -5,8 +5,8 @@ import { Ban, Check } from "lucide-react";
 import { OutList, type OutRow } from "@/components/settings/availability/out-list";
 import { ListSearch } from "@/components/settings/shared/list-search";
 import { SelectionBar } from "@/components/settings/shared/selection-bar";
-import { CheckBox } from "@/components/settings/tables/check-box";
-import { useRun } from "@/components/settings/tables/use-run";
+import { CheckBox } from "@/components/settings/shared/check-box";
+import { useRun } from "@/components/settings/shared/use-run";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -192,27 +192,6 @@ export function AvailabilityBoard({ ingredients, items, onChanged }: Availabilit
           total={ingredients.length}
         />
 
-        <SelectionBar count={selected.size} onClear={() => setPicked(new Set())}>
-          <Button
-            type="button"
-            variant="destructive"
-            className="h-11"
-            disabled={busy}
-            onClick={() => setSelected(false)}
-          >
-            {t("settingsLists.markOut")}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11"
-            disabled={busy}
-            onClick={() => setSelected(true)}
-          >
-            {t("settingsLists.markAvailable")}
-          </Button>
-        </SelectionBar>
-
         {shown.length === 0 ? (
           <p className="rounded-xl border px-4 py-8 text-center text-sm text-muted-foreground">
             {ingredients.length === 0
@@ -271,12 +250,37 @@ export function AvailabilityBoard({ ingredients, items, onChanged }: Availabilit
             </ul>
           </div>
         )}
+
+        <SelectionBar
+          hidden={selected.size - shownIds.filter((id) => selected.has(id)).length}
+          count={selected.size}
+          onClear={() => setPicked(new Set())}
+        >
+          <Button
+            type="button"
+            variant="destructive"
+            className="h-11"
+            disabled={busy}
+            onClick={() => setSelected(false)}
+          >
+            {t("settingsLists.markOut")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11"
+            disabled={busy}
+            onClick={() => setSelected(true)}
+          >
+            {t("settingsLists.markAvailable")}
+          </Button>
+        </SelectionBar>
       </section>
 
       <Sheet open={allOut} onOpenChange={setAllOut}>
         <SheetContent side="right">
           <div className="flex h-full flex-col">
-            <SheetTitle className="px-4 pb-3 pr-14 text-lg font-semibold">
+            <SheetTitle className="px-4 pb-3 text-lg font-semibold">
               {t("settingsLists.outNow")}
             </SheetTitle>
             <div className="min-h-0 flex-1 overflow-y-auto pb-4">

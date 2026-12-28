@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
-import { EditPanel } from "@/components/settings/tables/edit-panel";
+import { EditPanel } from "@/components/settings/shared/edit-panel";
 import { LimitFields } from "@/components/settings/takeaway/limit-fields";
 import { Button } from "@/components/ui/button";
 import type { TakeawayCategoryLimit } from "@/lib/database.types";

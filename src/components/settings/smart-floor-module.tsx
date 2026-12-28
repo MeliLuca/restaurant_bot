@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Armchair, Clock, Phone, Sparkles, Tag, UtensilsCrossed } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { SaveBar } from "@/components/settings/shared/save-bar";
 import { useUnsavedGuard } from "@/components/settings/shared/use-unsaved-guard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -115,7 +116,7 @@ export function SmartFloorModule({
       await onChanged();
       toast.success(success);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
     } finally {
       setBusy(false);
     }

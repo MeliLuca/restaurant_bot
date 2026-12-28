@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { SettingsPage } from "@/components/settings/shared/settings-page";
-import { TabLinks } from "@/components/settings/tables/tab-links";
+import { LinkTabs } from "@/components/settings/shared/link-tabs";
 import { useSettingsData } from "@/components/settings/tables/use-settings-data";
 import { LimitsList, SlotsForm } from "@/components/settings/takeaway-manager";
 import { fetchCategories } from "@/lib/api";
@@ -38,8 +38,10 @@ function TakeawaySettings() {
       error={error}
       onRetry={retry}
       tabs={
-        <TabLinks
-          active={tab}
+        <LinkTabs
+          label={t("settingsLists.tabsLabel")}
+          base="/settings/takeaway"
+          current={tab}
           tabs={[
             { id: "slots", label: t("settingsLists.tabSlots") },
             { id: "limits", label: t("settingsLists.tabLimits") },

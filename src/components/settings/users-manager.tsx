@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { KeyRound, UserPlus, UserRound } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -76,7 +77,7 @@ export function UsersManager({ roles, staff, onChanged }: UsersManagerProps) {
       toast.success(success);
       return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
       return false;
     } finally {
       setBusy(false);

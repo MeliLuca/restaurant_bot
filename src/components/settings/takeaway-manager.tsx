@@ -6,7 +6,7 @@ import { ConfirmDeleteDialog } from "@/components/settings/shared/confirm-delete
 import { ListSearch } from "@/components/settings/shared/list-search";
 import { SaveBar } from "@/components/settings/shared/save-bar";
 import { useUnsavedGuard } from "@/components/settings/shared/use-unsaved-guard";
-import { useRun } from "@/components/settings/tables/use-run";
+import { useRun } from "@/components/settings/shared/use-run";
 import { ActiveSwitch } from "@/components/settings/takeaway/active-switch";
 import { LimitPanel } from "@/components/settings/takeaway/limit-panel";
 import { NewLimitPanel } from "@/components/settings/takeaway/new-limit-panel";

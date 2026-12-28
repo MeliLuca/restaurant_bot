@@ -6,6 +6,7 @@
  * and take-away specific, so it has no reason to live in the common surface.
  */
 
+import { DbError } from "@/lib/db-error";
 import { TAX_RATE } from "@/lib/constants";
 import { createDeliveryOrder, nextDeliveryNumber } from "@/lib/api";
 import { getSupabase } from "@/lib/supabase/client";
@@ -26,7 +27,7 @@ export async function setPickupTime(
     .from("orders")
     .update({ pickup_at: pickupAt })
     .eq("id", orderId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /**
@@ -80,7 +81,7 @@ export async function renameTakeawayOrder(
   if (error) {
     throw error.message.includes("uniq_open_root_takeaway_name")
       ? new Error(DUPLICATE_NAME)
-      : new Error(error.message);
+      : new DbError(error);
   }
   if (trimmed) {
     await sb
@@ -121,7 +122,7 @@ export async function fetchTakeawayOrders(
   const { data, error } = await query
     .order("pickup_at", { ascending: true, nullsFirst: false })
     .order("delivery_number", { ascending: true });
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -134,7 +135,7 @@ export async function fetchOpenTakeawayDue(): Promise<
     .select("id, status, pickup_at")
     .eq("order_type", "takeaway")
     .eq("status", "open");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -164,7 +165,7 @@ export async function fetchCategoryLimits(): Promise<TakeawayCategoryLimit[]> {
   const { data, error } = await getSupabase()
     .from("takeaway_category_limits")
     .select("*");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -178,7 +179,7 @@ export async function saveCategoryLimit(
       { ...limit, updated_at: new Date().toISOString() },
       { onConflict: "category_id" },
     );
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** Drop the rule entirely — "no limit", as distinct from a rule switched off */
@@ -187,7 +188,7 @@ export async function deleteCategoryLimit(categoryId: string): Promise<void> {
     .from("takeaway_category_limits")
     .delete()
     .eq("category_id", categoryId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 // ---------------------------------------------------------------------------
@@ -215,7 +216,7 @@ export function fetchMenuItemCategories(): Promise<Map<string, string>> {
       const { data, error } = await getSupabase()
         .from("menu_items")
         .select("id, category_id");
-      if (error) throw new Error(error.message);
+      if (error) throw new DbError(error);
       return new Map(data.map((r) => [r.id, r.category_id]));
     })().catch((e) => {
       // A failed fetch must not be cached as the answer forever.
@@ -244,7 +245,7 @@ export async function fetchLoadRows(): Promise<LoadRow[]> {
     .eq("status", "open")
     .not("pickup_at", "is", null)
     .gte("pickup_at", dayStart.toISOString());
-  if (ordersError) throw new Error(ordersError.message);
+  if (ordersError) throw new DbError(ordersError);
   if (orders.length === 0) return [];
 
   const pickupById = new Map(
@@ -258,7 +259,7 @@ export async function fetchLoadRows(): Promise<LoadRow[]> {
       "order_id",
       orders.map((o) => o.id),
     );
-  if (itemsError) throw new Error(itemsError.message);
+  if (itemsError) throw new DbError(itemsError);
 
   return items.flatMap((row) => {
     const pickupAtMs = pickupById.get(row.order_id);
@@ -354,7 +355,7 @@ export async function createFollowUpOrder(
     })
     .select("id")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return { orderId: data.id, deliveryNumber };
 }
 
@@ -367,6 +368,6 @@ export async function fetchParentOrder(
     .select("*")
     .eq("id", parentOrderId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }

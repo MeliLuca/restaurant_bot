@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Plus, Printer as PrinterIcon, Trash2 } from "lucide-react";
-import { SelectBox } from "@/components/settings/menu/select-box";
+import { CheckBox } from "@/components/settings/shared/check-box";
 import { ConfirmDeleteDialog } from "@/components/settings/shared/confirm-delete-dialog";
 import { ListSearch } from "@/components/settings/shared/list-search";
 import { SelectionBar } from "@/components/settings/shared/selection-bar";
@@ -143,33 +143,6 @@ export function CategoriesTab({
           total={categories.length}
         />
 
-        <SelectionBar count={picked.length} onClear={() => setSelected(new Set())}>
-          <ActionMenu
-            align="start"
-            disabled={locked}
-            label={t("settingsAdmin.changePrinter")}
-            triggerClassName="gap-2"
-            trigger={
-              <>
-                <PrinterIcon className="h-4 w-4" />
-                {t("settingsAdmin.changePrinter")}
-              </>
-            }
-            items={[
-              ...printers.map((p) => ({
-                key: p.id,
-                label: p.name,
-                onSelect: () => void changePrinter(p.id),
-              })),
-              {
-                key: NO_PRINTER,
-                label: t("menu.noPrinterShort"),
-                onSelect: () => void changePrinter(null),
-              },
-            ]}
-          />
-        </SelectionBar>
-
         {shown.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
             {t(
@@ -181,10 +154,11 @@ export function CategoriesTab({
         ) : (
           <div>
             <div className="flex items-center gap-2 border-b text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              <SelectBox
+              <CheckBox
                 checked={allShownPicked}
+                mixed={shown.some((c) => selected.has(c.id))}
                 label={t("settingsAdmin.selectAllCategories")}
-                onClick={() => setSelected((s) => toggleAllShown(s, shownIds))}
+                onChange={() => setSelected((s) => toggleAllShown(s, shownIds))}
               />
               <span className="flex-1">{t("settingsAdmin.colCategory")}</span>
               <span className="hidden w-56 sm:block">{t("settingsAdmin.colPrinter")}</span>
@@ -195,10 +169,10 @@ export function CategoriesTab({
                 const s = stats.get(c.id) ?? { total: 0, off: 0 };
                 return (
                   <li key={c.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
-                    <SelectBox
+                    <CheckBox
                       checked={selected.has(c.id)}
                       label={t("settingsAdmin.selectOne", { name: c.name })}
-                      onClick={() => setSelected((prev) => toggleOne(prev, c.id))}
+                      onChange={() => setSelected((prev) => toggleOne(prev, c.id))}
                     />
                     <div className="min-w-0 flex-1">
                       <div className="break-words font-medium">{c.name}</div>
@@ -259,6 +233,37 @@ export function CategoriesTab({
             </ul>
           </div>
         )}
+
+        <SelectionBar
+          hidden={picked.length - shown.filter((c) => selected.has(c.id)).length}
+          count={picked.length}
+          onClear={() => setSelected(new Set())}
+        >
+          <ActionMenu
+            align="start"
+            disabled={locked}
+            label={t("settingsAdmin.changePrinter")}
+            triggerClassName="gap-2"
+            trigger={
+              <>
+                <PrinterIcon className="h-4 w-4" />
+                {t("settingsAdmin.changePrinter")}
+              </>
+            }
+            items={[
+              ...printers.map((p) => ({
+                key: p.id,
+                label: p.name,
+                onSelect: () => void changePrinter(p.id),
+              })),
+              {
+                key: NO_PRINTER,
+                label: t("menu.noPrinterShort"),
+                onSelect: () => void changePrinter(null),
+              },
+            ]}
+          />
+        </SelectionBar>
       </CardContent>
       <ConfirmDeleteDialog
         open={deleting !== null}

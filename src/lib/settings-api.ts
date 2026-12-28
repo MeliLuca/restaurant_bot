@@ -1,3 +1,4 @@
+import { DbError } from "@/lib/db-error";
 import { getSupabase } from "@/lib/supabase/client";
 import { TemplateSaveError, writeTemplate } from "@/lib/settings/template-save";
 import { compareTableNames, type MapTableGeometry } from "@/lib/floor/maps";
@@ -13,11 +14,6 @@ import type {
   TableTag,
 } from "@/lib/database.types";
 
-/** Postgres FK violation → a message a restaurant manager can act on */
-function friendly(error: { code?: string; message: string }, hint: string): Error {
-  return new Error(error.code === "23503" ? hint : error.message);
-}
-
 // ---------------------------------------------------------------------------
 // Table tags
 // ---------------------------------------------------------------------------
@@ -27,7 +23,7 @@ export async function fetchTableTags(): Promise<TableTag[]> {
     .from("table_tags")
     .select("*")
     .order("name");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -35,7 +31,7 @@ export async function createTableTag(name: string): Promise<void> {
   const { error } = await getSupabase()
     .from("table_tags")
     .insert({ name: name.trim() });
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 export async function deleteTableTag(tagId: string): Promise<void> {
@@ -43,7 +39,7 @@ export async function deleteTableTag(tagId: string): Promise<void> {
     .from("table_tags")
     .delete()
     .eq("id", tagId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 // ---------------------------------------------------------------------------
@@ -56,7 +52,7 @@ export async function fetchTablesWithTags(): Promise<TableWithTags[]> {
   const { data, error } = await getSupabase()
     .from("tables")
     .select("*, table_tags(*)");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return (data as unknown as TableWithTags[]).sort((a, b) =>
     compareTableNames(a.name, b.name),
   );
@@ -74,7 +70,7 @@ export async function createTable(
     .insert({ name: name.trim(), capacity, ...placement })
     .select("id")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   if (tagIds.length > 0) await setTableTags(data.id, tagIds);
   return data.id;
 }
@@ -87,7 +83,7 @@ export async function updateTable(
     .from("tables")
     .update(fields)
     .eq("id", tableId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** Tables with orders, closed ones included, cannot be deleted */
@@ -97,7 +93,7 @@ export async function tableHasOrders(tableId: string): Promise<boolean> {
     .select("id")
     .eq("table_id", tableId)
     .limit(1);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return (data ?? []).length > 0;
 }
 
@@ -107,10 +103,7 @@ export async function deleteTable(tableId: string): Promise<void> {
     .delete()
     .eq("id", tableId);
   if (error)
-    throw friendly(
-      error,
-      "This table has order history and can't be deleted.",
-    );
+    throw new DbError(error, "settingsUi.errTableInUse");
 }
 
 export async function setTableTags(
@@ -122,12 +115,12 @@ export async function setTableTags(
     .from("table_tag_links")
     .delete()
     .eq("table_id", tableId);
-  if (delError) throw new Error(delError.message);
+  if (delError) throw new DbError(delError);
   if (tagIds.length === 0) return;
   const { error } = await sb
     .from("table_tag_links")
     .insert(tagIds.map((tag_id) => ({ table_id: tableId, tag_id })));
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 // Bulk edits (several tables selected in the map editor). Ids go in the URL
@@ -149,7 +142,7 @@ export async function setTablesCapacity(
       .from("tables")
       .update({ capacity })
       .in("id", ids);
-    if (error) throw new Error(error.message);
+    if (error) throw new DbError(error);
   }
 }
 
@@ -164,7 +157,7 @@ export async function addTagToTables(
       tableIds.map((table_id) => ({ table_id, tag_id: tagId })),
       { onConflict: "table_id,tag_id", ignoreDuplicates: true },
     );
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 export async function removeTagFromTables(
@@ -177,7 +170,7 @@ export async function removeTagFromTables(
       .delete()
       .eq("tag_id", tagId)
       .in("table_id", ids);
-    if (error) throw new Error(error.message);
+    if (error) throw new DbError(error);
   }
 }
 
@@ -199,7 +192,7 @@ export async function fetchIngredients(): Promise<Ingredient[]> {
       .order("name")
       .order("id")
       .range(from, from + FETCH_PAGE - 1);
-    if (error) throw new Error(error.message);
+    if (error) throw new DbError(error);
     rows.push(...data);
     if (data.length < FETCH_PAGE) break;
   }
@@ -213,7 +206,7 @@ export async function createIngredient(
   const { error } = await getSupabase()
     .from("ingredients")
     .insert({ name: name.trim(), price });
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** Rename an ingredient, reprice it as an add-on (0 = free to add) or set
@@ -230,7 +223,7 @@ export async function updateIngredient(
       ...(fields.cost !== undefined ? { cost: fields.cost } : {}),
     })
     .eq("id", ingredientId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 export async function deleteIngredient(ingredientId: string): Promise<void> {
@@ -238,7 +231,7 @@ export async function deleteIngredient(ingredientId: string): Promise<void> {
     .from("ingredients")
     .delete()
     .eq("id", ingredientId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 export async function setIngredientAvailability(
@@ -249,7 +242,7 @@ export async function setIngredientAvailability(
     .from("ingredients")
     .update({ is_available: isAvailable })
     .eq("id", ingredientId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 export async function setIngredientsAvailability(
@@ -261,7 +254,7 @@ export async function setIngredientsAvailability(
       .from("ingredients")
       .update({ is_available: isAvailable })
       .in("id", ids);
-    if (error) throw new Error(error.message);
+    if (error) throw new DbError(error);
   }
 }
 
@@ -278,7 +271,7 @@ export async function fetchLineNotes(): Promise<LineNoteWithCategories[]> {
     .select("*, line_note_categories(category_id)")
     .order("sort_order")
     .order("name");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data.map(({ line_note_categories, ...n }) => ({
     ...n,
     category_ids: (line_note_categories ?? []).map((c) => c.category_id),
@@ -295,12 +288,12 @@ export async function setLineNoteCategories(
     .from("line_note_categories")
     .delete()
     .eq("note_id", noteId);
-  if (delError) throw new Error(delError.message);
+  if (delError) throw new DbError(delError);
   if (categoryIds.length === 0) return;
   const { error } = await sb
     .from("line_note_categories")
     .insert(categoryIds.map((category_id) => ({ note_id: noteId, category_id })));
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** New notes go to the end of the list, after the house's own. */
@@ -311,16 +304,16 @@ export async function createLineNote(name: string): Promise<void> {
     .select("sort_order")
     .order("sort_order", { ascending: false })
     .limit(1);
-  if (lastError) throw new Error(lastError.message);
+  if (lastError) throw new DbError(lastError);
   const { error } = await sb
     .from("line_notes")
     .insert({ name: name.trim(), sort_order: (last[0]?.sort_order ?? 0) + 10 });
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 export async function deleteLineNote(id: string): Promise<void> {
   const { error } = await getSupabase().from("line_notes").delete().eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 // ---------------------------------------------------------------------------
@@ -345,7 +338,7 @@ export async function fetchMenuItemsWithIngredients(): Promise<
       .order("sort_order")
       .order("id")
       .range(from, from + FETCH_PAGE - 1);
-    if (error) throw new Error(error.message);
+    if (error) throw new DbError(error);
     rows.push(...(data as unknown as typeof rows));
     if (data.length < FETCH_PAGE) break;
   }
@@ -359,7 +352,7 @@ export async function createCategory(
   const { error } = await getSupabase()
     .from("categories")
     .insert({ name: name.trim(), sort_order: sortOrder });
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** Where every dish of the category prints (null = receipt only). A DB
@@ -372,7 +365,7 @@ export async function setCategoryPrinter(
     .from("categories")
     .update({ target_printer_id: printerId })
     .eq("id", categoryId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 export async function deleteCategory(categoryId: string): Promise<void> {
@@ -381,7 +374,7 @@ export async function deleteCategory(categoryId: string): Promise<void> {
     .delete()
     .eq("id", categoryId);
   if (error)
-    throw friendly(error, "Move or delete this category's items first.");
+    throw new DbError(error, "settingsUi.errCategoryInUse");
 }
 
 export async function createMenuItem(item: {
@@ -412,7 +405,7 @@ export async function createMenuItem(item: {
     })
     .select("id")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data.id;
 }
 
@@ -435,7 +428,7 @@ export async function updateMenuItem(
     .from("menu_items")
     .update(fields)
     .eq("id", itemId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** PostgREST puts the id filter in the query string, so a whole category at
@@ -459,7 +452,7 @@ export async function updateMenuItems(
       .from("menu_items")
       .update(fields)
       .in("id", itemIds.slice(i, i + BULK_CHUNK));
-    if (error) throw new Error(error.message);
+    if (error) throw new DbError(error);
   }
 }
 
@@ -469,10 +462,7 @@ export async function deleteMenuItem(itemId: string): Promise<void> {
     .delete()
     .eq("id", itemId);
   if (error)
-    throw friendly(
-      error,
-      "This item appears on past orders and can't be deleted — mark it unavailable instead.",
-    );
+    throw new DbError(error, "settingsUi.errItemInUse");
 }
 
 // ---------------------------------------------------------------------------
@@ -486,13 +476,13 @@ export async function fetchPrinters(): Promise<Printer[]> {
     .from("printers")
     .select("*")
     .order("name");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
 export async function createPrinter(printer: PrinterInput): Promise<void> {
   const { error } = await getSupabase().from("printers").insert(printer);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 export async function updatePrinter(
@@ -503,7 +493,7 @@ export async function updatePrinter(
     .from("printers")
     .update(fields)
     .eq("id", printerId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /** Items routed to the printer fall back to "receipt only" (FK set-null) */
@@ -512,7 +502,7 @@ export async function deletePrinter(printerId: string): Promise<void> {
     .from("printers")
     .delete()
     .eq("id", printerId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 // ---------------------------------------------------------------------------
@@ -527,7 +517,7 @@ export async function fetchPrintTemplates(): Promise<PrintTemplateRow[]> {
     .from("print_templates")
     .select("*")
     .order("name");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -538,7 +528,7 @@ export async function createPrintTemplate(tpl: PrintTemplateInput): Promise<stri
     .select("id")
     .single();
   if (error?.code === "23505") throw new TemplateSaveError("name_taken");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data.id;
 }
 
@@ -558,7 +548,7 @@ export async function updatePrintTemplate(
 export async function deletePrintTemplate(id: string): Promise<void> {
   const { error } = await getSupabase().from("print_templates").delete().eq("id", id);
   if (error?.code === "23503") throw new TemplateSaveError("in_use");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /**
@@ -587,7 +577,7 @@ export async function fetchRestaurantSettings(): Promise<RestaurantSettings> {
     .from("restaurant_settings")
     .select("*")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -598,7 +588,7 @@ export async function updateRestaurantSettings(
     .from("restaurant_settings")
     .update({ ...fields, updated_at: new Date().toISOString() })
     .eq("id", true);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 export async function setMenuItemIngredients(
@@ -610,7 +600,7 @@ export async function setMenuItemIngredients(
     .from("menu_item_ingredients")
     .delete()
     .eq("menu_item_id", itemId);
-  if (delError) throw new Error(delError.message);
+  if (delError) throw new DbError(delError);
   if (ingredientIds.length === 0) return;
   const { error } = await sb
     .from("menu_item_ingredients")
@@ -620,5 +610,5 @@ export async function setMenuItemIngredients(
         ingredient_id,
       })),
     );
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }

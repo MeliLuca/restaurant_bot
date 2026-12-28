@@ -8,6 +8,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Printer as PrinterIcon } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -68,7 +69,7 @@ export function TemplateToolbar({
           }),
         );
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("printers.testPrintFailed"));
+      toast.error(errorText(e, t, t("printers.testPrintFailed")));
     } finally {
       setPrinting(false);
     }

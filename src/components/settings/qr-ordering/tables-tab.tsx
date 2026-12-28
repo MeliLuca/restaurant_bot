@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { Printer, RefreshCw, Search, TriangleAlert } from "lucide-react";
+import { Printer, RefreshCw, TriangleAlert } from "lucide-react";
+import { ListSearch } from "@/components/settings/shared/list-search";
+import { filterByText } from "@/lib/settings/list";
+import { errorText } from "@/lib/settings/error-text";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -14,7 +17,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { fetchTables } from "@/lib/api";
 import { regenerateQrToken } from "@/lib/qr-ordering/staff-api";
 import { tableQrUrl } from "@/lib/qr-ordering/helpers";
@@ -55,15 +57,14 @@ export function QrTablesTab({ publicUrl }: { publicUrl: string | null }) {
       setTables(await fetchTables());
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("common.somethingWrong"));
+      setError(errorText(e, t));
     }
   }, [t]);
   useEffect(() => {
     void load();
   }, [load]);
 
-  const q = search.trim().toLowerCase();
-  const shown = (tables ?? []).filter((tb) => !q || tb.name.toLowerCase().includes(q));
+  const shown = filterByText(tables ?? [], search, (tb) => tb.name);
 
   async function regenerate(table: RestaurantTable) {
     setBusy(true);
@@ -75,7 +76,7 @@ export function QrTablesTab({ publicUrl }: { publicUrl: string | null }) {
       toast.success(t("qr.tables.regenerated", { name: table.name }));
       setConfirming(null);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("qr.settings.saveFailed"));
+      toast.error(errorText(e, t, t("qr.settings.saveFailed")));
     } finally {
       setBusy(false);
     }
@@ -87,7 +88,7 @@ export function QrTablesTab({ publicUrl }: { publicUrl: string | null }) {
         <CardContent className="flex items-center gap-3 py-5 text-sm">
           <TriangleAlert className="h-5 w-5 text-destructive" />
           <span className="flex-1">{error}</span>
-          <Button variant="outline" size="sm" onClick={() => void load()}>
+          <Button variant="outline" className="h-11" onClick={() => void load()}>
             {t("common.retry")}
           </Button>
         </CardContent>
@@ -107,17 +108,13 @@ export function QrTablesTab({ publicUrl }: { publicUrl: string | null }) {
         </p>
       )}
 
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("qr.tables.search")}
-            aria-label={t("qr.tables.search")}
-            className="h-11 pl-9"
-          />
-        </div>
+      <ListSearch
+        value={search}
+        onChange={setSearch}
+        placeholder={t("qr.tables.search")}
+        shown={shown.length}
+        total={tables.length}
+      >
         <Button
           className="h-11"
           disabled={!publicUrl || tables.length === 0}
@@ -125,7 +122,7 @@ export function QrTablesTab({ publicUrl }: { publicUrl: string | null }) {
         >
           <Printer className="mr-2 h-4 w-4" /> {t("qr.tables.print")}
         </Button>
-      </div>
+      </ListSearch>
 
       {shown.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">{t("qr.tables.none")}</p>
@@ -151,8 +148,7 @@ export function QrTablesTab({ publicUrl }: { publicUrl: string | null }) {
                 </span>
                 <Button
                   variant="outline"
-                  size="sm"
-                  className="h-10 w-full"
+                  className="h-11 w-full"
                   disabled={busy}
                   onClick={() => setConfirming(tb)}
                 >

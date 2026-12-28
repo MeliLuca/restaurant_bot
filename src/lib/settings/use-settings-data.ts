@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useT } from "@/lib/i18n/use-translation";
+import { errorText } from "@/lib/settings/error-text";
 
 /**
  * The data of one settings page. `error` is only for a first load that failed:
@@ -15,6 +17,7 @@ export function useSettingsData<T>(
   load: () => Promise<T>,
   failMessage: string,
 ) {
+  const t = useT();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const loaded = useRef(false);
@@ -28,11 +31,11 @@ export function useSettingsData<T>(
       setData(next);
       setError(null);
     } catch (e) {
-      const message = e instanceof Error ? e.message : failMessage;
+      const message = errorText(e, t, failMessage);
       if (loaded.current) toast.error(message);
       else setError(message);
     }
-  }, [allowed, load, failMessage]);
+  }, [allowed, load, failMessage, t]);
 
   useEffect(() => {
     void refresh();

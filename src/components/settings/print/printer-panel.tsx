@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { errorText } from "@/lib/settings/error-text";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -11,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { EditPanel } from "./edit-panel";
+import { EditPanel } from "@/components/settings/shared/edit-panel";
 import type { PaperSize, Printer, PrinterType } from "@/lib/database.types";
 import type { TranslationKey } from "@/lib/i18n/dictionaries";
 import { useT } from "@/lib/i18n/use-translation";
@@ -113,7 +114,7 @@ export function PrinterPanel({
       toast.success(t("printers.printerSaved", { name: fields.name }));
       onClose();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.saveFailed"));
+      toast.error(errorText(e, t, t("common.saveFailed")));
     } finally {
       setBusy(false);
     }

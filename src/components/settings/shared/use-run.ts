@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { errorText } from "@/lib/settings/error-text";
 import { useT } from "@/lib/i18n/use-translation";
 
 /** One write at a time, then read again, then say how it went. Resolves true
@@ -16,7 +17,7 @@ export function useRun(onChanged: () => Promise<void>) {
       toast.success(success);
       return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
       // what did go through must show, even when a later step failed
       await onChanged().catch(() => {});
       return false;

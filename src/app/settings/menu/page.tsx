@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { MENU_TABS, MenuManager } from "@/components/settings/menu-manager";
-import { LinkTabs } from "@/components/settings/menu/link-tabs";
+import { LinkTabs } from "@/components/settings/shared/link-tabs";
 import { SettingsPage } from "@/components/settings/shared/settings-page";
 import { fetchCategories } from "@/lib/api";
 import {

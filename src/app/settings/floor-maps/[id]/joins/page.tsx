@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { JoinPairsEditor } from "@/components/settings/join-pairs-editor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -43,7 +44,7 @@ export default function JoinPairsPage() {
       setZones(zn.filter((z) => z.map_id === id));
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("floorMapsMgr.failedLoad"));
+      setError(errorText(e, t, t("floorMapsMgr.failedLoad")));
     }
   }, [canManage, id, t]);
 

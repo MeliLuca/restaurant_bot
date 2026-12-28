@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { DbError } from "@/lib/db-error";
 import type { Database } from "@/lib/database.types";
 
 /** `changed` / `deleted`: by another device, after this one read the template */
@@ -39,7 +40,7 @@ export async function writeTemplate(
     .eq("updated_at", expected)
     .select("updated_at");
   if (error?.code === "23505") return { ok: false, reason: "name_taken" };
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   if (data.length > 0) return { ok: true, updatedAt: data[0].updated_at };
 
   // Nothing was written. This second read only tells the user why.
@@ -47,6 +48,6 @@ export async function writeTemplate(
     .select("id")
     .eq("id", id)
     .maybeSingle();
-  if (readError) throw new Error(readError.message);
+  if (readError) throw new DbError(readError);
   return { ok: false, reason: left ? "changed" : "deleted" };
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Pencil, Plus, Trash2 } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,7 +44,7 @@ export function PrintersManager({
       await onChanged();
       toast.success(success);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
     } finally {
       setBusy(false);
     }
@@ -62,7 +63,7 @@ export function PrintersManager({
           }),
         );
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("printers.testPrintFailed"));
+      toast.error(errorText(e, t, t("printers.testPrintFailed")));
     } finally {
       setBusy(false);
     }

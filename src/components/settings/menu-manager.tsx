@@ -10,8 +10,8 @@ import {
   Search,
   Trash2,
   UtensilsCrossed,
-  X,
 } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -39,13 +39,17 @@ import type {
   Printer,
 } from "@/lib/database.types";
 import { useT } from "@/lib/i18n/use-translation";
+import { toggleAllShown, toggleOne } from "@/lib/settings/list";
 import { buildHaystack, normalize, tokenize } from "@/lib/menu-search";
 import { CategoryPicker } from "./category-picker";
 import { CategoriesTab } from "./menu/categories-tab";
 import { IngredientsTab } from "./menu/ingredients-tab";
 import { LineNotesTab } from "./menu/line-notes-tab";
 import { parseCost } from "./menu/parse-cost";
+import { CheckBox } from "./shared/check-box";
 import { ConfirmDeleteDialog } from "./shared/confirm-delete-dialog";
+import { ListSearch } from "./shared/list-search";
+import { SelectionBar } from "./shared/selection-bar";
 import { cn } from "@/lib/utils";
 
 export const MENU_TABS = ["items", "categories", "ingredients", "notes"] as const;
@@ -91,26 +95,22 @@ export function MenuManager({
       toast.success(success);
       return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
       return false;
     } finally {
       setBusy(false);
     }
   }
 
-  // Multi-select for bulk edits. Cleared whenever the visible set changes (see
-  // the effect below), so an action can only ever reach rows the user just saw
-  // — selecting every pizza, switching to Bruschette and hitting a toggle must
-  // not silently rewrite the pizzas too.
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-
-  function toggleSelected(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }
+  // Multi-select for bulk edits. Like in every other list, changing the search
+  // or the category keeps it; the bar says how many of the picked rows are out
+  // of view, so an action never reaches forgotten ones silently.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  // deleted meanwhile: out of the selection
+  const selected = useMemo(
+    () => new Set(items.filter((i) => picked.has(i.id)).map((i) => i.id)),
+    [items, picked],
+  );
 
   /** Same field applied to every selected row, in one request per chunk.
    * Deliberately not routed through `run`: the selection has to survive a
@@ -125,10 +125,10 @@ export function MenuManager({
     try {
       await updateMenuItems(ids, fields);
       await onChanged();
-      setSelected(new Set());
+      setPicked(new Set());
       toast.success(success);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
     } finally {
       setBusy(false);
     }
@@ -205,13 +205,12 @@ export function MenuManager({
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-    setSelected(new Set());
   }, [deferredQuery, categoryFilter]);
 
   const browsing = words.length > 0 || categoryFilter !== "all";
   const visible = results.slice(0, visibleCount);
-  const allResultsSelected =
-    results.length > 0 && results.every((r) => selected.has(r.id));
+  const resultIds = results.map((r) => r.id);
+  const selectedShown = browsing ? resultIds.filter((id) => selected.has(id)).length : 0;
   const categoryName = (id: string) =>
     categories.find((c) => c.id === id)?.name ?? "";
 
@@ -225,7 +224,7 @@ export function MenuManager({
               <UtensilsCrossed className="h-5 w-5" /> {t("menu.menuTitle")}
             </CardTitle>
             <Button
-              className="h-10"
+              className="h-11"
               disabled={busy || categories.length === 0}
               onClick={() =>
                 openCreate(
@@ -240,27 +239,14 @@ export function MenuManager({
           </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("menu.searchPlaceholder")}
-              className="h-12 pl-9 pr-10"
-              autoFocus
-              aria-label={t("menu.searchPlaceholder")}
-            />
-            {query && (
-              <button
-                type="button"
-                aria-label={t("menu.clearSearchAria")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                onClick={() => setQuery("")}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+          <ListSearch
+            value={query}
+            onChange={setQuery}
+            placeholder={t("menu.searchPlaceholder")}
+            shown={browsing ? results.length : 0}
+            total={items.length}
+            autoFocus
+          />
 
           <div className="flex gap-2 overflow-x-auto pb-1">
             <CategoryChip
@@ -284,100 +270,17 @@ export function MenuManager({
 
           {browsing ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-muted-foreground">
-                  {results.length === 1
-                    ? t("menu.resultsOne")
-                    : t("menu.resultsMany", { count: results.length })}
-                </p>
-                {results.length > 0 && (
-                  <button
-                    type="button"
-                    className="text-sm font-medium text-primary hover:underline"
-                    onClick={() =>
-                      setSelected(
-                        allResultsSelected
-                          ? new Set()
-                          : new Set(results.map((r) => r.id)),
-                      )
-                    }
-                  >
-                    {allResultsSelected
-                      ? t("menu.clearSelection")
-                      : t("menu.selectAllResults", { count: results.length })}
-                  </button>
-                )}
-              </div>
-
-              {selected.size > 0 && (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 p-2">
-                  <span className="px-1 text-sm font-medium">
-                    {t("menu.selectedCount", { count: selected.size })}
+              {results.length > 0 && (
+                <div className="flex items-center gap-1 border-b text-sm font-medium">
+                  <CheckBox
+                    label={t("menu.selectAllResults", { count: results.length })}
+                    checked={selectedShown === results.length}
+                    mixed={selectedShown > 0}
+                    onChange={() => setPicked(toggleAllShown(selected, resultIds))}
+                  />
+                  <span aria-hidden>
+                    {t("menu.selectAllResults", { count: results.length })}
                   </span>
-                  <div className="ml-auto flex flex-wrap gap-2">
-                    <Button
-                      variant="outline"
-                      className="h-10"
-                      disabled={busy}
-                      onClick={() =>
-                        bulkUpdate(
-                          { allows_variations: true },
-                          t("menu.bulkVariationsOn", { count: selected.size }),
-                        )
-                      }
-                    >
-                      <Check className="mr-1 h-4 w-4" />
-                      {t("menu.bulkAllowVariations")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="h-10"
-                      disabled={busy}
-                      onClick={() =>
-                        bulkUpdate(
-                          { allows_variations: false },
-                          t("menu.bulkVariationsOff", { count: selected.size }),
-                        )
-                      }
-                    >
-                      <Ban className="mr-1 h-4 w-4" />
-                      {t("menu.bulkBlockVariations")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="h-10"
-                      disabled={busy}
-                      onClick={() =>
-                        bulkUpdate(
-                          { is_available: true },
-                          t("menu.bulkOnMenu", { count: selected.size }),
-                        )
-                      }
-                    >
-                      {t("menu.onMenu")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="h-10"
-                      disabled={busy}
-                      onClick={() =>
-                        bulkUpdate(
-                          { is_available: false },
-                          t("menu.bulkOffMenu", { count: selected.size }),
-                        )
-                      }
-                    >
-                      {t("menu.offMenu")}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      className="h-10"
-                      disabled={busy}
-                      onClick={() => setSelected(new Set())}
-                    >
-                      {t("menu.clearSelection")}
-                    </Button>
-                  </div>
                 </div>
               )}
               {results.length === 0 && (
@@ -410,7 +313,7 @@ export function MenuManager({
                         run={run}
                         onEdit={openEdit}
                         selected={selected.has(item.id)}
-                        onToggleSelect={toggleSelected}
+                        onToggleSelect={(id) => setPicked(toggleOne(selected, id))}
                       />
                     </div>
                   );
@@ -436,6 +339,55 @@ export function MenuManager({
               </p>
             </div>
           )}
+
+          <SelectionBar
+            count={selected.size}
+            hidden={selected.size - selectedShown}
+            onClear={() => setPicked(new Set())}
+          >
+            <Button
+              variant="outline"
+              className="h-11"
+              disabled={busy}
+              onClick={() =>
+                bulkUpdate({ allows_variations: true }, t("menu.bulkVariationsOn", { count: selected.size }))
+              }
+            >
+              <Check className="mr-1 h-4 w-4" />
+              {t("menu.bulkAllowVariations")}
+            </Button>
+            <Button
+              variant="outline"
+              className="h-11"
+              disabled={busy}
+              onClick={() =>
+                bulkUpdate({ allows_variations: false }, t("menu.bulkVariationsOff", { count: selected.size }))
+              }
+            >
+              <Ban className="mr-1 h-4 w-4" />
+              {t("menu.bulkBlockVariations")}
+            </Button>
+            <Button
+              variant="outline"
+              className="h-11"
+              disabled={busy}
+              onClick={() =>
+                bulkUpdate({ is_available: true }, t("menu.bulkOnMenu", { count: selected.size }))
+              }
+            >
+              {t("menu.onMenu")}
+            </Button>
+            <Button
+              variant="outline"
+              className="h-11"
+              disabled={busy}
+              onClick={() =>
+                bulkUpdate({ is_available: false }, t("menu.bulkOffMenu", { count: selected.size }))
+              }
+            >
+              {t("menu.offMenu")}
+            </Button>
+          </SelectionBar>
         </CardContent>
       </Card>
       )}
@@ -492,9 +444,10 @@ function CategoryChip({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "shrink-0 rounded-full border px-3 py-1.5 text-sm transition-colors",
+        "min-h-11 shrink-0 rounded-full border px-4 text-sm transition-colors",
         active
           ? "border-primary bg-primary text-primary-foreground"
           : "text-muted-foreground hover:bg-accent",
@@ -533,26 +486,17 @@ function ItemRow({
   return (
     <div
       className={cn(
-        "flex items-center gap-3 rounded-md py-1.5",
+        "flex flex-wrap items-center justify-end gap-x-2 rounded-md py-1.5 sm:flex-nowrap",
         selected && "bg-primary/5",
       )}
     >
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={selected}
-        aria-label={t("menu.selectItemAria", { name: item.name })}
-        onClick={() => onToggleSelect(item.id)}
-        className={cn(
-          "flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors",
-          selected
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-input hover:border-foreground/40",
-        )}
-      >
-        {selected && <Check className="h-3.5 w-3.5" />}
-      </button>
-      <div className="min-w-0 flex-1">
+      <CheckBox
+        checked={selected}
+        label={t("menu.selectItemAria", { name: item.name })}
+        onChange={() => onToggleSelect(item.id)}
+      />
+      {/* on a phone the name takes the first line, price and buttons the second */}
+      <div className="min-w-0 flex-1 basis-[calc(100%-3.25rem)] sm:basis-0">
         <div className="flex items-center gap-2">
           {item.codice && (
             <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground tabular-nums">
@@ -594,7 +538,7 @@ function ItemRow({
           )
         }
         className={cn(
-          "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50",
+          "min-h-11 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-colors disabled:opacity-50",
           item.is_available
             ? "border-emerald-600/30 bg-emerald-500/10 text-emerald-700"
             : "border-foreground/20 bg-muted text-muted-foreground",
@@ -605,7 +549,7 @@ function ItemRow({
       <Button
         variant="ghost"
         size="icon"
-        className="h-10 w-10 shrink-0"
+        className="h-11 w-11 shrink-0"
         aria-label={t("menu.editItemAria", { name: item.name })}
         disabled={busy}
         onClick={() => onEdit(item)}
@@ -615,7 +559,7 @@ function ItemRow({
       <Button
         variant="ghost"
         size="icon"
-        className="h-10 w-10 shrink-0 text-muted-foreground"
+        className="h-11 w-11 shrink-0 text-muted-foreground"
         aria-label={t("menu.deleteItemAria", { name: item.name })}
         disabled={busy}
         onClick={() => setConfirmOpen(true)}
@@ -785,7 +729,7 @@ function MenuItemDialog({
       toast.success(t("menu.nameSaved", { name: trimmed }));
       onClose();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("floor.couldNotSave"));
+      toast.error(errorText(err, t, t("floor.couldNotSave")));
     } finally {
       setBusy(false);
     }

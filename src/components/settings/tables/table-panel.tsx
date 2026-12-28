@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
-import { EditPanel } from "@/components/settings/tables/edit-panel";
+import { EditPanel } from "@/components/settings/shared/edit-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { TableTag } from "@/lib/database.types";

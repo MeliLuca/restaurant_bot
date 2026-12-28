@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { ChevronRight, Plus } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { ConfirmDeleteDialog } from "@/components/settings/shared/confirm-delete-dialog";
 import { RolePanel } from "@/components/settings/staff/role-panel";
 import { Button } from "@/components/ui/button";
@@ -47,7 +48,7 @@ export function RolesManager({ roles, staff, onChanged }: RolesManagerProps) {
       await onChanged();
       toast.success(success);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("roles.somethingWrong"));
+      toast.error(errorText(e, t, t("roles.somethingWrong")));
     } finally {
       setBusy(false);
     }

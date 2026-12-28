@@ -1,3 +1,4 @@
+import { DbError } from "@/lib/db-error";
 import { getSupabase } from "@/lib/supabase/client";
 import type { AppUser, Role } from "@/lib/database.types";
 
@@ -14,7 +15,7 @@ export async function fetchRoles(): Promise<Role[]> {
     .from("roles")
     .select("*")
     .order("name");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data;
 }
 
@@ -23,7 +24,7 @@ export async function fetchStaff(): Promise<StaffMember[]> {
     .from("app_users")
     .select(`${USER_COLUMNS}, roles(name, permissions)`)
     .order("name");
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data as unknown as StaffMember[];
 }
 
@@ -32,13 +33,13 @@ export async function verifyPin(userId: string, pin: string): Promise<boolean> {
     p_user_id: userId,
     p_pin: pin,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
   return data === true;
 }
 
 export async function createRole(name: string): Promise<void> {
   const { error } = await getSupabase().from("roles").insert({ name });
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 export async function updateRolePermissions(
@@ -49,18 +50,12 @@ export async function updateRolePermissions(
     .from("roles")
     .update({ permissions })
     .eq("id", roleId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 export async function deleteRole(roleId: string): Promise<void> {
   const { error } = await getSupabase().from("roles").delete().eq("id", roleId);
-  if (error) {
-    throw new Error(
-      error.code === "23503"
-        ? "This role still has users assigned to it"
-        : error.message,
-    );
-  }
+  if (error) throw new DbError(error, "settingsUi.errRoleInUse");
 }
 
 export async function createUser(
@@ -73,7 +68,7 @@ export async function createUser(
     p_role_id: roleId,
     p_pin: pin,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 export async function updateUser(
@@ -84,7 +79,7 @@ export async function updateUser(
     .from("app_users")
     .update(patch)
     .eq("id", userId);
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 export async function setUserPin(userId: string, pin: string): Promise<void> {
@@ -92,7 +87,7 @@ export async function setUserPin(userId: string, pin: string): Promise<void> {
     p_user_id: userId,
     p_pin: pin,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw new DbError(error);
 }
 
 /**

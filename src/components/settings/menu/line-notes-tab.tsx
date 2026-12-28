@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, Plus, Trash2 } from "lucide-react";
+import { errorText } from "@/lib/settings/error-text";
 import { ConfirmDeleteDialog } from "@/components/settings/shared/confirm-delete-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -73,7 +74,7 @@ export function LineNotesTab({ categories }: { categories: Category[] }) {
       );
       toast.success(t("settingsAdmin.noteUpdated", { name: n.name }));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
     } finally {
       setBusy(false);
     }
@@ -83,7 +84,7 @@ export function LineNotesTab({ categories }: { categories: Category[] }) {
     fetchLineNotes()
       .then(setNotes)
       .catch((e) =>
-        toast.error(e instanceof Error ? e.message : t("common.somethingWrong")),
+        toast.error(errorText(e, t)),
       );
   }, [t]);
 
@@ -95,7 +96,7 @@ export function LineNotesTab({ categories }: { categories: Category[] }) {
       toast.success(success);
       return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("common.somethingWrong"));
+      toast.error(errorText(e, t));
       return false;
     } finally {
       setBusy(false);

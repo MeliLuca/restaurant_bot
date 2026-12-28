@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/use-translation";
+import { errorText } from "@/lib/settings/error-text";
 
 /**
  * What a settings page reads. `loading` and `error` cover the first load only:
@@ -10,6 +12,7 @@ export function useSettingsData<T>(
   allowed: boolean,
   failMessage: string,
 ) {
+  const t = useT();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const loaded = useRef(false);
@@ -24,9 +27,9 @@ export function useSettingsData<T>(
 
   const retry = useCallback(() => {
     refresh().catch((e) => {
-      if (!loaded.current) setError(e instanceof Error ? e.message : failMessage);
+      if (!loaded.current) setError(errorText(e, t, failMessage));
     });
-  }, [refresh, failMessage]);
+  }, [refresh, failMessage, t]);
 
   useEffect(() => retry(), [retry]);
 

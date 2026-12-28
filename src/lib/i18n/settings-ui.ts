@@ -10,6 +10,7 @@ export const settingsUiIt = {
   shownOfTotal: "{shown} di {total}",
   selectedOne: "{count} selezionato",
   selectedMany: "{count} selezionati",
+  selectedHidden: "({count} fuori dalla ricerca)",
   clearSelection: "Annulla selezione",
   unsaved: "Modifiche non salvate",
   leaveTitle: "Uscire senza salvare?",
@@ -21,6 +22,17 @@ export const settingsUiIt = {
   deleteTableEffect:
     "Si perdono anche la posizione sulla mappa, l'assegnazione alle prenotazioni e l'eventuale ordine in attesa.",
   tableHasOrders: "Il tavolo {name} ha ordini in archivio: non si può eliminare",
+  deleteTableInstead: "Per toglierlo solo dalla mappa usa «Togli dalla mappa».",
+  deleteMapTitle: "Eliminare la mappa {name}?",
+  deleteMapEffect:
+    "I suoi tavoli ({count}) non si cancellano: restano utilizzabili come «fuori mappa». Si perde il disegno della sala.",
+  closeRoomTitle: "Chiudere {name} alle prenotazioni?",
+  closeRoomEffect:
+    "Non si userà più per prenotazioni, Trova posto e coda. Resta nella Sala per gli ordini.",
+  closeRoomBookings: "Prenotazioni che hanno già tavoli lì: {count}",
+  closeRoomMove:
+    "Restano dove sono finché non le sposti da Prenotazioni, con Cambia tavolo.",
+  closeRoomConfirm: "Chiudi alle prenotazioni",
   deleteTagTitle: "Eliminare l'etichetta {name}?",
   deleteTagUnused: "Nessun tavolo la usa.",
   deleteTagEffectOne: "Sparisce da 1 tavolo.",
@@ -34,6 +46,16 @@ export const settingsUiIt = {
   categoryHasItems: "Sposta o elimina prima le {count} voci di “{name}”",
   deleteRoleTitle: "Eliminare il ruolo {name}?",
   deleteRoleEffect: "Nessuno lo sta usando. Si perde l'elenco dei suoi permessi.",
+  errOffline: "Il server non risponde: controlla la rete e riprova",
+  errDuplicate: "Questo nome esiste già: scegline un altro",
+  errInUse: "È usato altrove: non si può eliminare",
+  errInvalid: "Un valore non è valido: controlla i campi",
+  errRefused: "Il server ha rifiutato la modifica",
+  errGone: "Non esiste più: forse è stato eliminato da un altro dispositivo",
+  errTableInUse: "Il tavolo ha ordini in archivio: non si può eliminare",
+  errCategoryInUse: "Sposta o elimina prima le voci di questa categoria",
+  errItemInUse: "La voce è in ordini passati: non si può eliminare, toglila dal menù",
+  errRoleInUse: "Il ruolo è ancora assegnato a qualcuno: cambia prima il suo ruolo",
 };
 
 export const settingsUiEn: typeof settingsUiIt = {
@@ -45,6 +67,7 @@ export const settingsUiEn: typeof settingsUiIt = {
   shownOfTotal: "{shown} of {total}",
   selectedOne: "{count} selected",
   selectedMany: "{count} selected",
+  selectedHidden: "({count} outside the search)",
   clearSelection: "Clear selection",
   unsaved: "Unsaved changes",
   leaveTitle: "Leave without saving?",
@@ -56,6 +79,16 @@ export const settingsUiEn: typeof settingsUiIt = {
   deleteTableEffect:
     "Its place on the map, its bookings' assignment and any order waiting to be sent are lost too.",
   tableHasOrders: "Table {name} has orders on record: it cannot be deleted",
+  deleteTableInstead: "To only take it off the map use “Remove from map”.",
+  deleteMapTitle: "Delete the map {name}?",
+  deleteMapEffect:
+    "Its tables ({count}) are not deleted: they stay usable as “not on the map”. The room's drawing is lost.",
+  closeRoomTitle: "Close {name} to bookings?",
+  closeRoomEffect:
+    "It will no longer be used for bookings, Trova posto or the waitlist. It stays on the Sala page for orders.",
+  closeRoomBookings: "Bookings already on its tables: {count}",
+  closeRoomMove: "They stay there until you move them from Bookings, with Change table.",
+  closeRoomConfirm: "Close to bookings",
   deleteTagTitle: "Delete the tag {name}?",
   deleteTagUnused: "No table uses it.",
   deleteTagEffectOne: "It disappears from 1 table.",
@@ -67,4 +100,14 @@ export const settingsUiEn: typeof settingsUiIt = {
   categoryHasItems: "Move or delete the {count} items in “{name}” first",
   deleteRoleTitle: "Delete the role {name}?",
   deleteRoleEffect: "Nobody is using it. Its list of permissions is lost.",
+  errOffline: "The server is not answering: check the network and try again",
+  errDuplicate: "This name already exists: pick another one",
+  errInUse: "It is used elsewhere: it cannot be deleted",
+  errInvalid: "A value is not valid: check the fields",
+  errRefused: "The server refused the change",
+  errGone: "It no longer exists: another device may have deleted it",
+  errTableInUse: "The table has orders on record: it cannot be deleted",
+  errCategoryInUse: "Move or delete this category's items first",
+  errItemInUse: "The item is on past orders: it cannot be deleted, take it off the menu",
+  errRoleInUse: "The role is still assigned to someone: change their role first",
 };
