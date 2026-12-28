@@ -31,7 +31,7 @@ export function TabNav({
             "flex min-h-11 items-center justify-center rounded-md px-2 text-center text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:whitespace-nowrap sm:px-4",
             tab.current
               ? "bg-background text-foreground shadow"
-              : "text-muted-foreground hover:text-foreground",
+              : "text-foreground/70 hover:text-foreground",
           )}
         >
           {tab.label}

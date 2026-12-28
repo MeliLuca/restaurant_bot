@@ -132,7 +132,7 @@ export function QrGeneralTab({
               onChange={(e) => setUrl(e.target.value)}
               aria-invalid={!urlValid}
               aria-label={t("qr.general.urlTitle")}
-              className="h-11 flex-1"
+              className="h-11 sm:flex-1"
             />
             <Button
               type="submit"

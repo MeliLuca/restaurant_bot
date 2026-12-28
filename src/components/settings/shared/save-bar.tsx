@@ -26,7 +26,7 @@ export function SaveBar({
   if (!dirty) return null;
 
   return (
-    <div className="sticky bottom-16 z-10 flex items-center gap-3 rounded-xl border bg-background p-3 shadow-lg sm:bottom-4">
+    <div className="sticky bottom-2 z-10 flex items-center gap-3 rounded-xl border bg-background p-3 shadow-lg sm:bottom-4">
       <span role="status" className="flex-1 text-sm">
         {problem || t("settingsUi.unsaved")}
       </span>

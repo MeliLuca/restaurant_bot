@@ -43,7 +43,7 @@ export function SelectionBar({
   return (
     <div
       className={cn(
-        "sticky bottom-16 z-10 flex flex-wrap items-center gap-2 rounded-xl border bg-background p-2 shadow-lg sm:bottom-4",
+        "sticky bottom-2 z-10 flex flex-wrap items-center gap-2 rounded-xl border bg-background p-2 shadow-lg sm:bottom-4",
         !armed && "[&_*]:pointer-events-none",
       )}
     >

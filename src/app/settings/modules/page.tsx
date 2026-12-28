@@ -70,7 +70,7 @@ export default function ModulesSettingsPage() {
           iconClass="bg-violet-600 text-white"
           name={t("ai.module.title")}
           badge={
-            <Badge variant="outline" className="border-amber-500 text-amber-600">
+            <Badge variant="outline" className="border-amber-500 text-amber-700">
               {t("ai.prototype")}
             </Badge>
           }

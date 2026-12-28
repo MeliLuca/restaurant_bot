@@ -758,7 +758,7 @@ function ShapePicker({
     <div
       role="group"
       aria-label={t("floorMapsMgr.shape")}
-      className="flex h-11 items-center overflow-hidden rounded-lg border"
+      className="flex items-center overflow-hidden rounded-lg border"
     >
       {options.map(([shape, Icon, labelKey]) => (
         <button
@@ -768,7 +768,7 @@ function ShapePicker({
           aria-pressed={value === shape}
           onClick={() => onChange(shape)}
           className={cn(
-            "flex h-full items-center gap-1.5 px-3 text-sm transition-colors",
+            "flex h-11 items-center gap-1.5 px-3 text-sm transition-colors",
             value === shape
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:bg-accent disabled:opacity-50",

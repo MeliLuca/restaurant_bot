@@ -105,7 +105,7 @@ export function AiModule({ settings }: { settings: AiSettings }) {
           <div className="min-w-0 flex-1">
             <CardTitle className="flex items-center gap-2 text-lg">
               {t("ai.module.title")}
-              <Badge variant="outline" className="border-amber-500 text-amber-600">
+              <Badge variant="outline" className="border-amber-500 text-amber-700">
                 {t("ai.prototype")}
               </Badge>
             </CardTitle>
@@ -183,7 +183,7 @@ export function AiModule({ settings }: { settings: AiSettings }) {
             <>
               <Row label={t("ai.module.host")}>
                 {o.host} —{" "}
-                <span className={o.reachable ? "text-emerald-600" : "text-destructive"}>
+                <span className={o.reachable ? "text-emerald-700" : "text-destructive"}>
                   {t(o.reachable ? "ai.module.online" : "ai.module.offline")}
                 </span>
                 {o.version && ` (Ollama ${o.version})`}
