@@ -737,200 +737,203 @@ function MenuItemDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="flex max-h-[90dvh] max-w-md flex-col">
         <DialogHeader>
           <DialogTitle>
             {item ? t("menu.editItemTitle", { name: item.name }) : t("menu.newItem")}
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="item-name">{t("menu.name")}</Label>
-            <Input
-              id="item-name"
-              className="h-12"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t("menu.namePlaceholderItem")}
-              autoFocus
-            />
-          </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="item-print-name">{t("menu.printName")}</Label>
-            <Input
-              id="item-print-name"
-              className="h-12"
-              value={printName}
-              onChange={(e) => setPrintName(e.target.value)}
-              placeholder={name.trim() || t("menu.printNamePlaceholder")}
-            />
-            <p className="text-xs text-muted-foreground">{t("menu.printNameHint")}</p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
+        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col gap-4">
+          {/* Only the fields scroll: title and buttons stay visible on short windows */}
+          <div className="-mx-6 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-1">
             <div className="grid gap-2">
-              <Label htmlFor="item-price">{t("menu.price")}</Label>
+              <Label htmlFor="item-name">{t("menu.name")}</Label>
               <Input
-                id="item-price"
+                id="item-name"
                 className="h-12"
-                type="number"
-                min={0}
-                step="0.01"
-                inputMode="decimal"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                placeholder="0.00"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t("menu.namePlaceholderItem")}
+                autoFocus
               />
             </div>
-            <div className="grid gap-2">
-              <Label>{t("menu.category")}</Label>
-              <CategoryPicker
-                categories={categories}
-                value={categoryId}
-                onChange={setCategoryId}
-              />
-            </div>
-          </div>
 
-          <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
-              <Label htmlFor="item-codice">{t("menu.code")}</Label>
+              <Label htmlFor="item-print-name">{t("menu.printName")}</Label>
               <Input
-                id="item-codice"
+                id="item-print-name"
                 className="h-12"
-                value={codice}
-                onChange={(e) => setCodice(e.target.value)}
-                placeholder={t("menu.codePlaceholder")}
-                inputMode="numeric"
+                value={printName}
+                onChange={(e) => setPrintName(e.target.value)}
+                placeholder={name.trim() || t("menu.printNamePlaceholder")}
               />
-              {codeTakenBy.length > 0 && (
-                <p
-                  role="alert"
-                  className={codeBlocked ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
-                >
-                  {t("menu.codeTakenInline", {
-                    names: codeTakenBy.map((i) => i.name).join(", "),
-                  })}
-                </p>
-              )}
+              <p className="text-xs text-muted-foreground">{t("menu.printNameHint")}</p>
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="item-cost">{t("ai.analytics.costLabel")}</Label>
-              <Input
-                id="item-cost"
-                className="h-12"
-                type="number"
-                min={0}
-                step="0.01"
-                inputMode="decimal"
-                value={cost}
-                onChange={(e) => setCost(e.target.value)}
-                placeholder="—"
-              />
-            </div>
-            <p className="col-span-2 -mt-2 text-xs text-muted-foreground">
-              {t("ai.analytics.costHelp")}
-            </p>
-          </div>
 
-          <div className="grid gap-2">
-            <Label>{t("menu.printsTo")}</Label>
-            <div className="flex h-12 items-center rounded-md border bg-muted/40 px-3 text-sm">
-              {(() => {
-                const pid = categories.find((c) => c.id === categoryId)
-                  ?.target_printer_id;
-                const printer = printers.find((p) => p.id === pid);
-                return printer
-                  ? t("menu.printerOption", {
-                      name: printer.name,
-                      type: printer.printer_type,
-                    })
-                  : t("menu.noPrinterOption");
-              })()}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="item-price">{t("menu.price")}</Label>
+                <Input
+                  id="item-price"
+                  className="h-12"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  inputMode="decimal"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  placeholder="0.00"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label>{t("menu.category")}</Label>
+                <CategoryPicker
+                  categories={categories}
+                  value={categoryId}
+                  onChange={setCategoryId}
+                />
+              </div>
             </div>
-            <p className="-mt-1 text-xs text-muted-foreground">
-              {t("menu.printsToFromCategory")}
-            </p>
-          </div>
 
-          <div className="grid gap-2">
-            <Label>{t("menu.ingredientsLabel")}</Label>
-            {ingredients.length > MAX_UNSELECTED && (
-              <Input
-                value={ingredientFilter}
-                onChange={(e) => setIngredientFilter(e.target.value)}
-                placeholder={t("menu.filterIngredientsPlaceholder")}
-                className="h-12"
-                aria-label={t("menu.filterIngredientsPlaceholder")}
-              />
-            )}
-            <div className="flex max-h-44 flex-wrap gap-2 overflow-y-auto">
-              {ingredients.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  {t("menu.noIngredientsDefinedYet")}
-                </p>
-              )}
-              {[
-                ...pickerIngredients.selected,
-                ...pickerIngredients.unselected.slice(0, MAX_UNSELECTED),
-              ].map((g) => {
-                const active = ingredientIds.includes(g.id);
-                return (
-                  <button
-                    key={g.id}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => toggleIngredient(g.id)}
-                    className={cn(
-                      "rounded-full border px-3 py-1.5 text-sm transition-colors disabled:opacity-50",
-                      active
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-accent",
-                    )}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="item-codice">{t("menu.code")}</Label>
+                <Input
+                  id="item-codice"
+                  className="h-12"
+                  value={codice}
+                  onChange={(e) => setCodice(e.target.value)}
+                  placeholder={t("menu.codePlaceholder")}
+                  inputMode="numeric"
+                />
+                {codeTakenBy.length > 0 && (
+                  <p
+                    role="alert"
+                    className={codeBlocked ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
                   >
-                    {g.name}
-                  </button>
-                );
-              })}
-              {pickerIngredients.unselected.length > MAX_UNSELECTED && (
-                <span className="self-center text-xs text-muted-foreground">
-                  {t("menu.moreIngredients", {
-                    count: pickerIngredients.unselected.length - MAX_UNSELECTED,
-                  })}
-                </span>
+                    {t("menu.codeTakenInline", {
+                      names: codeTakenBy.map((i) => i.name).join(", "),
+                    })}
+                  </p>
+                )}
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="item-cost">{t("ai.analytics.costLabel")}</Label>
+                <Input
+                  id="item-cost"
+                  className="h-12"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  inputMode="decimal"
+                  value={cost}
+                  onChange={(e) => setCost(e.target.value)}
+                  placeholder="—"
+                />
+              </div>
+              <p className="col-span-2 -mt-2 text-xs text-muted-foreground">
+                {t("ai.analytics.costHelp")}
+              </p>
+            </div>
+
+            <div className="grid gap-2">
+              <Label>{t("menu.printsTo")}</Label>
+              <div className="flex h-12 items-center rounded-md border bg-muted/40 px-3 text-sm">
+                {(() => {
+                  const pid = categories.find((c) => c.id === categoryId)
+                    ?.target_printer_id;
+                  const printer = printers.find((p) => p.id === pid);
+                  return printer
+                    ? t("menu.printerOption", {
+                        name: printer.name,
+                        type: printer.printer_type,
+                      })
+                    : t("menu.noPrinterOption");
+                })()}
+              </div>
+              <p className="-mt-1 text-xs text-muted-foreground">
+                {t("menu.printsToFromCategory")}
+              </p>
+            </div>
+
+            <div className="grid gap-2">
+              <Label>{t("menu.ingredientsLabel")}</Label>
+              {ingredients.length > MAX_UNSELECTED && (
+                <Input
+                  value={ingredientFilter}
+                  onChange={(e) => setIngredientFilter(e.target.value)}
+                  placeholder={t("menu.filterIngredientsPlaceholder")}
+                  className="h-12"
+                  aria-label={t("menu.filterIngredientsPlaceholder")}
+                />
               )}
+              <div className="flex max-h-44 flex-wrap gap-2 overflow-y-auto">
+                {ingredients.length === 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    {t("menu.noIngredientsDefinedYet")}
+                  </p>
+                )}
+                {[
+                  ...pickerIngredients.selected,
+                  ...pickerIngredients.unselected.slice(0, MAX_UNSELECTED),
+                ].map((g) => {
+                  const active = ingredientIds.includes(g.id);
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => toggleIngredient(g.id)}
+                      className={cn(
+                        "rounded-full border px-3 py-1.5 text-sm transition-colors disabled:opacity-50",
+                        active
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:bg-accent",
+                      )}
+                    >
+                      {g.name}
+                    </button>
+                  );
+                })}
+                {pickerIngredients.unselected.length > MAX_UNSELECTED && (
+                  <span className="self-center text-xs text-muted-foreground">
+                    {t("menu.moreIngredients", {
+                      count: pickerIngredients.unselected.length - MAX_UNSELECTED,
+                    })}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="grid gap-2">
+              <Label>{t("menu.variations")}</Label>
+              <button
+                type="button"
+                disabled={busy}
+                aria-pressed={allowsVariations}
+                onClick={() => setAllowsVariations((v) => !v)}
+                className={cn(
+                  "inline-flex min-h-11 w-fit items-center gap-2 rounded-full border px-4 text-sm transition-colors disabled:opacity-50",
+                  allowsVariations
+                    ? "border-emerald-500 bg-emerald-500/10 text-emerald-600"
+                    : "text-muted-foreground hover:bg-accent",
+                )}
+              >
+                {allowsVariations ? (
+                  <Check className="h-4 w-4 shrink-0" />
+                ) : (
+                  <Ban className="h-4 w-4 shrink-0" />
+                )}
+                {t("menu.allowsVariations")}
+              </button>
+              <p className="text-xs text-muted-foreground">
+                {t("menu.allowsVariationsHelp")}
+              </p>
             </div>
           </div>
 
-          <div className="grid gap-2">
-            <Label>{t("menu.variations")}</Label>
-            <button
-              type="button"
-              disabled={busy}
-              aria-pressed={allowsVariations}
-              onClick={() => setAllowsVariations((v) => !v)}
-              className={cn(
-                "inline-flex min-h-11 w-fit items-center gap-2 rounded-full border px-4 text-sm transition-colors disabled:opacity-50",
-                allowsVariations
-                  ? "border-emerald-500 bg-emerald-500/10 text-emerald-600"
-                  : "text-muted-foreground hover:bg-accent",
-              )}
-            >
-              {allowsVariations ? (
-                <Check className="h-4 w-4 shrink-0" />
-              ) : (
-                <Ban className="h-4 w-4 shrink-0" />
-              )}
-              {t("menu.allowsVariations")}
-            </button>
-            <p className="text-xs text-muted-foreground">
-              {t("menu.allowsVariationsHelp")}
-            </p>
-          </div>
-
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button
               type="button"
               variant="ghost"

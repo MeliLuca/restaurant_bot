@@ -29,6 +29,7 @@ export function CategoryPicker({
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
   const sorted = useMemo(
     () =>
@@ -68,6 +69,11 @@ export function CategoryPicker({
       window.removeEventListener("keydown", onEsc, true);
     };
   }, [open, sorted, value]);
+
+  // The dialog's fields scroll: bring the whole list into view when it opens
+  useEffect(() => {
+    if (open) popoverRef.current?.scrollIntoView({ block: "nearest" });
+  }, [open]);
 
   useEffect(() => {
     listRef.current
@@ -111,7 +117,10 @@ export function CategoryPicker({
       </button>
 
       {open && (
-        <div className="absolute left-0 right-0 z-50 mt-1 rounded-md border bg-popover text-popover-foreground shadow-md">
+        <div
+          ref={popoverRef}
+          className="absolute left-0 right-0 z-50 mt-1 rounded-md border bg-popover text-popover-foreground shadow-md"
+        >
           <div className="flex items-center gap-2 border-b px-3">
             <Search className="h-4 w-4 shrink-0 opacity-50" />
             <input
